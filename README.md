@@ -1,15 +1,16 @@
 # Lingowhiz
 
-Lingowhiz is a Persian-first, RTL language-institute platform planned for online and in-person learning. The repository is currently at **Phase 1: project foundation**. It intentionally contains no courses, authentication, administration, placement tests, database, or final visual design.
+Lingowhiz is a Persian-first, RTL language-institute platform planned for online and in-person learning. The repository is currently at **Phase 2: RTL design system**. It intentionally contains no courses, authentication, administration, placement tests, database, public shell, or final brand palette.
 
 ## Stack
 
 - Node.js 24 LTS and npm 11
-- Next.js 16 App Router, React 19, and strict TypeScript 7
-- Tailwind CSS 4 with centralized temporary semantic tokens
+- Next.js 16 App Router, React 19, and strict TypeScript 6
+- Tailwind CSS 4 with centralized provisional semantic tokens
 - Zod for runtime environment validation
 - Vitest, Testing Library, and Playwright
-- ESLint 10 and Prettier 3
+- ESLint 9 and Prettier 3
+- Project-owned accessible UI primitives and Axe browser checks
 
 ## Requirements and installation
 
@@ -41,12 +42,13 @@ npm run start            # production server after build
 
 ```text
 src/app/          Next.js routes and technical shell
+src/components/ui Project-owned design-system primitives
 src/config/       validated runtime configuration
 src/i18n/         locale configuration and message catalogs
 src/server/       server-only errors, health, logging, and security
 src/styles/       reversible semantic design tokens
 src/test/         shared test setup
-e2e/              browser smoke tests
+e2e/              browser, responsive, RTL, and accessibility tests
 docs/             architecture, security, testing, and deployment notes
 ```
 
@@ -58,6 +60,8 @@ Codex does not commit or push. At the end of each phase, review `git diff`, run 
 
 ## Current limitations
 
-The UI is a neutral technical shell. Brand assets, Image 1, the separate UI/UX reference, production hostname, Runflare service details, database, SMS, storage, authentication, business content, and all product features are intentionally deferred.
+The internal, non-indexed component reference is available at `/design-system`. It remains deployable in Phase 2 because it contains no secrets or environment data; production removal or protection will be reconsidered when authorization exists.
+
+The palette and system font stack are provisional. Brand assets, Image 1, the separate UI/UX reference, production hostname, Runflare service details, database, SMS, storage, authentication, business content, and all product features are intentionally deferred.
 
 See [architecture](docs/architecture.md), [security](docs/security.md), [testing](docs/testing.md), and [Runflare deployment assumptions](docs/deployment-runflare.md).

@@ -13,7 +13,8 @@ Business domains will live in `src/features/<domain>` as they are introduced. Sh
 - `src/config`: validated configuration and no client-secret exposure.
 - `src/server`: server-only cross-cutting infrastructure.
 - `src/i18n`: locale-independent content contracts and catalogs.
-- `src/styles`: global, tokenized visual foundation.
+- `src/styles`: primitive and semantic tokens plus shared primitive styling.
+- `src/components/ui`: project-owned, domain-neutral primitives. Components remain server-compatible unless interactive state genuinely requires a Client Component.
 
 External SMS, storage, analytics, error reporting, and rate limiting will be accessed through replaceable interfaces when their owning phase begins. No vendor adapter is selected in Phase 1.
 
@@ -30,3 +31,9 @@ One application and lockfile simplify local and Runflare deployment. Domain boun
 ## Localization and rendering
 
 Persian is the default locale. The root document declares `lang="fa"` and `dir="rtl"`; logical CSS properties avoid directional patches. Public content will prefer server rendering. Authenticated content will be dynamic and private when introduced.
+
+## Design-system boundary
+
+Tokens form three layers: centralized primitive references, semantic aliases consumed by reusable components, and rare component selectors in `ui.css`. The `/design-system` route is an internal, non-indexed server-rendered reference and contains no operational data. It may remain temporarily deployed in Phase 2; protection or production removal is deferred until an authorization or deployment policy exists.
+
+No headless UI, CSS-in-JS, icon library, motion runtime, or form library was added. Native controls cover the Phase 2 accessibility needs with less client JavaScript.

@@ -23,7 +23,7 @@ export default defineConfig({
       {
         test: {
           name: "unit",
-          environment: "node",
+          environment: "jsdom",
           include: ["src/**/*.test.{ts,tsx}"],
           exclude: ["src/**/*.integration.test.{ts,tsx}"],
           setupFiles: ["./src/test/setup.ts"],

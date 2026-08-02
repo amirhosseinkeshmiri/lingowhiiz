@@ -2,7 +2,7 @@
 
 ## Source status
 
-No separate UI/UX reference exists in the repository. This audit translates the supplied product requirements into project-specific rules and explicitly avoids presenting them as findings from a missing artifact.
+No separate UI/UX reference exists in the repository or the supplied Phase 2 attachment. This audit therefore translates the supplied product requirements into project-specific rules and explicitly avoids presenting them as findings from a missing artifact. The absence limits visual-source comparison but does not block structural design-system work.
 
 ## Adopted principles
 
@@ -14,6 +14,8 @@ No separate UI/UX reference exists in the repository. This audit translates the 
 - Keep placement testing calm: explicit progress, persistent answers, confirmation before final submission, and recovery after refresh/network loss.
 - Make admin information dense but scannable, using server-side tables on wide screens and accessible record cards on narrow screens.
 - Use motion for hierarchy and feedback with opacity/transform, short durations, and full reduced-motion support.
+- Use a 4px spacing rhythm, fluid type only where hierarchy benefits, and a restrained elevation/radius system.
+- Prefer native form controls and explicit labels over visually novel interactions.
 
 ## Adapted principles
 
@@ -30,15 +32,22 @@ No separate UI/UX reference exists in the repository. This audit translates the 
 - Generic dashboard vanity metrics, fake controls, fake filters, and unfinished CRUD surfaces.
 - Desktop-first layouts subsequently compressed for mobile.
 - Vendor-specific UI or copyrighted competitor copy/assets.
+- Tiny text, low-contrast borders, color-only status, fixed desktop widths, and ornamental motion.
 
 ## Project interpretation
 
 Public pages should feel editorial and reassuring; task flows should be direct; authenticated areas should emphasize continuity and ownership; administration should favor safe operational clarity. Shared tokens and primitives will enforce consistency, while domain components may vary density. Persian strings live outside components and route identifiers remain stable and locale-ready.
 
+The Phase 2 showcase uses realistic but neutral Persian copy and deliberately performs no business action. Technical values alone receive isolated LTR direction. Responsive containers use logical inline padding and never impose a fixed page width on primitives.
+
 ## Accessibility implications
 
 WCAG 2.2 AA is the release target. Phase 2 must document color contrast and interaction states. Keyboard behavior, focus order, announcements, dialog semantics, test navigation, error association, zoom/reflow, and reduced motion need automated checks plus manual review. Native elements are preferred over ARIA reconstructions.
 
+Phase 2 implements minimum 44px primary control heights, visible focus rings, label/error association, semantic status roles, text alongside status colors, native checkbox/radio keyboard behavior, reduced motion, and automated Axe checks. Automated checks remain supplementary to keyboard and zoom review.
+
 ## Performance implications
 
 Server components are the default. Client JavaScript is reserved for real interaction. Fonts are self-hosted only with a verified license and optimized subsets; otherwise a safe system stack is used. Images need explicit dimensions and responsive sizes. Motion stays compositor-friendly, and third-party scripts are optional, consent-aware, and deferred.
+
+The system adds no client-side styling, font, icon, form, or motion runtime. CSS transitions use color, opacity, and transform. The only Phase 2 dependency is test-only Axe integration and is excluded from the production bundle.

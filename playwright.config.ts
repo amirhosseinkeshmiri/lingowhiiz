@@ -19,10 +19,31 @@ export default defineConfig({
       },
     },
     {
+      name: "mobile-360",
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 360, height: 800 },
+      },
+    },
+    {
       name: "mobile-375",
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 375, height: 812 },
+      },
+    },
+    {
+      name: "mobile-390",
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 390, height: 844 },
+      },
+    },
+    {
+      name: "mobile-414",
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 414, height: 896 },
       },
     },
     {
@@ -33,10 +54,24 @@ export default defineConfig({
       },
     },
     {
+      name: "laptop-1024",
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1024, height: 768 },
+      },
+    },
+    {
       name: "desktop-1280",
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1280, height: 800 },
+      },
+    },
+    {
+      name: "desktop-1440",
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1440, height: 900 },
       },
     },
   ],
