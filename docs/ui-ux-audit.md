@@ -1,0 +1,45 @@
+# UI/UX Requirements Audit
+
+## Source status
+
+No separate UI/UX reference exists in the repository. This audit translates the supplied product requirements into project-specific rules and explicitly avoids presenting them as findings from a missing artifact.
+
+## Adopted principles
+
+- Design mobile-first from 320px upward; use logical CSS properties and document-level `lang="fa" dir="rtl"`.
+- Give each page one clear primary action, with secondary actions visually quieter.
+- Use semantic HTML, visible focus, minimum 44px touch targets, useful labels, inline errors, and status text that does not rely on color.
+- Keep Persian copy readable through generous line height, conservative line length, and a restrained type scale.
+- Treat loading, empty, error, retry, and success states as part of every asynchronous feature.
+- Keep placement testing calm: explicit progress, persistent answers, confirmation before final submission, and recovery after refresh/network loss.
+- Make admin information dense but scannable, using server-side tables on wide screens and accessible record cards on narrow screens.
+- Use motion for hierarchy and feedback with opacity/transform, short durations, and full reduced-motion support.
+
+## Adapted principles
+
+- Familiar education-site sections are included only when they answer a user question or support conversion; the homepage is not a checklist of decorative bands.
+- Desktop data tables adapt to mobile cards or disclosure rows rather than shrinking into unreadable grids.
+- RTL is structural, while mixed identifiers, phone numbers, prices, and technical values use intentional bidirectional isolation.
+- A placement result leads to an explanation and next step, not merely a score.
+- Trust signals must be sourced from real data; until then, the interface uses factual capability statements instead of fabricated counters.
+
+## Rejected principles
+
+- Autoplay media, scroll hijacking, persistent decorative animation, excessive parallax, and interactions that require hover.
+- Placeholder-only form labels, low-contrast “premium” palettes, tiny captions, and disabled-looking secondary text.
+- Generic dashboard vanity metrics, fake controls, fake filters, and unfinished CRUD surfaces.
+- Desktop-first layouts subsequently compressed for mobile.
+- Vendor-specific UI or copyrighted competitor copy/assets.
+
+## Project interpretation
+
+Public pages should feel editorial and reassuring; task flows should be direct; authenticated areas should emphasize continuity and ownership; administration should favor safe operational clarity. Shared tokens and primitives will enforce consistency, while domain components may vary density. Persian strings live outside components and route identifiers remain stable and locale-ready.
+
+## Accessibility implications
+
+WCAG 2.2 AA is the release target. Phase 2 must document color contrast and interaction states. Keyboard behavior, focus order, announcements, dialog semantics, test navigation, error association, zoom/reflow, and reduced motion need automated checks plus manual review. Native elements are preferred over ARIA reconstructions.
+
+## Performance implications
+
+Server components are the default. Client JavaScript is reserved for real interaction. Fonts are self-hosted only with a verified license and optimized subsets; otherwise a safe system stack is used. Images need explicit dimensions and responsive sizes. Motion stays compositor-friendly, and third-party scripts are optional, consent-aware, and deferred.
+
