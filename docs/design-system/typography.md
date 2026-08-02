@@ -6,6 +6,8 @@ No font asset or license exists in the repository. No proprietary or remote font
 
 Technical values use the system monospace stack and isolated `dir="ltr"`/`bdi` only where the value genuinely requires it. The surrounding component stays RTL.
 
+The Phase 3 public shell uses the same scale: navigation and footer links never drop below body-small, the mobile drawer uses body-size labels and 48px rows, and long Persian labels wrap without letter-spacing adjustments. Logo imagery is absent, so the text brand mark inherits the verified system stack.
+
 ## Scale
 
 | Role               | Size                     | Line height | Typical weight |

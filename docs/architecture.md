@@ -37,3 +37,11 @@ Persian is the default locale. The root document declares `lang="fa"` and `dir="
 Tokens form three layers: centralized primitive references, semantic aliases consumed by reusable components, and rare component selectors in `ui.css`. The `/design-system` route is an internal, non-indexed server-rendered reference and contains no operational data. It may remain temporarily deployed in Phase 2; protection or production removal is deferred until an authorization or deployment policy exists.
 
 No headless UI, CSS-in-JS, icon library, motion runtime, or form library was added. Native controls cover the Phase 2 accessibility needs with less client JavaScript.
+
+## Public route and shell strategy
+
+`src/app/(public)` owns the shared announcement/header/main/footer layout without changing public URLs. `/` is the future homepage and remains a technical placeholder. `/about`, `/courses`, `/online-courses`, `/in-person-courses`, `/instructors`, `/placement-test`, `/branches`, `/contact`, `/faq`, `/blog`, and `/login` are stable, indexed route contracts with neutral placeholder content; later phases replace content in place. Future locale prefixes can wrap the same typed route registry without changing presentation components.
+
+`src/config/public-site.ts` is the single source for route strings, Persian navigation labels, announcement content, footer groups, and brand summary. The server-rendered layout composes server Announcement, Header, Brand, Breadcrumb, and Footer components. Only `Navigation` is a Client Component because pathname state, focus management, Escape handling, inert background, and scroll locking require the browser.
+
+The header is sticky with CSS and never hides; no scroll listener or layout jump exists. Desktop navigation is flat. Mobile navigation is a purpose-built RTL modal drawer with focus containment and return. Active matching treats `/` exactly and nested routes intentionally. Breadcrumbs use an ordered list and omit the homepage. No database, CMS, or localization runtime is involved.

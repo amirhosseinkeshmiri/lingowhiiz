@@ -42,3 +42,7 @@ The documented z-index scale is base 0, sticky 10, dropdown 20, drawer 30, backd
 ## Showcase policy
 
 `/design-system` is an internal, `noindex,nofollow` reference. It contains no secrets, environment details, or operational actions. It remains available temporarily if deployed; Phase 6 authorization or Phase 17 deployment policy should decide whether to protect or omit it in production.
+
+## Public-shell components
+
+`src/components/public` adds a text Brand slot, optional configured AnnouncementBar, server PublicHeader shell, client Navigation, semantic Breadcrumbs, server PublicFooter, and placeholder PublicPage. The Brand slot is isolated so a future verified `public/logo.png` can replace its visual content without changing header/footer APIs. The mobile drawer uses native buttons, a dialog role, focus containment, Escape close, focus return, inert background, body scroll locking, safe-area padding, RTL entrance, and reduced motion.

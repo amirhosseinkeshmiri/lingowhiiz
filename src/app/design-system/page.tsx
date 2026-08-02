@@ -26,15 +26,15 @@ import "./showcase.css";
 
 export const metadata: Metadata = {
   title: "مرجع سیستم طراحی | لینگوهویز",
-  description: "مرجع داخلی مؤلفه‌ها و توکن‌های موقت لینگوهویز",
+  description: "مرجع داخلی مؤلفه‌ها و توکن‌های رسمی لینگوهویز",
   robots: { index: false, follow: false },
 };
 
 const colors = [
   ["پس‌زمینه", "background"],
   ["سطح", "surface"],
-  ["اصلی", "primary"],
-  ["ثانویه", "secondary"],
+  ["سرمه‌ای اصلی", "primary"],
+  ["زرد ثانویه", "secondary"],
   ["تأکیدی", "accent"],
   ["موفقیت", "success"],
   ["هشدار", "warning"],
@@ -53,8 +53,8 @@ export default function DesignSystemPage() {
             <Badge status="information">مرجع داخلی — بدون ایندکس</Badge>
             <h1>سیستم طراحی راست‌چین لینگوهویز</h1>
             <p className="text-body-large">
-              این صفحه رفتار بصری و دسترس‌پذیری مؤلفه‌های پایه را نشان می‌دهد.
-              رنگ‌ها تا زمان دریافت عکس شمارهٔ ۱ موقت هستند.
+              این صفحه رفتار بصری و دسترس‌پذیری مؤلفه‌های پایه را با رنگ‌های
+              رسمی سرمه‌ای و زرد لینگوهویز نشان می‌دهد.
             </p>
             <p className="technical-value">Reference: DS-RTL / v0.2</p>
           </header>

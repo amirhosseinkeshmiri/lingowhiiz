@@ -20,3 +20,7 @@ CSP is deliberately deferred until Phase 3 establishes the public shell and its 
 ## Deferred controls
 
 Authentication, session cookies, CSRF analysis, authorization, rate limiting, trusted-proxy/IP handling, input schemas for business routes, upload validation, database permissions, privacy retention, security monitoring, dependency review, and production CSP belong to their later phases. Current headers are a baseline, not a complete security posture.
+
+## Public shell
+
+Public configuration is static, typed, and contains no environment values or contact placeholders. Navigation uses only registry-owned relative URLs; no raw HTML, open redirect, external target, or fake link exists. The mobile drawer makes background main/footer content inert while open, restores it on cleanup, locks body scrolling, and exposes no operational data. Existing security headers, safe errors, and request-ID behavior are unchanged.

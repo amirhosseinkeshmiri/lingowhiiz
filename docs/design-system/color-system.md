@@ -1,38 +1,36 @@
-# Color System
+# Official Color System
 
-## Image 1 status
+## Sources and derivation
 
-Image 1 is missing. Searches of `references/`, `assets/`, `public/`, repository files, and the Phase 2 attachment found no image, logo, palette, screenshot, font, or design export. There are no ambiguous candidates and no source colors to extract. The implemented palette is **provisional**, neutral, and isolated in `src/styles/tokens.css`; it is not the Lingowhiz brand palette.
+The owner supplied two authoritative brand colors in Phase 3: primary navy `#0f2a45` and secondary yellow-orange `#feb30c`. They supersede the Phase 2 provisional palette; Image 1 is no longer required to define color identity.
 
-When Image 1 arrives, record its exact path and extraction method, retain the source colors, calculate dominant/supporting/neutral candidates, normalize them for accessibility, and replace primitive tokens only. Component selectors must not require refactoring.
+The primary scale preserves navy: 50 `#edf3f8`, 100 `#dbe7f1`, 300 `#9ab2c8`, 700 `#183b5c`, 800/source `#0f2a45`, 900 `#0b2239`, 950 `#081a2d`. The secondary scale is 50 `#fff9e8`, 100 `#fff0bf`, 300 `#ffd66b`, 500/source `#feb30c`, 600 `#e9a000`, 700 `#cc8800`, 900 `#704900`.
 
-## Architecture
+Neutrals carry a slight navy influence without reading as blue: page `#f7f9fb`, alternate/muted `#eef2f6`, border `#e3e9ef`, strong border `#8293a3`, secondary text `#33485d`, tertiary text `#52677a`, and primary text `#102235`. Success, warning, error, and information remain familiar accessible hues harmonious with the brand rather than forced brand derivatives.
 
-Primitive reference colors are private implementation values. Semantic tokens express purpose (`--color-primary`, `--color-error`, `--color-text-secondary`) and are the only colors reusable components consume. Component-level tokens are intentionally absent because current primitives do not require them. Hover, active, focus, selected/native checked, disabled, and invalid states have semantic assignments.
+Primitive tokens map to semantic tokens in `src/styles/tokens.css`; reusable components consume semantic names only. Navy is the primary action/footer surface. Yellow is a secondary action/accent and always uses a dark navy foreground.
 
-## Measured provisional combinations
+## Measured combinations
 
-Ratios were calculated from final sRGB hex values using WCAG relative luminance. Text targets 4.5:1; large text and non-text UI boundaries target 3:1.
+WCAG relative luminance was calculated from final sRGB values. Normal text targets 4.5:1; focus indicators and interactive boundaries target 3:1.
 
-| Usage               | Foreground | Background |   Ratio | Result / restriction                             |
-| ------------------- | ---------- | ---------- | ------: | ------------------------------------------------ |
-| Body text           | `#1c1917`  | `#fafafa`  | 16.76:1 | Pass AA/AAA                                      |
-| Secondary text      | `#292524`  | `#fafafa`  | 14.53:1 | Pass AA/AAA                                      |
-| Tertiary text       | `#57534e`  | `#fafafa`  |  7.31:1 | Pass AA/AAA                                      |
-| Surface text        | `#1c1917`  | `#ffffff`  | 17.49:1 | Pass AA/AAA                                      |
-| Primary button      | `#ffffff`  | `#115e59`  |  7.58:1 | Pass AA/AAA                                      |
-| Secondary button    | `#1c1917`  | `#e7e5e4`  | 13.93:1 | Pass AA/AAA                                      |
-| Link                | `#115e59`  | `#fafafa`  |  7.27:1 | Pass AA/AAA; underline or context still required |
-| Focus ring          | `#0e7490`  | `#fafafa`  |  5.13:1 | Pass non-text contrast                           |
-| Strong input border | `#78716c`  | `#ffffff`  |  4.80:1 | Pass non-text contrast                           |
-| Error               | `#991b1b`  | `#fef2f2`  |  7.60:1 | Pass AA/AAA                                      |
-| Success             | `#166534`  | `#f0fdf4`  |  6.81:1 | Pass AA                                          |
-| Warning             | `#78350f`  | `#fffbeb`  |  8.75:1 | Pass AA/AAA                                      |
-| Information         | `#1e40af`  | `#eff6ff`  |  8.01:1 | Pass AA/AAA                                      |
-| Disabled text       | `#57534e`  | `#e7e5e4`  |  6.08:1 | Pass AA despite disabled exemption               |
+| Usage                    | Foreground            | Background             |           Ratio | Result        |
+| ------------------------ | --------------------- | ---------------------- | --------------: | ------------- |
+| Body text                | `#102235`             | `#f7f9fb`              |         15.28:1 | Pass AAA      |
+| Primary text on surface  | `#102235`             | `#ffffff`              |         16.13:1 | Pass AAA      |
+| Secondary text           | `#33485d`             | `#ffffff`              |          9.43:1 | Pass AAA      |
+| Muted text               | `#52677a`             | `#ffffff`              |          5.87:1 | Pass AA       |
+| Navigation / active      | `#33485d` / `#0f2a45` | `#ffffff`              |  9.43 / 14.61:1 | Pass AAA      |
+| Primary / hover button   | `#ffffff`             | `#0f2a45` / `#0b2239`  | 14.61 / 16.13:1 | Pass AAA      |
+| Secondary / hover button | `#081a2d`             | `#feb30c` / `#e9a000`  |   9.76 / 7.94:1 | Pass AAA      |
+| Announcement             | `#081a2d`             | `#feb30c`              |          9.76:1 | Pass AAA      |
+| Footer text / links      | `#dbe7f1` / `#ffffff` | `#0f2a45`              | 11.63 / 14.61:1 | Pass AAA      |
+| Focus on light / dark    | `#0f2a45` / `#feb30c` | `#ffffff` / `#0f2a45`  |  14.61 / 8.12:1 | Pass non-text |
+| Input boundary           | `#8293a3`             | `#ffffff`              |          3.16:1 | Pass non-text |
+| Breadcrumb / disabled    | `#52677a`             | `#f7f9fb` / `#e3e9ef`  |   5.56 / 4.80:1 | Pass AA       |
+| Error / success          | `#991b1b` / `#166534` | paired subtle surfaces |   7.60 / 6.81:1 | Pass AA       |
+| Warning / information    | `#78350f` / `#1e40af` | paired subtle surfaces |   8.75 / 8.01:1 | Pass AAA      |
 
-The pale success, warning, error, information, and accent colors are backgrounds only. They must not serve as text without their paired foreground. Thin decorative borders may use the lighter border token; interactive input boundaries use the strong border.
+## Restrictions
 
-## Limitations
-
-These measurements cover the light provisional theme only. Image-based content, dark mode, final brand colors, visited links, charts, data visualization, and overlays require later measurement. Automated Axe validation supplements but does not prove full WCAG compliance.
+Never use white text on `#feb30c`; the ratio is insufficient. Never use secondary pale surfaces as text, rely on yellow alone for active/status meaning, or place the light border around an interactive control. Footer focus uses yellow, while light-surface focus uses navy. Status foreground/background pairs are inseparable. Raw colors remain prohibited outside the centralized token file.

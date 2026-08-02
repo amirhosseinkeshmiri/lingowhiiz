@@ -1,0 +1,188 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useId, useRef, useState } from "react";
+
+import {
+  isRouteActive,
+  primaryNavigation,
+  publicRoutes,
+} from "@/config/public-site";
+
+const focusableSelector =
+  'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function ActiveLink({
+  href,
+  label,
+  className = "",
+  onClick,
+}: {
+  href: string;
+  label: string;
+  className?: string;
+  onClick?: () => void;
+}) {
+  const pathname = usePathname();
+  const active = isRouteActive(pathname, href as `/${string}` | "/");
+  return (
+    <Link
+      href={href}
+      className={`${className}${active ? "is-active" : ""}`}
+      aria-current={active ? "page" : undefined}
+      {...(onClick ? { onClick } : {})}
+    >
+      {label}
+    </Link>
+  );
+}
+
+export function Navigation() {
+  const [open, setOpen] = useState(false);
+  const drawerId = useId();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const trigger = triggerRef.current;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document
+      .querySelectorAll<HTMLElement>("[data-public-background]")
+      .forEach((element) => {
+        element.inert = true;
+      });
+    closeRef.current?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        return;
+      }
+      if (event.key !== "Tab" || !drawerRef.current) return;
+      const focusable = [
+        ...drawerRef.current.querySelectorAll<HTMLElement>(focusableSelector),
+      ];
+      const first = focusable.at(0);
+      const last = focusable.at(-1);
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+      document
+        .querySelectorAll<HTMLElement>("[data-public-background]")
+        .forEach((element) => {
+          element.inert = false;
+        });
+      trigger?.focus();
+    };
+  }, [open]);
+
+  return (
+    <>
+      <nav className="desktop-navigation" aria-label="ناوبری اصلی">
+        <ul>
+          {primaryNavigation.map((item) => (
+            <li key={item.href}>
+              <ActiveLink href={item.href} label={item.label} />
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div className="header-actions">
+        <Link className="header-sign-in" href={publicRoutes.login.href}>
+          {publicRoutes.login.label}
+        </Link>
+        <Link
+          className="ui-button ui-button--secondary ui-button--medium header-placement"
+          href={publicRoutes.placementTest.href}
+        >
+          {publicRoutes.placementTest.label}
+        </Link>
+      </div>
+      <button
+        ref={triggerRef}
+        className="mobile-menu-trigger"
+        type="button"
+        aria-label="بازکردن فهرست"
+        aria-expanded={open}
+        aria-controls={drawerId}
+        onClick={() => setOpen(true)}
+      >
+        <span aria-hidden="true">☰</span>
+        <span>فهرست</span>
+      </button>
+      {open ? (
+        <div className="mobile-menu-layer">
+          <button
+            className="mobile-menu-backdrop"
+            type="button"
+            aria-label="بستن فهرست"
+            tabIndex={-1}
+            onClick={() => setOpen(false)}
+          />
+          <div
+            ref={drawerRef}
+            className="mobile-menu"
+            id={drawerId}
+            role="dialog"
+            aria-modal="true"
+            aria-label="فهرست اصلی"
+          >
+            <div className="mobile-menu__top">
+              <strong>فهرست اصلی</strong>
+              <button
+                ref={closeRef}
+                className="mobile-menu__close"
+                type="button"
+                aria-label="بستن فهرست"
+                onClick={() => setOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+            <nav aria-label="ناوبری موبایل">
+              <ul>
+                {primaryNavigation.map((item) => (
+                  <li key={item.href}>
+                    <ActiveLink
+                      href={item.href}
+                      label={item.label}
+                      onClick={() => setOpen(false)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </nav>
+            <div className="mobile-menu__actions">
+              <ActiveLink
+                className="ui-button ui-button--secondary ui-button--medium"
+                href={publicRoutes.placementTest.href}
+                label={publicRoutes.placementTest.label}
+                onClick={() => setOpen(false)}
+              />
+              <ActiveLink
+                className="ui-button ui-button--outline ui-button--medium"
+                href={publicRoutes.login.href}
+                label={publicRoutes.login.label}
+                onClick={() => setOpen(false)}
+              />
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}

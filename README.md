@@ -1,12 +1,12 @@
 # Lingowhiz
 
-Lingowhiz is a Persian-first, RTL language-institute platform planned for online and in-person learning. The repository is currently at **Phase 2: RTL design system**. It intentionally contains no courses, authentication, administration, placement tests, database, public shell, or final brand palette.
+Lingowhiz is a Persian-first, RTL language-institute platform planned for online and in-person learning. The repository is currently at **Phase 3: public application shell**. It intentionally contains no real course content, authentication, administration, placement workflow, database, or final homepage.
 
 ## Stack
 
 - Node.js 24 LTS and npm 11
 - Next.js 16 App Router, React 19, and strict TypeScript 6
-- Tailwind CSS 4 with centralized provisional semantic tokens
+- Tailwind CSS 4 with the official navy `#0f2a45` and yellow `#feb30c` semantic palette
 - Zod for runtime environment validation
 - Vitest, Testing Library, and Playwright
 - ESLint 9 and Prettier 3
@@ -42,6 +42,8 @@ npm run start            # production server after build
 
 ```text
 src/app/          Next.js routes and technical shell
+src/app/(public)  Shared public layout and technical placeholder routes
+src/components/public Public header, navigation, breadcrumbs, and footer
 src/components/ui Project-owned design-system primitives
 src/config/       validated runtime configuration
 src/i18n/         locale configuration and message catalogs
@@ -60,8 +62,8 @@ Codex does not commit or push. At the end of each phase, review `git diff`, run 
 
 ## Current limitations
 
-The internal, non-indexed component reference is available at `/design-system`. It remains deployable in Phase 2 because it contains no secrets or environment data; production removal or protection will be reconsidered when authorization exists.
+The internal, non-indexed component reference is available at `/design-system`. The public shell provides typed navigation, a keyboard-accessible mobile drawer, announcement, breadcrumbs, placeholder routes, and footer.
 
-The palette and system font stack are provisional. Brand assets, Image 1, the separate UI/UX reference, production hostname, Runflare service details, database, SMS, storage, authentication, business content, and all product features are intentionally deferred.
+The system font stack remains provisional. `public/logo.png`, verified contact details, production hostname, Runflare service details, database, SMS, storage, authentication, business content, and all product features are intentionally deferred.
 
 See [architecture](docs/architecture.md), [security](docs/security.md), [testing](docs/testing.md), and [Runflare deployment assumptions](docs/deployment-runflare.md).

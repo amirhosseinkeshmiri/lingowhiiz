@@ -27,3 +27,7 @@ The application may echo a syntactically valid `x-request-id`, but no security d
 - Database provisioning and non-interactive migration commands: Phase 4 and release preparation.
 - Durable object storage and media migration: pending the media/storage phase; local disk is not assumed persistent.
 - Production hostname, TLS behavior, scaling, rollback, log retention, deploy hooks, and monitoring: verify in Phases 17–18.
+
+## Public shell note
+
+Phase 3 adds only statically rendered public routes and one small navigation Client Component. It introduces no runtime dependency, external asset request, database, or new environment variable. `public/logo.png` is not present; add and verify it before configuring image-specific caching.

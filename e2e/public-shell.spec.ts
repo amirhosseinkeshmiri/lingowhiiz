@@ -1,0 +1,115 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+const publicPaths = [
+  "/",
+  "/about",
+  "/courses",
+  "/online-courses",
+  "/in-person-courses",
+  "/instructors",
+  "/placement-test",
+  "/branches",
+  "/contact",
+  "/faq",
+  "/blog",
+  "/login",
+];
+
+test("serves every configured public-shell route and a real 404", async ({
+  request,
+}) => {
+  for (const route of publicPaths)
+    expect((await request.get(route)).status(), route).toBe(200);
+  expect((await request.get("/route-that-does-not-exist")).status()).toBe(404);
+});
+
+test("renders an accessible RTL shell without overflow", async ({ page }) => {
+  await page.goto("/courses");
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(
+    page.getByRole("link", { name: /لینگوهویز — صفحهٔ اصلی/ }).first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "مسیر صفحه" }),
+  ).toContainText("دوره‌ها");
+  await expect(
+    page
+      .getByRole("navigation", { name: "مسیر صفحه" })
+      .locator('[aria-current="page"]'),
+  ).toHaveText("دوره‌ها");
+  await expect(page.getByRole("contentinfo")).toBeVisible();
+  expect(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    ),
+  ).toBe(false);
+  expect(
+    (
+      await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
+        .analyze()
+    ).violations,
+  ).toEqual([]);
+});
+
+test("mobile menu traps focus, closes with Escape, and restores focus", async ({
+  page,
+}) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 0) >= 1100,
+    "Mobile navigation is hidden at desktop width",
+  );
+  await page.goto("/courses");
+  const trigger = page.getByRole("button", { name: "بازکردن فهرست" });
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await trigger.press("Enter");
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  const dialog = page.getByRole("dialog", { name: "فهرست اصلی" });
+  await expect(dialog).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "بستن فهرست" }).last(),
+  ).toBeFocused();
+  await expect(page.locator("main")).toHaveJSProperty("inert", true);
+  await expect(dialog.getByRole("link", { name: "دوره‌ها" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
+test("desktop navigation exposes active route and valid footer links", async ({
+  page,
+}) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 0) < 1100,
+    "Desktop navigation is hidden below desktop width",
+  );
+  await page.goto("/blog");
+  const navigation = page.getByRole("navigation", { name: "ناوبری اصلی" });
+  await expect(navigation.getByRole("link", { name: "مجله" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  const footerLinks = await page
+    .getByRole("contentinfo")
+    .locator("a")
+    .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+  expect(
+    footerLinks.every((href) => href?.startsWith("/") && href !== "#"),
+  ).toBe(true);
+});
+
+test("remains usable with reduced motion and 200% zoom", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.evaluate(() => {
+    document.documentElement.style.zoom = "2";
+  });
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("banner")).toBeVisible();
+});

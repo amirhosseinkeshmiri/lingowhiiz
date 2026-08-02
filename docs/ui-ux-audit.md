@@ -51,3 +51,9 @@ Phase 2 implements minimum 44px primary control heights, visible focus rings, la
 Server components are the default. Client JavaScript is reserved for real interaction. Fonts are self-hosted only with a verified license and optimized subsets; otherwise a safe system stack is used. Images need explicit dimensions and responsive sizes. Motion stays compositor-friendly, and third-party scripts are optional, consent-aware, and deferred.
 
 The system adds no client-side styling, font, icon, form, or motion runtime. CSS transitions use color, opacity, and transform. The only Phase 2 dependency is test-only Axe integration and is excluded from the production bundle.
+
+## Phase 3 public-shell interpretation
+
+The flat desktop navigation prioritizes courses, instructors, branches, magazine, and contact while placement and sign-in remain distinct actions. The header stays visible without scroll choreography. On smaller screens an RTL modal drawer provides a predictable close action, focus containment, Escape handling, and safe-area padding. Announcement content is factual, static, non-rotating, and centrally configurable. Breadcrumbs wrap naturally, and footer groups contain only real internal routes—unknown contact and social details are omitted.
+
+The official navy establishes trust and extended-reading calm; yellow is reserved for secondary actions, active markers, and focus on dark surfaces with dark foreground text. The text brand slot avoids inventing an absent logo. Placeholder routes state their incomplete status rather than simulating product capability.

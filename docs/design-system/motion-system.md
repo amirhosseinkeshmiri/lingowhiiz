@@ -20,3 +20,5 @@ Standard, entrance, exit, and emphasized easing curves live in `tokens.css`. Cur
 ## Reduced motion
 
 `prefers-reduced-motion: reduce` collapses all animation/transition durations, removes skeleton shimmer, prevents smooth scrolling, and slows the spinner while retaining loading meaning. Functionality and status text remain intact. Avoid scroll hijacking, parallax, animated layout dimensions, large blur, and motion required to understand state.
+
+The Phase 3 mobile drawer uses the normal duration and entrance easing with transform/opacity only. It slides from the RTL inline-start side and removes its entrance animation entirely under reduced motion.
