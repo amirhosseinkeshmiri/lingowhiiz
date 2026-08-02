@@ -1,0 +1,12 @@
+.next
+coverage
+node_modules
+playwright-report
+test-results
+package-lock.json
+
+# Phase 0 records predate the formatting baseline and remain immutable.
+docs/architecture-and-roadmap.md
+docs/competitive-patterns.md
+docs/repository-audit.md
+docs/ui-ux-audit.md

@@ -79,4 +79,3 @@ Missing vendor choices will be represented behind SMS, storage, rate-limit, anal
 ## Repository actions required before Phase 1
 
 The owner should initialize Git if this directory is intended to be the repository. Phase 1 should then add `.gitignore`, the framework foundation, a lockfile, and runtime/tooling declarations. Codex will not commit or push.
-

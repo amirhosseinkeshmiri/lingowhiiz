@@ -72,4 +72,3 @@ The supplied 19-phase order is retained. Each phase begins only after the owner 
 ## Phase 0 exit criteria
 
 Phase 0 is documentation-only. Phase 1 must not start until the owner initializes Git if desired, manually commits these artifacts, confirms that commit, and ideally supplies Image 1 plus any intended UI/UX reference. Missing design inputs do not block Phase 1; they do affect the fidelity of Phase 2.
-

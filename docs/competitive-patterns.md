@@ -67,4 +67,3 @@ Research date: 2026-08-01. This study records reusable patterns, not brand eleme
 - A transparent placement result with saved history, skill interpretation, and relevant course/consultation choices.
 - Course comparison centered on Iranian learner constraints: schedule, branch, mode, level, and availability.
 - Operational follow-through: contact requests have ownership/status and learners can see appropriate history.
-

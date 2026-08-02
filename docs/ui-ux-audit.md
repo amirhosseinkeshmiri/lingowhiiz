@@ -42,4 +42,3 @@ WCAG 2.2 AA is the release target. Phase 2 must document color contrast and inte
 ## Performance implications
 
 Server components are the default. Client JavaScript is reserved for real interaction. Fonts are self-hosted only with a verified license and optimized subsets; otherwise a safe system stack is used. Images need explicit dimensions and responsive sizes. Motion stays compositor-friendly, and third-party scripts are optional, consent-aware, and deferred.
-

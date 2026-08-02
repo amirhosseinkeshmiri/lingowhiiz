@@ -1,0 +1,22 @@
+# Security Foundation
+
+## Implemented in Phase 1
+
+- Environment variables are parsed server-side with an actionable, value-redacting error.
+- Production requires a valid `APP_URL`; no database or vendor secret is prematurely required.
+- Application errors have stable codes, safe public representations, and hide unexpected details.
+- Structured logs recursively redact keys resembling credentials, sessions, OTPs, tokens, API keys, phone numbers, and email addresses.
+- Request IDs accept only 8–128 constrained ASCII characters; invalid upstream values are replaced with a cryptographically generated UUID.
+- Global headers disable MIME sniffing and framing, constrain referrers and browser permissions, and remove the framework disclosure header.
+- API and health responses are explicitly non-cacheable.
+- Server configuration and logging modules import `server-only`.
+
+Safe log metadata includes request IDs, stable internal event names, status codes, durations, non-personal counters, and coarse operational state. Never log authorization headers, cookies, passwords, OTPs, tokens, session IDs, API keys, phone numbers, email addresses, request bodies, or unreviewed provider responses.
+
+## Content Security Policy plan
+
+CSP is deliberately deferred until Phase 3 establishes the public shell and its actual script, style, font, and image sources. Before production, use a nonce-based policy compatible with Next.js rendering, start in report-only mode, collect violations, then enforce it. Do not add `unsafe-eval` in production. Any required `unsafe-inline`, CDN, analytics, storage, or media source must be documented and minimized.
+
+## Deferred controls
+
+Authentication, session cookies, CSRF analysis, authorization, rate limiting, trusted-proxy/IP handling, input schemas for business routes, upload validation, database permissions, privacy retention, security monitoring, dependency review, and production CSP belong to their later phases. Current headers are a baseline, not a complete security posture.
