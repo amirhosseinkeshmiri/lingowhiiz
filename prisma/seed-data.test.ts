@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+
+import { permissions, rolePermissionKeys, systemRoles } from "./seed-data";
+
+describe("reference seed data", () => {
+  it("has unique stable role and permission keys", () => {
+    expect(new Set(systemRoles.map(({ key }) => key)).size).toBe(
+      systemRoles.length,
+    );
+    expect(new Set(permissions.map(({ key }) => key)).size).toBe(
+      permissions.length,
+    );
+    expect(permissions.every(({ key }) => /^[a-z_]+\.[a-z_]+$/.test(key))).toBe(
+      true,
+    );
+  });
+
+  it("maps only declared permissions and creates no user", () => {
+    const known = new Set(permissions.map(({ key }) => key));
+    expect(
+      Object.values(rolePermissionKeys)
+        .flat()
+        .every((key) => known.has(key)),
+    ).toBe(true);
+    expect(systemRoles).toHaveLength(3);
+  });
+});

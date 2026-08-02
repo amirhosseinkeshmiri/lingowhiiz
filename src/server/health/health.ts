@@ -1,7 +1,7 @@
 import type { AppEnvironment } from "@/config/env";
 
 type HealthStatus = {
-  status: "ok" | "ready";
+  status: "ok" | "ready" | "unavailable";
   timestamp: string;
   version?: string;
 };
@@ -23,7 +23,26 @@ export function getLiveness(environment: AppEnvironment): HealthStatus {
   return createStatus("ok", environment);
 }
 
-export function getReadiness(environment: AppEnvironment): HealthStatus {
-  // No external runtime dependency exists in Phase 1, so process readiness is sufficient.
-  return createStatus("ready", environment);
+export async function getReadiness(
+  environment: AppEnvironment,
+  checkDatabase: () => Promise<void>,
+  timeoutMs = 2_000,
+): Promise<{ body: HealthStatus; statusCode: 200 | 503 }> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      checkDatabase(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error("Database readiness timed out.")),
+          timeoutMs,
+        );
+      }),
+    ]);
+    return { body: createStatus("ready", environment), statusCode: 200 };
+  } catch {
+    return { body: createStatus("unavailable", environment), statusCode: 503 };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }

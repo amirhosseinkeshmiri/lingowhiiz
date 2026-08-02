@@ -2,13 +2,19 @@ import { NextResponse } from "next/server";
 
 import { getEnvironment } from "@/config/env";
 import { getReadiness } from "@/server/health/health";
+import { checkDatabaseConnection } from "@/server/database/connectivity";
+import { createLogger } from "@/server/logging/logger";
 import { resolveRequestId } from "@/server/security/request-id";
 
 export const dynamic = "force-dynamic";
 
-export function GET(request: Request) {
+export async function GET(request: Request) {
   const requestId = resolveRequestId(request.headers.get("x-request-id"));
-  return NextResponse.json(getReadiness(getEnvironment()), {
+  const result = await getReadiness(getEnvironment(), checkDatabaseConnection);
+  if (result.statusCode === 503)
+    createLogger().warn("database_readiness_failed", { requestId });
+  return NextResponse.json(result.body, {
+    status: result.statusCode,
     headers: { "cache-control": "no-store", "x-request-id": requestId },
   });
 }

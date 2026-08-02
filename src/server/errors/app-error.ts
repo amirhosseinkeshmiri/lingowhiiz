@@ -6,6 +6,9 @@ export type ErrorCode =
   | "CONFLICT"
   | "RATE_LIMITED"
   | "EXTERNAL_SERVICE_ERROR"
+  | "DATABASE_CONFLICT"
+  | "DATABASE_REFERENCE_ERROR"
+  | "DATABASE_UNAVAILABLE"
   | "INTERNAL_ERROR";
 
 export class AppError extends Error {
@@ -66,5 +69,36 @@ export class RateLimitError extends AppError {
 export class ExternalServiceError extends AppError {
   constructor() {
     super("An external service failed.", "EXTERNAL_SERVICE_ERROR", 502, false);
+  }
+}
+
+export class DatabaseConflictError extends AppError {
+  constructor() {
+    super(
+      "The database operation conflicts with existing data.",
+      "DATABASE_CONFLICT",
+      409,
+    );
+  }
+}
+
+export class DatabaseReferenceError extends AppError {
+  constructor() {
+    super(
+      "The database operation violates a required reference.",
+      "DATABASE_REFERENCE_ERROR",
+      409,
+    );
+  }
+}
+
+export class DatabaseUnavailableError extends AppError {
+  constructor() {
+    super(
+      "The database is temporarily unavailable.",
+      "DATABASE_UNAVAILABLE",
+      503,
+      false,
+    );
   }
 }

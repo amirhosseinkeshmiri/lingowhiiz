@@ -24,10 +24,23 @@ The application may echo a syntactically valid `x-request-id`, but no security d
 
 ## Pending
 
-- Database provisioning and non-interactive migration commands: Phase 4 and release preparation.
+- Runflare database hostname, SSL, pooler, roles, allowlisting, backup, and restore behavior require owner-panel confirmation.
 - Durable object storage and media migration: pending the media/storage phase; local disk is not assumed persistent.
 - Production hostname, TLS behavior, scaling, rollback, log retention, deploy hooks, and monitoring: verify in Phases 17–18.
 
 ## Public shell note
 
-Phase 3 adds only statically rendered public routes and one small navigation Client Component. It introduces no runtime dependency, external asset request, database, or new environment variable. `public/logo.png` is not present; add and verify it before configuring image-specific caching.
+Phase 3 added statically rendered public routes and one small navigation Client Component. Phase 4 adds the server-only PostgreSQL dependency without changing the public UI. `public/logo.png` is not present; add and verify it before configuring image-specific caching.
+
+## PostgreSQL and migrations
+
+Target a separate PostgreSQL 17 service, preferably in the same region. Configure secret `DATABASE_URL` for the pooled application connection and `DIRECT_URL` for administration if supplied. Preserve required SSL parameters and confirm pooler compatibility, replica connection limits, public access/allowlisting, least-privilege roles, backups, and restore procedures.
+
+`postinstall` generates Prisma Client but does not connect to PostgreSQL. Build, start, and Git push never migrate. After verifying a backup, the owner manually runs:
+
+```bash
+DATABASE_URL="<runflare-application-or-direct-url>" DIRECT_URL="<runflare-direct-url-if-required>" npx prisma migrate status
+DATABASE_URL="<runflare-application-or-direct-url>" DIRECT_URL="<runflare-direct-url-if-required>" npx prisma migrate deploy
+```
+
+The initial migration creates new tables and has no backfill. Verify readiness afterward. On failure, stop rollout and restore or forward-fix; never rewrite an applied migration. Readiness performs a two-second `SELECT 1`, returns 503 without connection detail when unavailable, and liveness stays database-independent.

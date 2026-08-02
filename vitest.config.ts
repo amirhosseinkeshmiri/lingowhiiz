@@ -7,10 +7,13 @@ const rootDirectory = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   resolve: {
-    alias: {
-      "@": path.resolve(rootDirectory, "src"),
-      "server-only": path.resolve(rootDirectory, "src/test/server-only.ts"),
-    },
+    alias: [
+      { find: /^@\//, replacement: `${path.resolve(rootDirectory, "src")}/` },
+      {
+        find: "server-only",
+        replacement: path.resolve(rootDirectory, "src/test/server-only.ts"),
+      },
+    ],
   },
   test: {
     coverage: {
@@ -24,7 +27,7 @@ export default defineConfig({
         test: {
           name: "unit",
           environment: "jsdom",
-          include: ["src/**/*.test.{ts,tsx}"],
+          include: ["src/**/*.test.{ts,tsx}", "prisma/**/*.test.ts"],
           exclude: ["src/**/*.integration.test.{ts,tsx}"],
           setupFiles: ["./src/test/setup.ts"],
         },

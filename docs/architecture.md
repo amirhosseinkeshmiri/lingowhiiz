@@ -4,7 +4,7 @@
 
 Lingowhiz starts as a single modular Next.js App Router application. This modular monolith keeps deployment and transactions simple while preserving domain boundaries for later extraction. Server Components are the default; Client Components require an actual browser interaction. Route handlers define HTTP boundaries, and domain logic must remain independent of React and vendors.
 
-Business domains will live in `src/features/<domain>` as they are introduced. Shared platform code is limited to configuration, errors, health, logging, security, and future infrastructure adapters. Empty directories are not created in advance.
+Business domains will live in `src/features/<domain>` as they are introduced. Shared platform code is limited to configuration, errors, health, logging, security, database access, and future infrastructure adapters. Phase 4 adds a server-only Prisma boundary; presentation cannot import it, and application-owned transactions replace generic repositories. Empty directories are not created in advance.
 
 ## Boundaries
 
@@ -17,6 +17,8 @@ Business domains will live in `src/features/<domain>` as they are introduced. Sh
 - `src/components/ui`: project-owned, domain-neutral primitives. Components remain server-compatible unless interactive state genuinely requires a Client Component.
 
 External SMS, storage, analytics, error reporting, and rate limiting will be accessed through replaceable interfaces when their owning phase begins. No vendor adapter is selected in Phase 1.
+
+Database runtime uses `DATABASE_URL`; owner-operated Prisma administration prefers `DIRECT_URL`. Readiness performs a bounded read-only database check while liveness remains independent. Migrations and seeds are explicit commands and never execute during build or start.
 
 ## Alternatives
 

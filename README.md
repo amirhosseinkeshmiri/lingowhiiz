@@ -1,6 +1,6 @@
 # Lingowhiz
 
-Lingowhiz is a Persian-first, RTL language-institute platform planned for online and in-person learning. The repository is currently at **Phase 3: public application shell**. It intentionally contains no real course content, authentication, administration, placement workflow, database, or final homepage.
+Lingowhiz is a Persian-first, RTL language-institute platform planned for online and in-person learning. The repository is currently at **Phase 4: PostgreSQL and Prisma foundation**. It intentionally contains no authentication behavior, administration, course business data, placement workflow, or final homepage.
 
 ## Stack
 
@@ -8,6 +8,7 @@ Lingowhiz is a Persian-first, RTL language-institute platform planned for online
 - Next.js 16 App Router, React 19, and strict TypeScript 6
 - Tailwind CSS 4 with the official navy `#0f2a45` and yellow `#feb30c` semantic palette
 - Zod for runtime environment validation
+- PostgreSQL 17 target with Prisma ORM/Client 7.9.1
 - Vitest, Testing Library, and Playwright
 - ESLint 9 and Prettier 3
 - Project-owned accessible UI primitives and Axe browser checks
@@ -22,7 +23,7 @@ npm install
 cp .env.example .env.local
 ```
 
-`APP_URL` is optional locally and required in production. Never commit `.env.local` or another environment file containing secrets.
+`APP_URL` is optional locally and required in production. `DATABASE_URL` is the server-only runtime connection and is required in production; `DIRECT_URL` is the optional direct migration connection. Never commit secret-bearing environment files.
 
 ## Commands
 
@@ -36,6 +37,12 @@ npm run test:integration # foundation integration tests
 npm run test:e2e         # Playwright at four viewport widths
 npm run build            # optimized production build
 npm run start            # production server after build
+npm run db:format        # format the Prisma schema
+npm run db:validate      # validate Prisma configuration
+npm run db:generate      # generate Prisma Client
+npm run db:migrate:dev -- --name <name> # create a development migration
+npm run db:migrate:status # inspect configured migration state
+npm run db:seed          # idempotent reference seed
 ```
 
 ## Directory structure
@@ -48,6 +55,7 @@ src/components/ui Project-owned design-system primitives
 src/config/       validated runtime configuration
 src/i18n/         locale configuration and message catalogs
 src/server/       server-only errors, health, logging, and security
+prisma/           schema, immutable migrations, and reference seed
 src/styles/       reversible semantic design tokens
 src/test/         shared test setup
 e2e/              browser, responsive, RTL, and accessibility tests
@@ -64,6 +72,6 @@ Codex does not commit or push. At the end of each phase, review `git diff`, run 
 
 The internal, non-indexed component reference is available at `/design-system`. The public shell provides typed navigation, a keyboard-accessible mobile drawer, announcement, breadcrumbs, placeholder routes, and footer.
 
-The system font stack remains provisional. `public/logo.png`, verified contact details, production hostname, Runflare service details, database, SMS, storage, authentication, business content, and all product features are intentionally deferred.
+The system font stack remains provisional. Verified contact details, production hostname/Runflare database details, SMS delivery, authentication behavior, storage, business content, and all product features are intentionally deferred. See [database design](docs/database-design.md) for local PostgreSQL, migration, seed, test, and production procedures.
 
 See [architecture](docs/architecture.md), [security](docs/security.md), [testing](docs/testing.md), and [Runflare deployment assumptions](docs/deployment-runflare.md).

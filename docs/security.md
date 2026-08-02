@@ -24,3 +24,9 @@ Authentication, session cookies, CSRF analysis, authorization, rate limiting, tr
 ## Public shell
 
 Public configuration is static, typed, and contains no environment values or contact placeholders. Navigation uses only registry-owned relative URLs; no raw HTML, open redirect, external target, or fake link exists. The mobile drawer makes background main/footer content inert while open, restores it on cleanup, locks body scrolling, and exposes no operational data. Existing security headers, safe errors, and request-ID behavior are unchanged.
+
+## Database foundation
+
+Database URLs are server-only, fail closed in production, and are never returned publicly. Runtime and migration credentials should be separate least-privilege roles with SSL and allowlisting where Runflare supports them. Prisma query logging is disabled; error logs use safe stable events.
+
+Only hashes are stored for session tokens, OTP codes, and SMS recipients. SMS bodies, raw provider payloads, credentials, and authentication secrets are prohibited. Audit JSON is bounded safe metadata, not a personal-data dump. Historical OTP, SMS, and audit references use `SetNull` instead of accidental cascades. Seeds contain reference data only; migrations are manual and never run at boot. Encryption at rest is not claimed until provider configuration is verified.

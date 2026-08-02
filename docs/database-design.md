@@ -1,0 +1,121 @@
+# Database Design — Phase 4
+
+## Scope and platform
+
+Phase 4 establishes PostgreSQL persistence without authentication or business workflows. PostgreSQL 17 is the production target; Prisma ORM and Client 7.9.1 use `@prisma/adapter-pg`. The local rehearsal used an isolated Homebrew PostgreSQL 18.4 cluster because Docker and PostgreSQL 17 binaries were unavailable. The schema uses PostgreSQL-17-compatible SQL and no provider extension.
+
+`DATABASE_URL` is the pooled runtime connection. Prisma tooling prefers `DIRECT_URL` when present and otherwise uses `DATABASE_URL`. Both are server-only secrets. Prisma 7 reads its CLI datasource from `prisma.config.ts`; application validation remains in `src/config/env.ts`.
+
+## Model inventory
+
+| Model          | Purpose and sensitive data                                                                             | Key integrity and relations                     | Query indexes / deletion                                                                                           |
+| -------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| User           | Canonical E.164-style phone identity (personal data), status and last authentication time; no password | UUID PK; unique `phoneNumber`; optional profile | status/creation; user deletion cascades profile, roles and sessions, but nulls historical OTP/SMS/audit references |
+| UserProfile    | Minimal optional display name (personal data)                                                          | UUID PK; unique FK to User                      | User cascade; no speculative fields                                                                                |
+| Role           | Stable machine key and label                                                                           | UUID PK; unique key                             | deletion restricted while assigned                                                                                 |
+| Permission     | Stable key such as `courses.view`                                                                      | UUID PK; unique key                             | deletion restricted while granted                                                                                  |
+| UserRole       | User/role assignment                                                                                   | composite PK `(userId, roleId)`                 | reverse role index; user cascade, role restrict                                                                    |
+| RolePermission | Role/permission grant                                                                                  | composite PK `(roleId, permissionId)`           | reverse permission index; role cascade, permission restrict                                                        |
+| Session        | Cryptographic token hash and lifecycle times; raw tokens prohibited                                    | UUID PK; unique `tokenHash`; User FK            | user/expiry and expiry cleanup; user cascade                                                                       |
+| OtpChallenge   | Phone, purpose, `codeHash`, limits and lifecycle; sensitive security data                              | UUID PK; optional User                          | phone/purpose/expiry, user/expiry and cleanup; User deletion sets null                                             |
+| SmsDelivery    | Provider-neutral metadata and hashed recipient; body/payload prohibited                                | UUID PK; optional User and OTP                  | status/time, user/time, OTP; references set null                                                                   |
+| AuditLog       | Action/entity/correlation IDs and bounded safe metadata                                                | UUID PK; optional actor                         | actor/time, entity/time, cleanup; actor deletion sets null                                                         |
+| SiteSetting    | Typed, application-validated, non-secret value                                                         | UUID PK; unique key                             | no relations; no secrets or executable markup                                                                      |
+
+Course, CourseCategory, Instructor, Branch, PlacementTest, ContactSubmission, MediaAsset, blog/CMS, enrollments, attempts, and other business entities are deferred until their domain rules are stable.
+
+## Relationships
+
+```mermaid
+erDiagram
+  User ||--o| UserProfile : has
+  User ||--o{ UserRole : assigned
+  Role ||--o{ UserRole : includes
+  Role ||--o{ RolePermission : grants
+  Permission ||--o{ RolePermission : included
+  User ||--o{ Session : owns
+  User o|--o{ OtpChallenge : may-own
+  User o|--o{ SmsDelivery : may-own
+  OtpChallenge o|--o{ SmsDelivery : tracks
+  User o|--o{ AuditLog : acts
+```
+
+## Identifiers, naming, enums, and timestamps
+
+UUIDs are the default primary key: Prisma supports them, PostgreSQL stores them compactly, and exposed IDs resist enumeration. Prisma generates IDs with `uuid()`; later trust boundaries must validate caller-provided identifiers. Prisma models are singular PascalCase, fields camelCase, PostgreSQL tables plural snake_case via `@@map`, and operational index names snake_case. Join tables use composite primary keys.
+
+Stable states use `UserStatus`, `OtpPurpose`, `SmsDeliveryType`, `SmsDeliveryStatus`, and `SiteSettingValueType`. Audit actions remain strings because they evolve frequently. Enum changes require reviewed migrations; removal or rename requires a data rehearsal.
+
+Timestamps use `TIMESTAMPTZ(3)`, represent UTC instants in application logic, and have semantic names. Persian-formatted dates belong in presentation. Server timezone is not persisted business state.
+
+## Constraints and indexes
+
+Unique constraints are not duplicated. Compound indexes put equality/filter columns before time: user status/creation; session user/expiry; OTP phone/purpose/expiry; SMS status/creation; audit actor/entity/time. Expiry indexes support cleanup, and reverse-FK indexes cover PostgreSQL's non-automatic side.
+
+The migration contains PK, FK, unique, non-null, enum, length/native-type, and default constraints. Prisma cannot represent check constraints. Nonnegative attempts and timestamp ordering remain Phase 5 application-validation requirements; no manual check was added before those lifecycle rules exist.
+
+## JSON and sensitive data
+
+`AuditLog.metadata` is optional validated operational context, expected below 16 KiB, never indexed, and excludes personal payloads, OTPs, tokens, cookies, keys, connection strings, and provider dumps. `SiteSetting.value` is expected below 8 KiB and validated against `valueType`; it cannot store secrets, HTML, JavaScript, or an unbounded CMS document. JSON is not used for identity, RBAC, sessions, OTP lifecycle, or relations.
+
+Phone numbers, names, OTP/session records, delivery tracking, and actor links are personal/security data requiring later retention rules. Raw tokens/OTPs, SMS bodies, credentials, and provider payloads are prohibited.
+
+## Access, transactions, and errors
+
+Only server modules import `src/server/database/prisma.ts`; presentation cannot import Prisma. Future routes call application services or narrow access functions such as `findUserByPhoneNumber`. A development global prevents hot-reload client multiplication. Production uses one module instance. Prisma engine/query logging is disabled; application code emits only redacted stable events.
+
+`withDatabaseTransaction` applies a five-second timeout and two-second acquisition wait. Application services—not UI—own atomic boundaries. No automatic retry exists because replay safety is workflow-specific. Default database isolation remains until a workflow justifies stricter isolation.
+
+Prisma errors normalize uniqueness, FK, not-found, connection, and pool timeout failures. Public errors never include Prisma codes, SQL, names, hosts, credentials, or stacks. Connection-string and metadata redaction provide defense in depth.
+
+## Readiness
+
+Liveness never touches PostgreSQL. Readiness executes read-only `SELECT 1` with a two-second bound. Success is HTTP 200 `ready`; failure/timeout is HTTP 503 `unavailable`. Only status, timestamp, optional version, and the request-ID header are exposed. Failure logs contain a stable event and request ID, never the raw error.
+
+## Migration record
+
+- Name/path: `20260802105254_init_database_foundation` at `prisma/migrations/20260802105254_init_database_foundation/migration.sql`.
+- Creates 11 application tables, five enums, documented indexes/uniques, and 11 foreign keys.
+- Check constraints: none; see constraint strategy above.
+- Data loss/backfill: none on an empty database; only new objects are created.
+- Order: run filesystem order; never rename, rewrite, squash, or reorder an accepted migration.
+- Rollback: Prisma has no down migration. Verify a backup first. Restore or forward-fix populated systems instead of dropping tables.
+
+Owner-operated production commands (never automated):
+
+```bash
+DATABASE_URL="<runflare-application-or-direct-url>" \
+DIRECT_URL="<runflare-direct-url-if-required>" \
+npx prisma migrate status
+
+DATABASE_URL="<runflare-application-or-direct-url>" \
+DIRECT_URL="<runflare-direct-url-if-required>" \
+npx prisma migrate deploy
+```
+
+Verify a backup before migration and readiness afterward. `migrate deploy`, `db push`, and resets never run during install, build, start, or Git push.
+
+## Seed policy
+
+`npm run db:seed` upserts `student`, `staff`, and `administrator`, 22 stable permissions, and additive mappings. It does not overwrite owner-managed values or delete grants. It creates no administrator user, password, OTP, phone, demo user, setting, or business data. Destructive permission changes require an explicit migration/data plan.
+
+## Local and test setup
+
+Use PostgreSQL 17 where available. Create separate local databases and copy placeholders from `.env.example`; never reuse production credentials. Docker Compose is absent because Docker is unavailable and local PostgreSQL tooling exists.
+
+```bash
+createdb lingowhiz_development
+createdb lingowhiz_test
+DATABASE_URL="postgresql://<local-role>@127.0.0.1:5432/lingowhiz_development" npm run db:migrate:dev -- --name <change>
+DATABASE_URL="postgresql://<local-role>@127.0.0.1:5432/lingowhiz_development" npm run db:seed
+```
+
+Integration tests require a loopback URL whose database name contains a distinct `test` segment. The guard rejects remote hosts and ambiguous names. Tests do not reset arbitrary databases, depend on developer data, or contact production.
+
+## Runflare and operations
+
+Provision application and PostgreSQL 17 as separate, preferably same-region services. Store URLs as secrets; preserve provider-required SSL parameters. Prefer a pooled least-privilege runtime role, separate direct migration role, IP allowlisting, backups with restore rehearsal, and connection limits compatible with replicas. Endpoint, SSL, pooling, allowlisting, backup, encryption-at-rest, and role capabilities require owner-panel verification; encryption at rest is not claimed. Production was not accessed in Phase 4.
+
+## Limitations and evolution
+
+Local rehearsal used PostgreSQL 18.4, not target 17; SQL uses compatible primitives but requires final rehearsal on the chosen PostgreSQL 17 service. Retention automation, lifecycle check validation, authorization, OTP/session services, telemetry, backup verification, and business schemas remain deferred. Every future schema change receives a new immutable migration.
