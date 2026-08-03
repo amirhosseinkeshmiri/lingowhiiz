@@ -1,0 +1,191 @@
+"use server";
+
+import { headers } from "next/headers";
+import { revalidatePath } from "next/cache";
+
+import { getEnvironment } from "@/config/env";
+import { requireAdminRoutePermission } from "@/features/authorization/application/guards";
+import { getPrisma } from "@/server/database/prisma";
+import { resolveRequestId } from "@/server/security/request-id";
+
+import { mediaMetadataSchema, validateImageFile } from "../domain/media-policy";
+import { getMediaStorage } from "../infrastructure/storage";
+
+export type MediaActionState = { ok: boolean; message: string };
+
+async function secureContext(
+  permission: "media.upload" | "media.edit" | "media.delete",
+) {
+  const actor = await requireAdminRoutePermission(
+    permission === "media.edit" ? "media.upload" : permission,
+  );
+  const incoming = await headers();
+  const origin = incoming.get("origin");
+  if (origin && new URL(origin).origin !== getEnvironment().appUrl.origin)
+    throw new Error("مبدأ درخواست معتبر نیست.");
+  return { actor, requestId: resolveRequestId(incoming.get("x-request-id")) };
+}
+
+export async function uploadMediaAction(
+  _state: MediaActionState,
+  form: FormData,
+): Promise<MediaActionState> {
+  let stored:
+    | Awaited<ReturnType<ReturnType<typeof getMediaStorage>["upload"]>>
+    | undefined;
+  try {
+    const { actor, requestId } = await secureContext("media.upload");
+    const file = form.get("file");
+    if (!(file instanceof File)) throw new Error("فایل تصویر لازم است.");
+    const metadata = mediaMetadataSchema.parse({
+      altText: String(form.get("altText") ?? ""),
+      caption: String(form.get("caption") ?? ""),
+      isDecorative: form.get("isDecorative") === "on",
+    });
+    const image = await validateImageFile(
+      file,
+      getEnvironment().media.maxFileSizeBytes,
+    );
+    const storage = getMediaStorage();
+    stored = await storage.upload(image);
+    await getPrisma().$transaction(async (tx) => {
+      const asset = await tx.mediaAsset.create({
+        data: {
+          storageProvider: getEnvironment().media.provider,
+          storageKey: stored!.storageKey,
+          publicUrl: stored!.publicUrl,
+          fileName: image.fileName,
+          mimeType: image.mimeType,
+          fileSize: image.bytes.byteLength,
+          width: image.width,
+          height: image.height,
+          altText: metadata.altText || null,
+          caption: metadata.caption || null,
+          isDecorative: metadata.isDecorative,
+          status: "READY",
+          createdByUserId: actor.userId,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorUserId: actor.userId,
+          requestId,
+          action: "catalog.media_uploaded",
+          entityType: "MediaAsset",
+          entityId: asset.id,
+          metadata: {
+            mimeType: image.mimeType,
+            fileSize: image.bytes.byteLength,
+            width: image.width,
+            height: image.height,
+          },
+        },
+      });
+    });
+    revalidatePath("/admin/media");
+    return { ok: true, message: "تصویر با موفقیت بارگذاری شد." };
+  } catch (error) {
+    if (stored) {
+      try {
+        await getMediaStorage().delete(stored.storageKey);
+      } catch {}
+    }
+    return {
+      ok: false,
+      message: error instanceof Error ? error.message : "بارگذاری انجام نشد.",
+    };
+  }
+}
+
+export async function updateMediaAction(
+  _state: MediaActionState,
+  form: FormData,
+): Promise<MediaActionState> {
+  try {
+    const { actor, requestId } = await secureContext("media.edit");
+    const id = String(form.get("id"));
+    const metadata = mediaMetadataSchema.parse({
+      altText: String(form.get("altText") ?? ""),
+      caption: String(form.get("caption") ?? ""),
+      isDecorative: form.get("isDecorative") === "on",
+    });
+    await getPrisma().$transaction(async (tx) => {
+      await tx.mediaAsset.update({
+        where: { id },
+        data: {
+          altText: metadata.altText || null,
+          caption: metadata.caption || null,
+          isDecorative: metadata.isDecorative,
+          status: "READY",
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorUserId: actor.userId,
+          requestId,
+          action: "catalog.media_metadata_changed",
+          entityType: "MediaAsset",
+          entityId: id,
+          metadata: { fields: ["altText", "caption", "isDecorative"] },
+        },
+      });
+    });
+    revalidatePath("/admin/media");
+    revalidatePath("/courses");
+    revalidatePath("/instructors");
+    revalidatePath("/branches");
+    return { ok: true, message: "اطلاعات رسانه ذخیره شد." };
+  } catch (error) {
+    return {
+      ok: false,
+      message: error instanceof Error ? error.message : "ویرایش انجام نشد.",
+    };
+  }
+}
+
+export async function deleteMediaAction(
+  _state: MediaActionState,
+  form: FormData,
+): Promise<MediaActionState> {
+  try {
+    const { actor, requestId } = await secureContext("media.delete");
+    const id = String(form.get("id"));
+    const asset = await getPrisma().mediaAsset.findUnique({
+      where: { id },
+      include: {
+        _count: {
+          select: {
+            courseCovers: true,
+            instructorProfiles: true,
+            branchCovers: true,
+            galleryItems: true,
+          },
+        },
+      },
+    });
+    if (!asset) throw new Error("رسانه پیدا نشد.");
+    if (Object.values(asset._count).some((count) => count > 0))
+      throw new Error("رسانه در حال استفاده است و قابل حذف نیست.");
+    await getMediaStorage().delete(asset.storageKey);
+    await getPrisma().$transaction([
+      getPrisma().mediaAsset.delete({ where: { id } }),
+      getPrisma().auditLog.create({
+        data: {
+          actorUserId: actor.userId,
+          requestId,
+          action: "catalog.media_deleted",
+          entityType: "MediaAsset",
+          entityId: id,
+          metadata: { mimeType: asset.mimeType, fileSize: asset.fileSize },
+        },
+      }),
+    ]);
+    revalidatePath("/admin/media");
+    return { ok: true, message: "رسانه حذف شد." };
+  } catch (error) {
+    return {
+      ok: false,
+      message: error instanceof Error ? error.message : "حذف انجام نشد.",
+    };
+  }
+}

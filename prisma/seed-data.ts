@@ -22,3 +22,34 @@ export const rolePermissionKeys = Object.fromEntries(
     Key in (typeof roleKeys)[number]
   ]: readonly (typeof permissionKeys)[number][];
 };
+
+export const sourceCourseCategories = [
+  { key: "kids", title: "کودکان", slug: "kids", sortOrder: 10 },
+  { key: "teens", title: "نوجوانان", slug: "teens", sortOrder: 20 },
+  { key: "adults", title: "بزرگسالان", slug: "adults", sortOrder: 30 },
+  {
+    key: "business-english",
+    title: "انگلیسی تجاری",
+    slug: "business-english",
+    sortOrder: 40,
+  },
+  { key: "ielts", title: "آیلتس", slug: "ielts", sortOrder: 50 },
+  {
+    key: "private-classes",
+    title: "کلاس خصوصی",
+    slug: "private-classes",
+    sortOrder: 60,
+  },
+  {
+    key: "online-classes",
+    title: "کلاس آنلاین",
+    slug: "online-classes",
+    sortOrder: 70,
+  },
+] as const;
+
+export const initialBranch = {
+  key: "main-branch",
+  title: "شعبه اصلی",
+  slug: "main-branch",
+} as const;

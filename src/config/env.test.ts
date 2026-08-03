@@ -15,7 +15,7 @@ describe("parseEnvironment", () => {
 
   it("fails closed when APP_URL is missing in production", () => {
     expect(() => parseEnvironment({ NODE_ENV: "production" })).toThrow(
-      "Invalid environment configuration: APP_URL, DATABASE_URL, OTP_HASH_SECRET, SMS_PROVIDER",
+      "Invalid environment configuration: APP_URL, DATABASE_URL, OTP_HASH_SECRET, SMS_PROVIDER, MEDIA_STORAGE_PROVIDER",
     );
   });
 
@@ -27,6 +27,7 @@ describe("parseEnvironment", () => {
         DATABASE_URL: "postgresql://user:secret@localhost/database",
         OTP_HASH_SECRET: "production-secret-at-least-32-characters",
         SMS_PROVIDER: "production",
+        MEDIA_STORAGE_PROVIDER: "disabled",
       }),
     ).toThrow("Invalid environment configuration: APP_URL");
   });
@@ -38,6 +39,7 @@ describe("parseEnvironment", () => {
         APP_URL: "https://example.com",
         DATABASE_URL: "postgresql://localhost/app",
         OTP_HASH_SECRET: "short",
+        MEDIA_STORAGE_PROVIDER: "disabled",
       }),
     ).toThrow(
       "Invalid environment configuration: OTP_HASH_SECRET, SMS_PROVIDER",

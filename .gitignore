@@ -18,6 +18,8 @@ blob-report/
 *.log
 *.tmp
 .cache/
+.media-development/
+.media-test/
 
 # Editors and operating systems
 .DS_Store

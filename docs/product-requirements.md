@@ -53,3 +53,7 @@ No implementation may invent the logo, licensed font, icons, media, video, stati
 ## Phase 7 homepage delivery
 
 Phase 7 implements the canonical homepage themes through a truthful static content layer. It covers audience/course discovery, formats, differentiators, organizational education, translation/interpretation, hospitality, assessment entry, and later-content invitations. Unverified video, metrics, testimonials, instructors, articles, Instagram, branch/contact data, and production logo are omitted or represented by honest non-record states; see `docs/homepage.md`.
+
+## Phase 8 managed catalog delivery
+
+Courses, categories, structured schedules/resources/outcomes/syllabus, instructor profiles/credentials/assignments, the current branch, media references, publication states, SEO, filtering, and pagination are database-backed and owner-managed. Production seed contains only conservative draft reference categories and one incomplete draft branch. Public routes expose published records only. Registration persistence, placement authoring, contact/blog/FAQ CMS, enrollment, payment, portals, classroom, production storage, and production SMS remain later boundaries.

@@ -78,7 +78,7 @@ describe("authorization persistence", () => {
   it("queries bounded truthful dashboard, role, and redacted audit data", async () => {
     const overview = await getAdminOverview();
     expect(overview.metrics.roles).toBe(7);
-    expect(overview.metrics.permissions).toBe(22);
+    expect(overview.metrics.permissions).toBe(32);
     expect(overview.recentAudit.length).toBeLessThanOrEqual(8);
     const roles = await getRoleSummary();
     expect(roles).toHaveLength(7);
@@ -110,7 +110,7 @@ describe("authorization persistence", () => {
       }),
     ).resolves.toMatchObject({ alreadyAssigned: true });
     const permissions = await getUserPermissions(user.id);
-    expect(permissions.size).toBe(22);
+    expect(permissions.size).toBe(32);
     expect(
       await getPrisma().userRole.count({
         where: { userId: user.id, role: { key: "super_administrator" } },

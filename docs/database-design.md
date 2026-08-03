@@ -127,3 +127,53 @@ Local rehearsal used PostgreSQL 18.4, not target 17; SQL uses compatible primiti
 ## Source-alignment maintenance
 
 The canonical product source and brand rename require no persisted schema change. Technical database names remain unchanged to avoid cosmetic infrastructure risk. No Prisma schema, migration SQL, migration directory, table, enum, relation, or seed reference data changed during this task.
+
+# Phase 8 managed catalog design
+
+## Domain entities and relationships
+
+`CourseCategory` owns stable source-category keys, owner-editable Persian titles/slugs, ordering, copy, and lifecycle state. `Course` belongs to one category and owns public copy, pricing, registration policy, SEO, lifecycle timestamps, and ordered detail children. Course modes are normalized through `CourseModeAssignment`, allowing online, in-person, private, or hybrid combinations without conflicting booleans.
+
+`CourseSchedule` stores ISO dates, local wall-clock minutes, IANA timezone, weekday, optional capacity, and an optional branch. Online schedules may omit a branch; application validation requires a published branch for public in-person schedules. Enrollment and attendance are deliberately absent. `CourseBook`, `CoursePrerequisite`, `CourseOutcome`, and `CourseSyllabusItem` are ordered plain-text children so owners can edit and reorder them without executable HTML or an unvalidated content blob.
+
+`Instructor` owns public identity, biographies, experience summary, profile media, SEO, and lifecycle state. `InstructorExpertise` and `InstructorCertificate` are ordered structured records; issuer, date, URL, and public visibility remain optional. `CourseInstructor` is the composite-unique many-to-many assignment with role, ordering, and lead flag. Application validation prevents assigning archived instructors and prevents multiple lead assignments.
+
+`Branch` uses a stable key and slug and supports multiple future records while the seed creates only `main-branch` as an incomplete draft. Address, phone, email, coordinates, map URL, hours, descriptions, cover, and SEO remain nullable until owner supplied. `CourseSchedule` references branches with `Restrict` deletion.
+
+`MediaAsset` stores provider-independent metadata only—not binary/base64 data. `Course.coverMedia`, `Instructor.profileMedia`, and `Branch.coverMedia` use restricted nullable references. `CourseGalleryItem` owns ordered gallery associations. `MediaAsset.createdByUser` is nullable with `SetNull` for historical attribution.
+
+## Lifecycle, publication, and deletion
+
+Categories, courses, instructors, branches, schedules, and media use explicit enums. Public queries require `PUBLISHED`; drafts and archived rows are excluded. Publishing is an application transition with required-field validation and server-owned timestamps. Unpublish returns content to draft; archive preserves URLs and history but makes them public 404s. Published/assigned content is archived rather than hard-deleted. Foreign keys restrict deletion of referenced categories, branches, instructors, and media. Removing a media association never implicitly deletes storage.
+
+Slugs use lowercase ASCII letters/numbers with single hyphens, are globally unique per entity, and remain owner-controlled. Canonical paths are generated from slugs rather than stored arbitrary URLs. Drafts may be incomplete; published records cannot.
+
+## Pricing, capacity, and registration
+
+Money uses nullable `BigInt` minor units plus an ISO-style three-character currency (initial UI default `IRR`); floating point is prohibited. Discount must be positive and lower than the base price. `CONTACT` pricing explicitly represents owner consultation; a missing draft price is never displayed as zero. Course capacity and schedule capacity are nullable positive integers. No enrollment count is stored because Phase 8 has no real enrollment system.
+
+Registration is a display policy (`CLOSED`, `CONTACT`, `OPEN`) and instruction text only. It does not create enrollment, payment, reservation, or availability claims.
+
+## Scheduling and time
+
+Dates use PostgreSQL `date`; wall-clock start/end use integer minutes from midnight; timezone is an IANA identifier. This avoids formatted Persian dates and ambiguous server timezone conversion. End date cannot precede start date and end minutes must exceed start minutes; application validation and database check constraints enforce these invariants.
+
+## Media ownership and storage
+
+Media keys are unique, opaque provider identifiers. Allowed images are JPEG, PNG, and WebP with recorded byte size and dimensions. Meaningful media requires alt text before its owning entity can publish; `isDecorative` permits an intentional empty alt. SVG and remote URL ingestion are prohibited. Development storage is isolated under a Git-ignored directory; production uses a fail-closed provider until owner-approved object storage exists.
+
+## Index and query strategy
+
+Unique constraints already index category/course/instructor/branch slugs and media storage keys. Compound indexes support public status/publication ordering, course category/status, featured/status, instructor/status, branch/status, schedules by course/date, gallery/media references, and join traversal. Admin search is bounded and uses case-insensitive title/name/slug predicates with pagination; no unbounded browser load occurs. Index order begins with equality filters (`status`, category/mode FK) before sort columns (`publishedAt`, `sortOrder`, dates).
+
+Public list/detail queries select only published relations and bounded children. Admin queries remain dynamic/private and paginate. No draft is shared-cached. Mutations revalidate affected public paths; public reads use controlled Next.js revalidation without caching private editor data.
+
+## Sensitive data and audit
+
+Course/category/branch public copy is non-sensitive only after publication. Draft contacts and media storage keys are operational data and never enter shared caches or audit metadata. Instructor records intentionally exclude phone, address, national identifier, and private contact details. Audit records contain actor, action, entity identifiers, request ID, and bounded field-name/status summaries—never bodies, binaries, absolute storage paths, or secrets.
+
+## Migration and future boundaries
+
+The Phase 8 migration is additive: new enums/tables, foreign keys, indexes, and check constraints only. It does not alter authentication/RBAC data or backfill fictional business records. Production deployment remains an explicit owner-run `prisma migrate deploy`; build/start never migrate. Rollback before writes may drop the new objects; after owner content exists, rollback requires backup/export and forward correction rather than destructive table removal.
+
+Enrollment, payment, attendance, classroom, placement tests, contact workflow, generic CMS/page builder, and teacher portal remain outside this schema. A future registration domain may reference immutable course/schedule identifiers without changing Phase 8 pricing copy. Future managed homepage/content may reference published catalog records but does not reuse course tables as a generic CMS.

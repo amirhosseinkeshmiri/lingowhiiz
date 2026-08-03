@@ -57,6 +57,10 @@ DATABASE_URL="<runflare-application-or-direct-url>" DIRECT_URL="<runflare-direct
 
 The initial migration creates new tables and has no backfill. Verify readiness afterward. On failure, stop rollout and restore or forward-fix; never rewrite an applied migration. Readiness performs a two-second `SELECT 1`, returns 503 without connection detail when unavailable, and liveness stays database-independent.
 
+Phase 8 adds migration `20260803075156_add_courses_instructors_branches_media`. Review a backup and migration SQL, run `prisma migrate status`, manually deploy, run the idempotent seed twice if desired, and verify exactly one incomplete `main-branch` draft plus the seven draft reference categories. The seed does not overwrite owner edits or create users, instructors, media, schedules, prices, contacts, or published courses.
+
+Set `MEDIA_STORAGE_PROVIDER=disabled` in production until durable object storage is selected and implemented. `local` and `MEDIA_LOCAL_DIRECTORY` are development-only; Runflare filesystem durability is not assumed. `MEDIA_MAX_FILE_SIZE_BYTES` bounds validated uploads. There are no storage secrets, SDK, automatic migration, production SMS change, or provider-specific hostname claim. Public cache revalidation is path-based after successful mutations; public catalog pages also use a five-minute revalidation interval.
+
 ## Brand and source alignment
 
 Public metadata uses Lingowhiiz and visible Persian UI uses لینگوویز. Legacy infrastructure identifiers are not renamed automatically. The canonical DOCX is repository documentation only and must not be copied to `public`, served as a static asset, or included in a public download route. This maintenance task adds no environment variable, deployment service, database migration, or startup behavior.

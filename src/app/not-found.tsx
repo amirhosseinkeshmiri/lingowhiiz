@@ -4,7 +4,7 @@ import { fa } from "@/i18n/fa/common";
 
 export default function NotFound() {
   return (
-    <main className="shell" id="main-content">
+    <div className="shell">
       <section className="foundation-card">
         <h1>{fa.errors.notFoundTitle}</h1>
         <p className="description">{fa.errors.notFoundDescription}</p>
@@ -14,6 +14,6 @@ export default function NotFound() {
           </Link>
         </p>
       </section>
-    </main>
+    </div>
   );
 }

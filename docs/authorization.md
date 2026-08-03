@@ -19,8 +19,8 @@ All grants are explicit; wildcards are forbidden.
 | `content_editor`         | `dashboard.view`, `content.view`, `content.edit`, `courses.view`, `courses.edit`                                                                      |
 | `support_agent`          | `dashboard.view`, `contacts.view`, `contacts.update`                                                                                                  |
 | `placement_test_manager` | `dashboard.view`, placement test view/create/edit/publish, attempt view, result export                                                                |
-| `administrator`          | All 22 stable permissions, preserving the Phase 4 historical seed contract                                                                            |
-| `super_administrator`    | All 22 stable permissions, assigned only through owner bootstrap                                                                                      |
+| `administrator`          | All 32 stable permissions, preserving the broad historical administrator contract                                                                     |
+| `super_administrator`    | All 32 stable permissions, assigned only through owner bootstrap                                                                                      |
 
 Specialists cannot publish courses, edit settings, inspect audits, or manage roles. `administrator` remains broad for compatibility; narrowing it requires a separately reviewed data migration because prior seeds may already have granted every permission. Seeds are additive and never create or assign a user.
 
@@ -43,4 +43,8 @@ Production requires all of `--confirm`, `--environment=production`, and an exact
 
 ## Security and deferrals
 
-Authorization uses live database state; client route manipulation cannot add grants. The seed and composite keys prevent duplicate assignments. Bootstrap audits contain actor/target UUID, source, and environment only. Admin denial audits contain no permission topology or personal data. Full user management, role mutation, arbitrary assignment UI, and business-domain object authorization remain deferred. Phase 7 may build the homepage only; it must not weaken these boundaries.
+Authorization uses live database state; client route manipulation cannot add grants. The seed and composite keys prevent duplicate assignments. Bootstrap audits contain actor/target UUID, source, and environment only. Admin denial audits contain no permission topology or personal data. Full user management, role mutation, and arbitrary assignment UI remain deferred.
+
+## Phase 8 permissions
+
+The registry adds `instructors.view/create/edit/publish`, `branches.view/edit/publish`, and `media.view/upload/delete`. Course management continues to use `courses.view/create/edit/publish`. Content editors may create and edit drafts, instructors, the current branch, and upload media, but cannot publish or delete media. Administrators and super administrators receive the synchronized registry; the additive seed creates no user or assignment. Every admin page and mutation checks its permission server-side.

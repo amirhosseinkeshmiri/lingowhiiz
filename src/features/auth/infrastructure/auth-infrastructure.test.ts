@@ -23,6 +23,7 @@ describe("authentication infrastructure", () => {
       DATABASE_URL: "postgresql://localhost/app",
       OTP_HASH_SECRET: "production-secret-at-least-32-characters",
       SMS_PROVIDER: "production",
+      MEDIA_STORAGE_PROVIDER: "disabled",
     });
     expect(sessionCookieName(production)).toBe("__Host-lingowhiiz_session");
     expect(sessionCookieOptions(production).secure).toBe(true);

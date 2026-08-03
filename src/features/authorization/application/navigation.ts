@@ -3,12 +3,45 @@ import { hasAllPermissions } from "../domain/permissions";
 
 export type AdminNavigationItem = {
   label: string;
-  href: "/admin" | "/admin/audit-logs" | "/admin/roles";
+  href:
+    | "/admin"
+    | "/admin/courses"
+    | "/admin/course-categories"
+    | "/admin/instructors"
+    | "/admin/branches"
+    | "/admin/media"
+    | "/admin/audit-logs"
+    | "/admin/roles";
   requiredPermissions: readonly PermissionKey[];
 };
 
 export const adminNavigation = [
   { label: "داشبورد", href: "/admin", requiredPermissions: ["dashboard.view"] },
+  {
+    label: "دوره‌ها",
+    href: "/admin/courses",
+    requiredPermissions: ["courses.view"],
+  },
+  {
+    label: "دسته‌بندی دوره‌ها",
+    href: "/admin/course-categories",
+    requiredPermissions: ["courses.edit"],
+  },
+  {
+    label: "مدرس‌ها",
+    href: "/admin/instructors",
+    requiredPermissions: ["instructors.view"],
+  },
+  {
+    label: "شعب",
+    href: "/admin/branches",
+    requiredPermissions: ["branches.view"],
+  },
+  {
+    label: "رسانه‌ها",
+    href: "/admin/media",
+    requiredPermissions: ["media.view"],
+  },
   {
     label: "گزارش فعالیت‌ها",
     href: "/admin/audit-logs",

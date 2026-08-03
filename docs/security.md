@@ -27,7 +27,9 @@ Phase 6 authorization is server-only and database-backed. Typed permission check
 
 ## Deferred controls
 
-Authorization, a distributed rate-limit store, verified Runflare proxy/IP handling, later business-route schemas, upload validation, database permissions, automated privacy retention, security monitoring, dependency review, and production CSP belong to later phases. Current headers are a baseline, not a complete security posture.
+Authorization, a distributed rate-limit store, verified Runflare proxy/IP handling, later business-route schemas, database permissions, automated privacy retention, security monitoring, dependency review, and production CSP belong to later phases. Current headers are a baseline, not a complete security posture.
+
+Phase 8 image uploads accept JPEG, PNG, and WebP only after MIME, magic-byte, byte-size, and dimension checks; filenames and storage keys are sanitized and generated server-side. SVG, remote URL import, arbitrary paths, and base64/database binary storage are absent. Alt text is required for meaningful ready assets. Referenced media cannot be deleted. Mutations use allowlisted schemas, live permissions, same-origin checks, transactions, normalized errors, and non-sensitive audit metadata. Local media is development-only and production configuration fails closed until an owner selects durable object storage.
 
 ## Public shell
 

@@ -1,0 +1,132 @@
+import AxeBuilder from "@axe-core/playwright";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "@prisma/client";
+import { expect, test } from "@playwright/test";
+
+function database() {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString)
+    throw new Error("DATABASE_URL is required for catalog E2E tests.");
+  return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+}
+
+test("truthful empty and unknown states remain accessible", async ({
+  page,
+}) => {
+  await page.goto("/courses/this-course-does-not-exist");
+  await expect(page).toHaveTitle(/پیدا نشد/);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.goto("/branches");
+  await expect(
+    page.getByRole("heading", { name: "اطلاعات شعب هنوز منتشر نشده است" }),
+  ).toBeVisible();
+});
+
+test("published catalog records are filterable while drafts stay private", async ({
+  page,
+}, testInfo) => {
+  const prisma = database();
+  const suffix = testInfo.project.name.replace(/[^a-z0-9]/g, "-");
+  const categorySlug = `e2e-category-${suffix}`;
+  const instructorSlug = `e2e-instructor-${suffix}`;
+  const publishedSlug = `e2e-online-course-${suffix}`;
+  const draftSlug = `e2e-draft-course-${suffix}`;
+  const category = await prisma.courseCategory.create({
+    data: {
+      key: categorySlug,
+      title: "دسته آزمون ایزوله",
+      slug: categorySlug,
+      status: "PUBLISHED",
+      publishedAt: new Date(),
+    },
+  });
+  const instructor = await prisma.instructor.create({
+    data: {
+      displayName: "مدرس آزمون ایزوله",
+      slug: instructorSlug,
+      shortBio: "معرفی آزمون",
+      biography: "زندگی‌نامه مخصوص آزمون مرورگر",
+      status: "PUBLISHED",
+      publishedAt: new Date(),
+      expertise: { create: { title: "تخصص آزمون" } },
+    },
+  });
+  const published = await prisma.course.create({
+    data: {
+      categoryId: category.id,
+      title: "دوره آنلاین آزمون ایزوله",
+      slug: publishedSlug,
+      shortDescription: "توضیح کوتاه آزمون",
+      fullDescription: "توضیح کامل مخصوص آزمون مرورگر",
+      goal: "هدف آزمون",
+      audience: "مخاطب آزمون",
+      pricingType: "CONTACT",
+      status: "PUBLISHED",
+      publishedAt: new Date(),
+      modes: { create: { mode: "ONLINE" } },
+      outcomes: { create: { text: "دستاورد آزمون" } },
+      books: { create: { title: "کتاب آزمون" } },
+      instructors: {
+        create: { instructorId: instructor.id, isLead: true },
+      },
+    },
+  });
+  const draft = await prisma.course.create({
+    data: {
+      categoryId: category.id,
+      title: "دوره پیش‌نویس آزمون",
+      slug: draftSlug,
+      modes: { create: { mode: "IN_PERSON" } },
+    },
+  });
+  try {
+    await page.goto(
+      `/courses?mode=ONLINE&q=${encodeURIComponent("آنلاین آزمون")}`,
+    );
+    await expect(
+      page.getByRole("link", { name: published.title }),
+    ).toBeVisible();
+    await expect(page.getByText(draft.title)).toHaveCount(0);
+    await page.getByRole("link", { name: published.title }).click();
+    await expect(page).toHaveTitle(new RegExp(published.title));
+    await expect(
+      page.getByRole("heading", { name: published.title }),
+    ).toBeVisible();
+    await expect(page.getByText("دستاورد آزمون")).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: instructor.displayName }),
+    ).toBeVisible();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth >
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(false);
+
+    await page.goto(`/online-courses?q=${encodeURIComponent("آنلاین آزمون")}`);
+    await expect(page.getByText(published.title)).toBeVisible();
+    await page.goto(
+      `/in-person-courses?q=${encodeURIComponent("پیش‌نویس آزمون")}`,
+    );
+    await expect(page.getByText(draft.title)).toHaveCount(0);
+    await page.goto(`/courses/${draftSlug}`);
+    await expect(page).toHaveTitle(/پیدا نشد/);
+
+    await page.goto(`/instructors/${instructorSlug}`);
+    await expect(
+      page.getByRole("heading", { name: instructor.displayName }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: published.title }),
+    ).toBeVisible();
+  } finally {
+    await prisma.course.deleteMany({
+      where: { id: { in: [published.id, draft.id] } },
+    });
+    await prisma.instructor.delete({ where: { id: instructor.id } });
+    await prisma.courseCategory.delete({ where: { id: category.id } });
+    await prisma.$disconnect();
+  }
+});

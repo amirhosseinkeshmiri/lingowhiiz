@@ -1,6 +1,6 @@
 # Lingowhiiz
 
-Lingowhiiz (لینگوویز) is a Persian-first, RTL language-academy platform planned for online and in-person learning. The repository now includes a production-quality public homepage alongside centralized RBAC, secure super-administrator bootstrap, and a protected admin shell. It intentionally contains no business management CRUD, placement workflow, or student dashboard.
+Lingowhiiz (لینگوویز) is a Persian-first, RTL language-academy platform for online and in-person learning. It includes a public homepage, a database-backed course/instructor/branch catalog, provider-independent media management, centralized RBAC, secure super-administrator bootstrap, and a protected admin shell. Placement authoring, enrollment, payment, and portals remain out of scope.
 
 ## Stack
 
@@ -50,7 +50,9 @@ npm run admin:bootstrap -- --phone="+989xxxxxxxxx" --confirm # owner-operated on
 
 ```text
 src/app/          Next.js routes and technical shell
-src/app/(public)  Shared public layout, homepage, and technical placeholder routes
+src/app/(public)  Shared public layout, homepage, and managed catalog routes
+src/features/catalog Course, instructor, category, schedule, and branch domain
+src/features/media Validated media policy and storage adapter boundary
 src/features/homepage Typed static homepage content and section contracts
 src/components/public Public header, navigation, breadcrumbs, and footer
 src/components/ui Project-owned design-system primitives
@@ -75,7 +77,7 @@ Codex does not commit or push. At the end of each phase, review `git diff`, run 
 
 The internal, non-indexed component reference is available at `/design-system`. The public shell provides typed navigation, a keyboard-accessible mobile drawer, announcement, breadcrumbs, homepage, placeholder routes, and footer. Homepage decisions are documented in [homepage](docs/homepage.md).
 
-The system font stack remains provisional. Verified contact details, production hostname/Runflare database details, a production SMS vendor, distributed rate-limit store, storage, business content, and later product features remain deferred. See [authentication](docs/authentication.md), [authorization](docs/authorization.md), and [database design](docs/database-design.md).
+The system font stack remains provisional. Production object storage is deliberately unconfigured and uploads fail closed when local storage is disabled. Verified contacts, production hostname/Runflare details, production SMS, distributed rate limiting, real catalog content, and later product features remain deferred. See [course management](docs/course-management.md), [authorization](docs/authorization.md), and [database design](docs/database-design.md).
 
 See [architecture](docs/architecture.md), [security](docs/security.md), [testing](docs/testing.md), and [Runflare deployment assumptions](docs/deployment-runflare.md).
 

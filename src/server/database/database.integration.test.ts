@@ -68,6 +68,6 @@ describe("PostgreSQL foundation", () => {
       withDatabaseTransaction(async (transaction) =>
         transaction.permission.count(),
       ),
-    ).resolves.toBe(22);
+    ).resolves.toBe(32);
   });
 });

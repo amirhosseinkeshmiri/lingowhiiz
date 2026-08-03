@@ -13,6 +13,12 @@ describe("admin navigation", () => {
         new Set(["dashboard.view", "roles.manage", "audit_logs.view"]),
       ),
     ).toHaveLength(3);
+    expect(
+      filterAdminNavigation(new Set(["dashboard.view", "courses.view"])),
+    ).toEqual([
+      expect.objectContaining({ href: "/admin" }),
+      expect.objectContaining({ href: "/admin/courses" }),
+    ]);
   });
   it("matches the root exactly and nested routes intentionally", () => {
     expect(isAdminRouteActive("/admin/roles", "/admin")).toBe(false);

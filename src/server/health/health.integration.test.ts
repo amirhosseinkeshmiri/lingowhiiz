@@ -25,6 +25,11 @@ const environment: AppEnvironment = {
   },
   rateLimit: { provider: "memory" },
   trustProxy: "false",
+  media: {
+    provider: "disabled",
+    localDirectory: ".media-test",
+    maxFileSizeBytes: 5_000_000,
+  },
 };
 
 describe("health status", () => {

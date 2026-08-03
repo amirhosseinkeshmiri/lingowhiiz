@@ -46,4 +46,4 @@ Homepage metadata provides a Persian title and description, canonical URL from v
 
 ## Phase boundary
 
-Phase 8 owns real catalog, course detail, instructor, and branch data. Later phases own placement behavior, contact persistence, managed articles/FAQ/testimonials, media, verified metrics, social integration, and production SMS. Phase 7 changes no database model, seed, provider, or administrative workflow.
+Phase 8 now owns real catalog, course detail, instructor, branch, and catalog-media data. Homepage discovery links resolve to truthful database-backed empty states or published owner content; homepage copy itself remains the Phase 7 static layer. Later phases own placement behavior, contact persistence, managed articles/FAQ/testimonials, verified metrics, social integration, and production SMS.

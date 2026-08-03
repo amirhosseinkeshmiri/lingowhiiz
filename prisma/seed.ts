@@ -1,6 +1,12 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
-import { permissions, rolePermissionKeys, systemRoles } from "./seed-data.ts";
+import {
+  initialBranch,
+  permissions,
+  rolePermissionKeys,
+  sourceCourseCategories,
+  systemRoles,
+} from "./seed-data.ts";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString)
@@ -44,6 +50,18 @@ try {
         skipDuplicates: true,
       });
     }
+    for (const category of sourceCourseCategories) {
+      await transaction.courseCategory.upsert({
+        where: { key: category.key },
+        create: category,
+        update: {},
+      });
+    }
+    await transaction.branch.upsert({
+      where: { key: initialBranch.key },
+      create: initialBranch,
+      update: {},
+    });
   });
 } finally {
   await prisma.$disconnect();

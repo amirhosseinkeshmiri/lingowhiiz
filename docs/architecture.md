@@ -71,3 +71,9 @@ The header is sticky with CSS and never hides; no scroll listener or layout jump
 | Newsletter, chat, Instagram                                                  | Future/product decision                       | Phase 13 or later after privacy/provider review           |
 
 No route is added during source alignment. The source supplements the roadmap without changing phase order.
+
+## Phase 8 catalog architecture
+
+The `catalog` feature owns normalized categories, courses and child records, instructors and credentials, assignments, structured schedules, and branches. Server Components query only published records for public routes; protected Server Actions validate input, re-check permissions and same-origin requests, write transactions and safe audit events, then invalidate affected paths. Admin lists use bounded search/filter/pagination and editors use project UI primitives.
+
+The `media` feature separates metadata and references in PostgreSQL from image bytes. A storage interface has an isolated local-development adapter and a disabled production adapter. Public bytes are served only when a ready asset is referenced by published content; otherwise the route requires `media.view`. No remote URL import, executable HTML, binary database storage, or vendor SDK exists.

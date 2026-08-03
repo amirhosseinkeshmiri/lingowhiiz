@@ -38,6 +38,43 @@ enum SiteSettingValueType {
   JSON
 }
 
+enum PublicationStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum CourseMode {
+  ONLINE
+  IN_PERSON
+  PRIVATE
+  HYBRID
+}
+
+enum RegistrationStatus {
+  CLOSED
+  CONTACT
+  OPEN
+}
+
+enum PricingType {
+  UNSET
+  FIXED
+  CONTACT
+}
+
+enum ScheduleStatus {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+}
+
+enum MediaStatus {
+  DRAFT
+  READY
+  ARCHIVED
+}
+
 model User {
   id                  String         @id @default(uuid()) @db.Uuid
   phoneNumber         String         @unique @db.VarChar(16)
@@ -51,6 +88,7 @@ model User {
   otpChallenges       OtpChallenge[]
   smsDeliveries       SmsDelivery[]
   auditLogs           AuditLog[]
+  createdMediaAssets  MediaAsset[]
 
   @@index([status, createdAt], map: "users_status_created_at_idx")
   @@map("users")
@@ -204,4 +242,306 @@ model SiteSetting {
   updatedAt   DateTime             @updatedAt @db.Timestamptz(3)
 
   @@map("site_settings")
+}
+
+model CourseCategory {
+  id               String            @id @default(uuid()) @db.Uuid
+  key              String            @unique @db.VarChar(80)
+  title            String            @db.VarChar(160)
+  englishTitle     String?           @db.VarChar(160)
+  slug             String            @unique @db.VarChar(120)
+  shortDescription String?           @db.VarChar(320)
+  description      String?           @db.Text
+  status           PublicationStatus @default(DRAFT)
+  sortOrder        Int               @default(0)
+  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime          @updatedAt @db.Timestamptz(3)
+  publishedAt      DateTime?         @db.Timestamptz(3)
+  archivedAt       DateTime?         @db.Timestamptz(3)
+  courses          Course[]
+
+  @@index([status, sortOrder], map: "course_categories_status_sort_order_idx")
+  @@map("course_categories")
+}
+
+model Course {
+  id                       String                 @id @default(uuid()) @db.Uuid
+  categoryId               String                 @db.Uuid
+  title                    String                 @db.VarChar(180)
+  slug                     String                 @unique @db.VarChar(140)
+  shortDescription         String?                @db.VarChar(420)
+  fullDescription          String?                @db.Text
+  goal                     String?                @db.Text
+  audience                 String?                @db.VarChar(320)
+  suitableAgeText          String?                @db.VarChar(160)
+  language                 String?                @db.VarChar(80)
+  level                    String?                @db.VarChar(120)
+  status                   PublicationStatus      @default(DRAFT)
+  registrationStatus       RegistrationStatus     @default(CLOSED)
+  featured                 Boolean                @default(false)
+  durationText             String?                @db.VarChar(160)
+  sessionCount             Int?
+  capacity                 Int?
+  pricingType              PricingType            @default(UNSET)
+  priceMinor               BigInt?
+  discountPriceMinor       BigInt?
+  currency                 String?                @db.Char(3)
+  registrationInstructions String?                @db.Text
+  coverMediaId             String?                @db.Uuid
+  seoTitle                 String?                @db.VarChar(180)
+  seoDescription           String?                @db.VarChar(320)
+  publishedAt              DateTime?              @db.Timestamptz(3)
+  archivedAt               DateTime?              @db.Timestamptz(3)
+  createdAt                DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt                DateTime               @updatedAt @db.Timestamptz(3)
+  category                 CourseCategory         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  coverMedia               MediaAsset?            @relation("CourseCover", fields: [coverMediaId], references: [id], onDelete: Restrict)
+  modes                    CourseModeAssignment[]
+  schedules                CourseSchedule[]
+  books                    CourseBook[]
+  prerequisites            CoursePrerequisite[]
+  outcomes                 CourseOutcome[]
+  syllabusItems            CourseSyllabusItem[]
+  instructors              CourseInstructor[]
+  galleryItems             CourseGalleryItem[]
+
+  @@index([status, publishedAt], map: "courses_status_published_at_idx")
+  @@index([categoryId, status, publishedAt], map: "courses_category_status_published_at_idx")
+  @@index([featured, status, publishedAt], map: "courses_featured_status_published_at_idx")
+  @@index([coverMediaId], map: "courses_cover_media_id_idx")
+  @@map("courses")
+}
+
+model CourseModeAssignment {
+  courseId  String     @db.Uuid
+  mode      CourseMode
+  createdAt DateTime   @default(now()) @db.Timestamptz(3)
+  course    Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, mode])
+  @@index([mode, courseId], map: "course_modes_mode_course_id_idx")
+  @@map("course_mode_assignments")
+}
+
+model CourseSchedule {
+  id           String         @id @default(uuid()) @db.Uuid
+  courseId     String         @db.Uuid
+  branchId     String?        @db.Uuid
+  startDate    DateTime       @db.Date
+  endDate      DateTime?      @db.Date
+  dayOfWeek    Int
+  startMinutes Int
+  endMinutes   Int
+  timezone     String         @default("Asia/Tehran") @db.VarChar(80)
+  capacity     Int?
+  status       ScheduleStatus @default(DRAFT)
+  createdAt    DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime       @updatedAt @db.Timestamptz(3)
+  course       Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  branch       Branch?        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@index([courseId, startDate], map: "course_schedules_course_start_date_idx")
+  @@index([branchId, startDate], map: "course_schedules_branch_start_date_idx")
+  @@map("course_schedules")
+}
+
+model CourseBook {
+  id        String   @id @default(uuid()) @db.Uuid
+  courseId  String   @db.Uuid
+  title     String   @db.VarChar(200)
+  author    String?  @db.VarChar(160)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([courseId, sortOrder], map: "course_books_course_sort_order_idx")
+  @@map("course_books")
+}
+
+model CoursePrerequisite {
+  id        String   @id @default(uuid()) @db.Uuid
+  courseId  String   @db.Uuid
+  text      String   @db.VarChar(500)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([courseId, sortOrder], map: "course_prerequisites_course_sort_order_idx")
+  @@map("course_prerequisites")
+}
+
+model CourseOutcome {
+  id        String   @id @default(uuid()) @db.Uuid
+  courseId  String   @db.Uuid
+  text      String   @db.VarChar(500)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([courseId, sortOrder], map: "course_outcomes_course_sort_order_idx")
+  @@map("course_outcomes")
+}
+
+model CourseSyllabusItem {
+  id          String   @id @default(uuid()) @db.Uuid
+  courseId    String   @db.Uuid
+  title       String   @db.VarChar(200)
+  description String?  @db.Text
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([courseId, sortOrder], map: "course_syllabus_course_sort_order_idx")
+  @@map("course_syllabus_items")
+}
+
+model Instructor {
+  id                String                  @id @default(uuid()) @db.Uuid
+  firstName         String?                 @db.VarChar(100)
+  lastName          String?                 @db.VarChar(120)
+  displayName       String                  @db.VarChar(180)
+  slug              String                  @unique @db.VarChar(140)
+  shortBio          String?                 @db.VarChar(420)
+  biography         String?                 @db.Text
+  experienceSummary String?                 @db.Text
+  yearsOfExperience Int?
+  status            PublicationStatus       @default(DRAFT)
+  profileMediaId    String?                 @db.Uuid
+  seoTitle          String?                 @db.VarChar(180)
+  seoDescription    String?                 @db.VarChar(320)
+  publishedAt       DateTime?               @db.Timestamptz(3)
+  archivedAt        DateTime?               @db.Timestamptz(3)
+  createdAt         DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime                @updatedAt @db.Timestamptz(3)
+  profileMedia      MediaAsset?             @relation("InstructorProfile", fields: [profileMediaId], references: [id], onDelete: Restrict)
+  expertise         InstructorExpertise[]
+  certificates      InstructorCertificate[]
+  courses           CourseInstructor[]
+
+  @@index([status, publishedAt], map: "instructors_status_published_at_idx")
+  @@index([profileMediaId], map: "instructors_profile_media_id_idx")
+  @@map("instructors")
+}
+
+model InstructorExpertise {
+  id           String     @id @default(uuid()) @db.Uuid
+  instructorId String     @db.Uuid
+  title        String     @db.VarChar(180)
+  description  String?    @db.VarChar(500)
+  sortOrder    Int        @default(0)
+  createdAt    DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @db.Timestamptz(3)
+  instructor   Instructor @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+
+  @@index([instructorId, sortOrder], map: "instructor_expertise_instructor_sort_order_idx")
+  @@map("instructor_expertise")
+}
+
+model InstructorCertificate {
+  id            String     @id @default(uuid()) @db.Uuid
+  instructorId  String     @db.Uuid
+  title         String     @db.VarChar(200)
+  issuer        String?    @db.VarChar(180)
+  issueYear     Int?
+  credentialUrl String?    @db.VarChar(500)
+  isPublic      Boolean    @default(false)
+  sortOrder     Int        @default(0)
+  createdAt     DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime   @updatedAt @db.Timestamptz(3)
+  instructor    Instructor @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+
+  @@index([instructorId, isPublic, sortOrder], map: "instructor_certificates_public_sort_idx")
+  @@map("instructor_certificates")
+}
+
+model CourseInstructor {
+  courseId     String     @db.Uuid
+  instructorId String     @db.Uuid
+  role         String?    @db.VarChar(120)
+  sortOrder    Int        @default(0)
+  isLead       Boolean    @default(false)
+  createdAt    DateTime   @default(now()) @db.Timestamptz(3)
+  course       Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  instructor   Instructor @relation(fields: [instructorId], references: [id], onDelete: Restrict)
+
+  @@id([courseId, instructorId])
+  @@index([instructorId, courseId], map: "course_instructors_instructor_course_idx")
+  @@index([courseId, sortOrder], map: "course_instructors_course_sort_order_idx")
+  @@map("course_instructors")
+}
+
+model Branch {
+  id               String            @id @default(uuid()) @db.Uuid
+  key              String            @unique @db.VarChar(80)
+  title            String            @db.VarChar(180)
+  slug             String            @unique @db.VarChar(140)
+  status           PublicationStatus @default(DRAFT)
+  shortDescription String?           @db.VarChar(420)
+  fullDescription  String?           @db.Text
+  address          String?           @db.VarChar(500)
+  phone            String?           @db.VarChar(32)
+  email            String?           @db.VarChar(254)
+  latitude         Decimal?          @db.Decimal(9, 6)
+  longitude        Decimal?          @db.Decimal(9, 6)
+  mapUrl           String?           @db.VarChar(500)
+  businessHours    String?           @db.Text
+  coverMediaId     String?           @db.Uuid
+  seoTitle         String?           @db.VarChar(180)
+  seoDescription   String?           @db.VarChar(320)
+  publishedAt      DateTime?         @db.Timestamptz(3)
+  archivedAt       DateTime?         @db.Timestamptz(3)
+  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime          @updatedAt @db.Timestamptz(3)
+  coverMedia       MediaAsset?       @relation("BranchCover", fields: [coverMediaId], references: [id], onDelete: Restrict)
+  schedules        CourseSchedule[]
+
+  @@index([status, publishedAt], map: "branches_status_published_at_idx")
+  @@index([coverMediaId], map: "branches_cover_media_id_idx")
+  @@map("branches")
+}
+
+model MediaAsset {
+  id                 String              @id @default(uuid()) @db.Uuid
+  storageProvider    String              @db.VarChar(40)
+  storageKey         String              @unique @db.VarChar(300)
+  publicUrl          String              @db.VarChar(700)
+  fileName           String              @db.VarChar(240)
+  mimeType           String              @db.VarChar(80)
+  fileSize           Int
+  width              Int
+  height             Int
+  altText            String?             @db.VarChar(320)
+  caption            String?             @db.VarChar(500)
+  isDecorative       Boolean             @default(false)
+  status             MediaStatus         @default(DRAFT)
+  createdByUserId    String?             @db.Uuid
+  createdAt          DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime            @updatedAt @db.Timestamptz(3)
+  createdByUser      User?               @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  courseCovers       Course[]            @relation("CourseCover")
+  instructorProfiles Instructor[]        @relation("InstructorProfile")
+  branchCovers       Branch[]            @relation("BranchCover")
+  galleryItems       CourseGalleryItem[]
+
+  @@index([status, createdAt], map: "media_assets_status_created_at_idx")
+  @@index([createdByUserId, createdAt], map: "media_assets_creator_created_at_idx")
+  @@map("media_assets")
+}
+
+model CourseGalleryItem {
+  courseId  String     @db.Uuid
+  mediaId   String     @db.Uuid
+  sortOrder Int        @default(0)
+  createdAt DateTime   @default(now()) @db.Timestamptz(3)
+  course    Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  media     MediaAsset @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+
+  @@id([courseId, mediaId])
+  @@index([mediaId], map: "course_gallery_media_id_idx")
+  @@index([courseId, sortOrder], map: "course_gallery_course_sort_order_idx")
+  @@map("course_gallery_items")
 }

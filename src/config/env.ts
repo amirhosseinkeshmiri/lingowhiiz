@@ -51,6 +51,19 @@ const environmentSchema = z
     RATE_LIMIT_URL: z.string().url().optional(),
     RATE_LIMIT_TOKEN: z.string().min(1).optional(),
     TRUST_PROXY: z.enum(["false", "loopback"]).default("false"),
+    MEDIA_STORAGE_PROVIDER: z.enum(["local", "disabled"]).default("local"),
+    MEDIA_LOCAL_DIRECTORY: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .default(".media-development"),
+    MEDIA_MAX_FILE_SIZE_BYTES: z.coerce
+      .number()
+      .int()
+      .min(1024)
+      .max(20_000_000)
+      .default(5_000_000),
   })
   .superRefine((value, context) => {
     if (value.NODE_ENV === "production" && value.APP_URL === undefined) {
@@ -104,6 +117,16 @@ const environmentSchema = z
         message: "Shared rate limiting requires its URL and token.",
       });
     }
+    if (
+      value.NODE_ENV === "production" &&
+      value.MEDIA_STORAGE_PROVIDER === "local"
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["MEDIA_STORAGE_PROVIDER"],
+        message: "Local media storage is unavailable in production.",
+      });
+    }
   });
 
 export type AppEnvironment = {
@@ -132,6 +155,11 @@ export type AppEnvironment = {
   };
   rateLimit: { provider: "memory" | "shared"; url?: string; token?: string };
   trustProxy: "false" | "loopback";
+  media: {
+    provider: "local" | "disabled";
+    localDirectory: string;
+    maxFileSizeBytes: number;
+  };
 };
 
 export function parseEnvironment(input: NodeJS.ProcessEnv): AppEnvironment {
@@ -169,6 +197,9 @@ export function parseEnvironment(input: NodeJS.ProcessEnv): AppEnvironment {
     RATE_LIMIT_URL,
     RATE_LIMIT_TOKEN,
     TRUST_PROXY,
+    MEDIA_STORAGE_PROVIDER,
+    MEDIA_LOCAL_DIRECTORY,
+    MEDIA_MAX_FILE_SIZE_BYTES,
     NODE_ENV,
   } = result.data;
 
@@ -205,6 +236,11 @@ export function parseEnvironment(input: NodeJS.ProcessEnv): AppEnvironment {
       ...(RATE_LIMIT_TOKEN ? { token: RATE_LIMIT_TOKEN } : {}),
     },
     trustProxy: TRUST_PROXY,
+    media: {
+      provider: MEDIA_STORAGE_PROVIDER,
+      localDirectory: MEDIA_LOCAL_DIRECTORY,
+      maxFileSizeBytes: MEDIA_MAX_FILE_SIZE_BYTES,
+    },
   };
 }
 

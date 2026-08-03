@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { permissions, rolePermissionKeys, systemRoles } from "./seed-data";
+import {
+  initialBranch,
+  permissions,
+  rolePermissionKeys,
+  sourceCourseCategories,
+  systemRoles,
+} from "./seed-data";
 import { permissionKeys } from "../src/features/authorization/domain/permissions";
 
 describe("reference seed data", () => {
@@ -28,5 +34,15 @@ describe("reference seed data", () => {
     expect(Object.keys(rolePermissionKeys).sort()).toEqual(
       systemRoles.map(({ key }) => key).sort(),
     );
+  });
+
+  it("owns only stable draft catalog bootstrap records", () => {
+    expect(sourceCourseCategories).toHaveLength(7);
+    expect(new Set(sourceCourseCategories.map(({ key }) => key)).size).toBe(7);
+    expect(initialBranch).toEqual({
+      key: "main-branch",
+      title: "شعبه اصلی",
+      slug: "main-branch",
+    });
   });
 });
