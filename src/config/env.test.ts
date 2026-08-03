@@ -4,7 +4,10 @@ import { parseEnvironment } from "./env";
 
 describe("parseEnvironment", () => {
   it("provides safe development defaults", () => {
-    const environment = parseEnvironment({ NODE_ENV: "development" });
+    const environment = parseEnvironment({
+      NODE_ENV: "development",
+      OTP_HASH_SECRET: "development-secret-at-least-32-characters",
+    });
 
     expect(environment.appUrl.href).toBe("http://localhost:3000/");
     expect(environment.logLevel).toBe("debug");
@@ -12,7 +15,7 @@ describe("parseEnvironment", () => {
 
   it("fails closed when APP_URL is missing in production", () => {
     expect(() => parseEnvironment({ NODE_ENV: "production" })).toThrow(
-      "Invalid environment configuration: APP_URL, DATABASE_URL",
+      "Invalid environment configuration: APP_URL, DATABASE_URL, OTP_HASH_SECRET, SMS_PROVIDER",
     );
   });
 
@@ -22,8 +25,23 @@ describe("parseEnvironment", () => {
         NODE_ENV: "production",
         APP_URL: "a-secret-invalid-value",
         DATABASE_URL: "postgresql://user:secret@localhost/database",
+        OTP_HASH_SECRET: "production-secret-at-least-32-characters",
+        SMS_PROVIDER: "production",
       }),
     ).toThrow("Invalid environment configuration: APP_URL");
+  });
+
+  it("rejects the development SMS provider and weak OTP secrets in production", () => {
+    expect(() =>
+      parseEnvironment({
+        NODE_ENV: "production",
+        APP_URL: "https://example.com",
+        DATABASE_URL: "postgresql://localhost/app",
+        OTP_HASH_SECRET: "short",
+      }),
+    ).toThrow(
+      "Invalid environment configuration: OTP_HASH_SECRET, SMS_PROVIDER",
+    );
   });
 
   it("accepts server-only PostgreSQL URLs without returning them in errors", () => {

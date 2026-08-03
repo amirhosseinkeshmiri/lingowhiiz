@@ -118,6 +118,8 @@ Provision application and PostgreSQL 17 as separate, preferably same-region serv
 
 ## Limitations and evolution
 
+Phase 5 uses the existing schema unchanged. Challenge replacement and consumption use short serializable transactions plus phone-keyed PostgreSQL advisory locks. SMS runs after challenge commit; delivery failure invalidates the challenge. Successful verification atomically consumes the challenge, upserts the canonical-phone user, assigns the seeded `student` role idempotently, rotates sessions, and writes audits. Correctness never depends on cleanup jobs.
+
 Local rehearsal used PostgreSQL 18.4, not target 17; SQL uses compatible primitives but requires final rehearsal on the chosen PostgreSQL 17 service. Retention automation, lifecycle check validation, authorization, OTP/session services, telemetry, backup verification, and business schemas remain deferred. Every future schema change receives a new immutable migration.
 
 ## Source-alignment maintenance

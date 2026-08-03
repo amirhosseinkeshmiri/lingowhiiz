@@ -33,3 +33,5 @@ DATABASE_URL="postgresql://<local-role>@127.0.0.1:5432/lingowhiz_test" npm run t
 Never use Runflare or developer data. Readiness tests cover success, unavailable, timeout, and safe responses.
 
 Brand-alignment tests assert official English/Persian names, metadata, accessible brand links, announcement/footer rendering, and absence of obsolete visible spellings. The existing 320–1440px Playwright matrix validates that the longer brand fits without reducing type size, including RTL, mobile navigation, reduced motion, 200% zoom, and overflow checks. DOCX integrity is verified separately by SHA-256, Word metadata, structural extraction, and rendering every page.
+
+Phase 5 unit tests cover Iranian/Persian/Arabic number normalization, OTP/session cryptography, safe return paths, cookie policy, provider selection, environment fail-closed behavior, errors, and recursive redaction. Database integration injects an in-process SMS provider and verifies hash-only challenge/session persistence, committed failed attempts, one-time consumption, student-role assignment, and safe delivery data. Real SMS and production databases are forbidden.

@@ -5,6 +5,7 @@ import {
 } from "@/components/public";
 
 import "./public-shell.css";
+import "./auth.css";
 
 export default function PublicLayout({
   children,

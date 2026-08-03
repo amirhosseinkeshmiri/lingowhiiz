@@ -7,13 +7,10 @@ const rootDirectory = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   resolve: {
-    alias: [
-      { find: /^@\//, replacement: `${path.resolve(rootDirectory, "src")}/` },
-      {
-        find: "server-only",
-        replacement: path.resolve(rootDirectory, "src/test/server-only.ts"),
-      },
-    ],
+    alias: {
+      "@": path.resolve(rootDirectory, "src"),
+      "server-only": path.resolve(rootDirectory, "src/test/server-only.ts"),
+    },
   },
   test: {
     coverage: {
@@ -24,6 +21,15 @@ export default defineConfig({
     },
     projects: [
       {
+        resolve: {
+          alias: {
+            "@": path.resolve(rootDirectory, "src"),
+            "server-only": path.resolve(
+              rootDirectory,
+              "src/test/server-only.ts",
+            ),
+          },
+        },
         test: {
           name: "unit",
           environment: "jsdom",
@@ -33,6 +39,15 @@ export default defineConfig({
         },
       },
       {
+        resolve: {
+          alias: {
+            "@": path.resolve(rootDirectory, "src"),
+            "server-only": path.resolve(
+              rootDirectory,
+              "src/test/server-only.ts",
+            ),
+          },
+        },
         test: {
           name: "integration",
           environment: "node",

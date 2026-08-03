@@ -1,4 +1,6 @@
 import { AppError } from "./app-error";
+import { ValidationError } from "./app-error";
+import { ZodError } from "zod";
 
 export type PublicError = {
   error: {
@@ -11,6 +13,9 @@ export type PublicError = {
 export function normalizeError(error: unknown): AppError {
   if (error instanceof AppError) {
     return error;
+  }
+  if (error instanceof ZodError || error instanceof SyntaxError) {
+    return new ValidationError("اطلاعات درخواست معتبر نیست.");
   }
 
   return new AppError(

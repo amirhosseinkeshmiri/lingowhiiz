@@ -18,6 +18,8 @@ Next.js reads the `PORT` environment variable when supplied by the hosting platf
 
 Set `NODE_ENV=production`, a public absolute `APP_URL`, and optionally `LOG_LEVEL` and a non-secret `APP_VERSION`. Do not copy development environment files or secrets into the image or repository.
 
+Phase 5 also requires a unique `OTP_HASH_SECRET`, cookie/session/OTP policy values, and `SMS_PROVIDER=production`. The current production provider is a fail-closed boundary; deploy authentication only after implementing an approved vendor. The development provider and OTP exposure switch are rejected in production. HTTPS is mandatory for the Secure `__Host-` cookie. Memory rate limiting is unsuitable for multiple replicas; implement the shared adapter before scaling. Do not trust forwarded IP headers until Runflare's proxy chain is verified. Expired rows are invalid immediately; retention cleanup can be scheduled later.
+
 ## Reverse proxy
 
 The application may echo a syntactically valid `x-request-id`, but no security decision relies on proxy IP headers. Confirm which proxy headers Runflare overwrites, trusted-hop behavior, HTTPS termination, request size/time limits, and graceful shutdown before using client IPs for abuse controls.

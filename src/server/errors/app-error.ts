@@ -61,8 +61,10 @@ export class ConflictError extends AppError {
 }
 
 export class RateLimitError extends AppError {
-  constructor(message = "Too many requests.") {
+  readonly retryAfterSeconds: number | undefined;
+  constructor(message = "Too many requests.", retryAfterSeconds?: number) {
     super(message, "RATE_LIMITED", 429);
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 

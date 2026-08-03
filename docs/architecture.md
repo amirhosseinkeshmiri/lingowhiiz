@@ -4,7 +4,7 @@
 
 Lingowhiiz starts as a single modular Next.js App Router application. This modular monolith keeps deployment and transactions simple while preserving domain boundaries for later extraction. Server Components are the default; Client Components require an actual browser interaction. Route handlers define HTTP boundaries, and domain logic must remain independent of React and vendors.
 
-Business domains will live in `src/features/<domain>` as they are introduced. Shared platform code is limited to configuration, errors, health, logging, security, database access, and future infrastructure adapters. Phase 4 adds a server-only Prisma boundary; presentation cannot import it, and application-owned transactions replace generic repositories. Empty directories are not created in advance.
+Business domains live in `src/features/<domain>` as introduced. Phase 5 adds `src/features/auth` with application, domain, infrastructure, and presentation boundaries. Authentication is project-owned; no authentication framework, JWT, client auth store, SMS SDK, or Redis dependency was added. Shared platform code remains limited to configuration, errors, health, logging, security, and database access.
 
 ## Boundaries
 

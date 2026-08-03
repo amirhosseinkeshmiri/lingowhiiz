@@ -14,6 +14,43 @@ const environmentSchema = z
     DIRECT_URL: z
       .union([z.literal(""), z.string().url().startsWith("postgresql://")])
       .optional(),
+    AUTH_COOKIE_NAME: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .default("lingowhiiz_session"),
+    SESSION_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(900)
+      .max(2_592_000)
+      .default(604_800),
+    OTP_HASH_SECRET: z.string().min(32).optional(),
+    OTP_LENGTH: z.coerce.number().int().min(6).max(8).default(6),
+    OTP_EXPIRATION_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(60)
+      .max(600)
+      .default(300),
+    OTP_RESEND_COOLDOWN_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(30)
+      .max(300)
+      .default(60),
+    OTP_MAX_ATTEMPTS: z.coerce.number().int().min(3).max(10).default(5),
+    SMS_PROVIDER: z.enum(["development", "production"]).default("development"),
+    SMS_API_KEY: z.string().min(1).optional(),
+    SMS_TEMPLATE_ID: z.string().min(1).optional(),
+    SMS_SENDER: z.string().min(1).optional(),
+    SMS_TIMEOUT_MS: z.coerce.number().int().min(500).max(15_000).default(5_000),
+    SMS_DEVELOPMENT_EXPOSE_OTP: z.enum(["true", "false"]).default("false"),
+    RATE_LIMIT_PROVIDER: z.enum(["memory", "shared"]).default("memory"),
+    RATE_LIMIT_URL: z.string().url().optional(),
+    RATE_LIMIT_TOKEN: z.string().min(1).optional(),
+    TRUST_PROXY: z.enum(["false", "loopback"]).default("false"),
   })
   .superRefine((value, context) => {
     if (value.NODE_ENV === "production" && value.APP_URL === undefined) {
@@ -30,6 +67,43 @@ const environmentSchema = z
         message: "DATABASE_URL is required in production.",
       });
     }
+    if (value.NODE_ENV !== "test" && value.OTP_HASH_SECRET === undefined) {
+      context.addIssue({
+        code: "custom",
+        path: ["OTP_HASH_SECRET"],
+        message: "OTP_HASH_SECRET is required at runtime.",
+      });
+    }
+    if (
+      value.NODE_ENV === "production" &&
+      value.SMS_PROVIDER === "development"
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["SMS_PROVIDER"],
+        message: "A production SMS provider is required in production.",
+      });
+    }
+    if (
+      value.NODE_ENV === "production" &&
+      value.SMS_DEVELOPMENT_EXPOSE_OTP === "true"
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["SMS_DEVELOPMENT_EXPOSE_OTP"],
+        message: "Development OTP exposure is unavailable in production.",
+      });
+    }
+    if (
+      value.RATE_LIMIT_PROVIDER === "shared" &&
+      (!value.RATE_LIMIT_URL || !value.RATE_LIMIT_TOKEN)
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["RATE_LIMIT_PROVIDER"],
+        message: "Shared rate limiting requires its URL and token.",
+      });
+    }
   });
 
 export type AppEnvironment = {
@@ -39,6 +113,25 @@ export type AppEnvironment = {
   appVersion?: string;
   databaseUrl?: string;
   directUrl?: string;
+  auth: {
+    cookieName: string;
+    sessionTtlSeconds: number;
+    otpHashSecret: string;
+    otpLength: number;
+    otpExpirationSeconds: number;
+    otpResendCooldownSeconds: number;
+    otpMaxAttempts: number;
+  };
+  sms: {
+    provider: "development" | "production";
+    apiKey?: string;
+    templateId?: string;
+    sender?: string;
+    timeoutMs: number;
+    exposeDevelopmentOtp: boolean;
+  };
+  rateLimit: { provider: "memory" | "shared"; url?: string; token?: string };
+  trustProxy: "false" | "loopback";
 };
 
 export function parseEnvironment(input: NodeJS.ProcessEnv): AppEnvironment {
@@ -59,6 +152,23 @@ export function parseEnvironment(input: NodeJS.ProcessEnv): AppEnvironment {
     DATABASE_URL,
     DIRECT_URL,
     LOG_LEVEL,
+    AUTH_COOKIE_NAME,
+    SESSION_TTL_SECONDS,
+    OTP_HASH_SECRET,
+    OTP_LENGTH,
+    OTP_EXPIRATION_SECONDS,
+    OTP_RESEND_COOLDOWN_SECONDS,
+    OTP_MAX_ATTEMPTS,
+    SMS_PROVIDER,
+    SMS_API_KEY,
+    SMS_TEMPLATE_ID,
+    SMS_SENDER,
+    SMS_TIMEOUT_MS,
+    SMS_DEVELOPMENT_EXPOSE_OTP,
+    RATE_LIMIT_PROVIDER,
+    RATE_LIMIT_URL,
+    RATE_LIMIT_TOKEN,
+    TRUST_PROXY,
     NODE_ENV,
   } = result.data;
 
@@ -71,6 +181,30 @@ export function parseEnvironment(input: NodeJS.ProcessEnv): AppEnvironment {
     ...(DIRECT_URL === undefined || DIRECT_URL === ""
       ? {}
       : { directUrl: DIRECT_URL }),
+    auth: {
+      cookieName: AUTH_COOKIE_NAME,
+      sessionTtlSeconds: SESSION_TTL_SECONDS,
+      otpHashSecret:
+        OTP_HASH_SECRET ?? "test-only-otp-secret-at-least-32-characters",
+      otpLength: OTP_LENGTH,
+      otpExpirationSeconds: OTP_EXPIRATION_SECONDS,
+      otpResendCooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
+      otpMaxAttempts: OTP_MAX_ATTEMPTS,
+    },
+    sms: {
+      provider: SMS_PROVIDER,
+      ...(SMS_API_KEY ? { apiKey: SMS_API_KEY } : {}),
+      ...(SMS_TEMPLATE_ID ? { templateId: SMS_TEMPLATE_ID } : {}),
+      ...(SMS_SENDER ? { sender: SMS_SENDER } : {}),
+      timeoutMs: SMS_TIMEOUT_MS,
+      exposeDevelopmentOtp: SMS_DEVELOPMENT_EXPOSE_OTP === "true",
+    },
+    rateLimit: {
+      provider: RATE_LIMIT_PROVIDER,
+      ...(RATE_LIMIT_URL ? { url: RATE_LIMIT_URL } : {}),
+      ...(RATE_LIMIT_TOKEN ? { token: RATE_LIMIT_TOKEN } : {}),
+    },
+    trustProxy: TRUST_PROXY,
   };
 }
 

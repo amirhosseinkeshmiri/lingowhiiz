@@ -17,9 +17,15 @@ Safe log metadata includes request IDs, stable internal event names, status code
 
 CSP is deliberately deferred until Phase 3 establishes the public shell and its actual script, style, font, and image sources. Before production, use a nonce-based policy compatible with Next.js rendering, start in report-only mode, collect violations, then enforce it. Do not add `unsafe-eval` in production. Any required `unsafe-inline`, CDN, analytics, storage, or media source must be documented and minimized.
 
+## Phase 5 authentication controls
+
+Mobile identity is normalized to Iranian E.164 form. Six-digit codes use cryptographic randomness and challenge-bound, secret-backed HMAC storage; plaintext OTPs never enter PostgreSQL, logs, audits, or HTTP responses. Attempts, expiry, replacement, cooldown, single-use consumption, advisory locks, serializable transactions, and layered rate limits resist replay and concurrency. Responses do not disclose account existence.
+
+Opaque 256-bit session tokens are cookie-only; only hashes are stored. Cookies are HttpOnly, SameSite=Lax, path-scoped, bounded, and Secure with a `__Host-` prefix in production. Login rotates sessions. Logout is POST-only with same-origin validation, revocation, and idempotent cookie clearing. Authentication responses/pages are private and no-store/noindex. See `docs/authentication.md`.
+
 ## Deferred controls
 
-Authentication, session cookies, CSRF analysis, authorization, rate limiting, trusted-proxy/IP handling, input schemas for business routes, upload validation, database permissions, privacy retention, security monitoring, dependency review, and production CSP belong to their later phases. Current headers are a baseline, not a complete security posture.
+Authorization, a distributed rate-limit store, verified Runflare proxy/IP handling, later business-route schemas, upload validation, database permissions, automated privacy retention, security monitoring, dependency review, and production CSP belong to later phases. Current headers are a baseline, not a complete security posture.
 
 ## Public shell
 

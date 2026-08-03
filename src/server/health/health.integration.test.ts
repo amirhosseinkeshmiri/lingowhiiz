@@ -9,6 +9,22 @@ const environment: AppEnvironment = {
   appUrl: new URL("http://localhost:3000"),
   logLevel: "error",
   appVersion: "test-build",
+  auth: {
+    cookieName: "test_session",
+    sessionTtlSeconds: 3600,
+    otpHashSecret: "test-only-otp-secret-at-least-32-characters",
+    otpLength: 6,
+    otpExpirationSeconds: 300,
+    otpResendCooldownSeconds: 60,
+    otpMaxAttempts: 5,
+  },
+  sms: {
+    provider: "development",
+    timeoutMs: 5000,
+    exposeDevelopmentOtp: false,
+  },
+  rateLimit: { provider: "memory" },
+  trustProxy: "false",
 };
 
 describe("health status", () => {
