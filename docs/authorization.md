@@ -1,0 +1,46 @@
+# Authorization and Admin Operations — Phase 6
+
+## Architecture
+
+Authorization is a project-owned, permission-level RBAC layer under `src/features/authorization`. The domain registry defines 22 stable machine keys once. Infrastructure resolves current user-role-permission joins from PostgreSQL. Application helpers evaluate individual, any, or all permissions; page guards redirect unauthenticated users to a validated login return path and authenticated-but-forbidden users to `/admin/unauthorized`. The admin API returns 401 or 403 JSON with a request ID. UI visibility is never an authorization control.
+
+`getAuthorizationContext` uses React request memoization only. Nothing is cached process-wide or stored in cookies/localStorage. Role changes take effect on the next server request without rotating the session. Future object authorization belongs to each domain application service: first require the operation permission, then scope the resource query/ownership decision without leaking existence.
+
+Admin routes are dynamic, private/no-store, noindex/nofollow, and isolated from the static public layout. `/admin` requires `dashboard.view`; `/admin/audit-logs` also requires `audit_logs.view`; `/admin/roles` also requires `roles.manage`. `GET /api/admin/overview` enforces `dashboard.view` and never redirects to HTML.
+
+## Permission and role matrix
+
+All grants are explicit; wildcards are forbidden.
+
+| Role                     | Permissions                                                                                                                                           |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `student`                | None                                                                                                                                                  |
+| `staff`                  | `dashboard.view`, `users.view`, `courses.view`, `placement_tests.view`, `placement_attempts.view`, `contacts.view`, `contacts.update`, `content.view` |
+| `content_editor`         | `dashboard.view`, `content.view`, `content.edit`, `courses.view`, `courses.edit`                                                                      |
+| `support_agent`          | `dashboard.view`, `contacts.view`, `contacts.update`                                                                                                  |
+| `placement_test_manager` | `dashboard.view`, placement test view/create/edit/publish, attempt view, result export                                                                |
+| `administrator`          | All 22 stable permissions, preserving the Phase 4 historical seed contract                                                                            |
+| `super_administrator`    | All 22 stable permissions, assigned only through owner bootstrap                                                                                      |
+
+Specialists cannot publish courses, edit settings, inspect audits, or manage roles. `administrator` remains broad for compatibility; narrowing it requires a separately reviewed data migration because prior seeds may already have granted every permission. Seeds are additive and never create or assign a user.
+
+## Admin shell and data
+
+The mostly server-rendered RTL shell has a desktop sidebar, bounded mobile dialog, focus trap/restoration, Escape handling, skip link, top bar, logout, active navigation, loading/error states, and permission-filtered links. No unavailable business route appears. The dashboard reads real counts for users, valid active sessions, roles, permissions, successful authentications, failed OTP checks in the last 24 hours, and eight recent safe audit records. Audit history is read-only, paginated at 20 rows, and excludes metadata, phone numbers, hashes, tokens, OTPs, provider details, and raw payloads. Role summary is read-only.
+
+## Super-administrator bootstrap
+
+The owner must first complete normal OTP login so the user exists, then seed reviewed reference roles and run the CLI manually. It never creates an identity, password, OTP, session, or bypass.
+
+Local disposable example:
+
+```bash
+DATABASE_URL="postgresql://<local-role>@127.0.0.1:5432/lingowhiiz_test" \
+NODE_ENV=test npm run admin:bootstrap -- --phone="+989xxxxxxxxx" --confirm
+```
+
+Production requires all of `--confirm`, `--environment=production`, and an exact `--confirm-host=<database-host>` match. Never paste credentials into shell history; use the platform secret environment and first verify migration/seed state. The command masks the target phone, is idempotent, and records either `authorization.super_admin_bootstrapped` or `authorization.super_admin_assignment_present`. It is never called by install, build, start, deploy, migration, or seed.
+
+## Security and deferrals
+
+Authorization uses live database state; client route manipulation cannot add grants. The seed and composite keys prevent duplicate assignments. Bootstrap audits contain actor/target UUID, source, and environment only. Admin denial audits contain no permission topology or personal data. Full user management, role mutation, arbitrary assignment UI, and business-domain object authorization remain deferred. Phase 7 may build the homepage only; it must not weaken these boundaries.

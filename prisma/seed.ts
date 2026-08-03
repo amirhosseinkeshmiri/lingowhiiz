@@ -33,7 +33,7 @@ try {
         where: { key: roleKey },
       });
       const rolePermissions = await transaction.permission.findMany({
-        where: { key: { in: permissionKeys } },
+        where: { key: { in: [...permissionKeys] } },
         select: { id: true },
       });
       await transaction.rolePermission.createMany({

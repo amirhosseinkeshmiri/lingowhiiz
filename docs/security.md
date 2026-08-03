@@ -23,6 +23,8 @@ Mobile identity is normalized to Iranian E.164 form. Six-digit codes use cryptog
 
 Opaque 256-bit session tokens are cookie-only; only hashes are stored. Cookies are HttpOnly, SameSite=Lax, path-scoped, bounded, and Secure with a `__Host-` prefix in production. Login rotates sessions. Logout is POST-only with same-origin validation, revocation, and idempotent cookie clearing. Authentication responses/pages are private and no-store/noindex. See `docs/authentication.md`.
 
+Phase 6 authorization is server-only and database-backed. Typed permission checks protect pages and APIs independently of hidden navigation. Admin routes are dynamic, private, and noindex. Specialist roles use explicit least-privilege grants; duplicate assignments are constrained. The super-administrator command requires an existing OTP-authenticated identity, explicit confirmation, environment/database validation, and an audit record. It provides no magic override or credential bypass. See `docs/authorization.md`.
+
 ## Deferred controls
 
 Authorization, a distributed rate-limit store, verified Runflare proxy/IP handling, later business-route schemas, upload validation, database permissions, automated privacy retention, security monitoring, dependency review, and production CSP belong to later phases. Current headers are a baseline, not a complete security posture.

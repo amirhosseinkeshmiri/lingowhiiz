@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { permissions, rolePermissionKeys, systemRoles } from "./seed-data";
+import { permissionKeys } from "../src/features/authorization/domain/permissions";
 
 describe("reference seed data", () => {
   it("has unique stable role and permission keys", () => {
@@ -22,6 +23,10 @@ describe("reference seed data", () => {
         .flat()
         .every((key) => known.has(key)),
     ).toBe(true);
-    expect(systemRoles).toHaveLength(3);
+    expect(systemRoles).toHaveLength(7);
+    expect(permissions.map(({ key }) => key)).toEqual(permissionKeys);
+    expect(Object.keys(rolePermissionKeys).sort()).toEqual(
+      systemRoles.map(({ key }) => key).sort(),
+    );
   });
 });

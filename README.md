@@ -1,6 +1,6 @@
 # Lingowhiiz
 
-Lingowhiiz (لینگوویز) is a Persian-first, RTL language-academy platform planned for online and in-person learning. The repository now includes the Phase 5 mobile OTP and server-session implementation. It intentionally contains no administration, permission UI, course business data, placement workflow, student dashboard, or final homepage.
+Lingowhiiz (لینگوویز) is a Persian-first, RTL language-academy platform planned for online and in-person learning. The repository now includes Phase 6 centralized RBAC, secure super-administrator bootstrap, and a minimal protected admin shell. It intentionally contains no business management CRUD, placement workflow, student dashboard, or final homepage.
 
 ## Stack
 
@@ -43,6 +43,7 @@ npm run db:generate      # generate Prisma Client
 npm run db:migrate:dev -- --name <name> # create a development migration
 npm run db:migrate:status # inspect configured migration state
 npm run db:seed          # idempotent reference seed
+npm run admin:bootstrap -- --phone="+989xxxxxxxxx" --confirm # owner-operated only
 ```
 
 ## Directory structure
@@ -73,7 +74,7 @@ Codex does not commit or push. At the end of each phase, review `git diff`, run 
 
 The internal, non-indexed component reference is available at `/design-system`. The public shell provides typed navigation, a keyboard-accessible mobile drawer, announcement, breadcrumbs, placeholder routes, and footer.
 
-The system font stack remains provisional. Verified contact details, production hostname/Runflare database details, a production SMS vendor, distributed rate-limit store, storage, business content, and later product features remain deferred. See [authentication](docs/authentication.md) and [database design](docs/database-design.md).
+The system font stack remains provisional. Verified contact details, production hostname/Runflare database details, a production SMS vendor, distributed rate-limit store, storage, business content, and later product features remain deferred. See [authentication](docs/authentication.md), [authorization](docs/authorization.md), and [database design](docs/database-design.md).
 
 See [architecture](docs/architecture.md), [security](docs/security.md), [testing](docs/testing.md), and [Runflare deployment assumptions](docs/deployment-runflare.md).
 

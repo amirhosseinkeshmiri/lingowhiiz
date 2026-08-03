@@ -20,6 +20,16 @@ Set `NODE_ENV=production`, a public absolute `APP_URL`, and optionally `LOG_LEVE
 
 Phase 5 also requires a unique `OTP_HASH_SECRET`, cookie/session/OTP policy values, and `SMS_PROVIDER=production`. The current production provider is a fail-closed boundary; deploy authentication only after implementing an approved vendor. The development provider and OTP exposure switch are rejected in production. HTTPS is mandatory for the Secure `__Host-` cookie. Memory rate limiting is unsuitable for multiple replicas; implement the shared adapter before scaling. Do not trust forwarded IP headers until Runflare's proxy chain is verified. Expired rows are invalid immediately; retention cleanup can be scheduled later.
 
+Phase 6 adds dynamic private `/admin` routes and no environment variable. After manually verifying migration status and backing up reference data, run the additive seed explicitly. The owner may then bootstrap an existing OTP-authenticated identity with placeholders only:
+
+```bash
+npm run db:migrate:status
+npm run db:seed
+npm run admin:bootstrap -- --phone="+989xxxxxxxxx" --confirm --environment=production --confirm-host=<database-host>
+```
+
+Never automate bootstrap or target assignment in Runflare settings. It creates no user and writes a bounded audit event. Production SMS remains deferred; no vendor call or SDK is present. HTTPS, proxy verification, and the single-process rate-limit limitation remain unchanged.
+
 ## Reverse proxy
 
 The application may echo a syntactically valid `x-request-id`, but no security decision relies on proxy IP headers. Confirm which proxy headers Runflare overwrites, trusted-hop behavior, HTTPS termination, request size/time limits, and graceful shutdown before using client IPs for abuse controls.

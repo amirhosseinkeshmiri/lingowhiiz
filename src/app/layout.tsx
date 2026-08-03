@@ -37,9 +37,11 @@ export default function RootLayout({
   return (
     <html lang="fa" dir="rtl">
       <body>
-        <a className="skip-link" href="#main-content">
-          {fa.shell.skipToContent}
-        </a>
+        <nav aria-label="دسترسی سریع">
+          <a className="skip-link" href="#main-content">
+            {fa.shell.skipToContent}
+          </a>
+        </nav>
         {children}
       </body>
     </html>

@@ -75,7 +75,7 @@ export const publicRoutes = {
   login: {
     href: "/login",
     label: "ورود",
-    description: "ورود با شمارهٔ همراه در فاز احراز هویت پیاده‌سازی می‌شود.",
+    description: "ورود امن با کد یک‌بارمصرف شمارهٔ همراه.",
   },
 } as const satisfies Record<string, PublicRoute>;
 

@@ -2,6 +2,10 @@ export type ErrorCode =
   | "VALIDATION_ERROR"
   | "UNAUTHORIZED"
   | "FORBIDDEN"
+  | "PERMISSION_DENIED"
+  | "INVALID_BOOTSTRAP_REQUEST"
+  | "BOOTSTRAP_USER_NOT_FOUND"
+  | "BOOTSTRAP_ROLE_NOT_FOUND"
   | "NOT_FOUND"
   | "CONFLICT"
   | "RATE_LIMITED"
@@ -45,6 +49,24 @@ export class UnauthorizedError extends AppError {
 export class ForbiddenError extends AppError {
   constructor(message = "Access is forbidden.") {
     super(message, "FORBIDDEN", 403);
+  }
+}
+
+export class PermissionDeniedError extends AppError {
+  constructor() {
+    super("شما اجازه انجام این عملیات را ندارید.", "PERMISSION_DENIED", 403);
+  }
+}
+
+export class BootstrapError extends AppError {
+  constructor(
+    message: string,
+    code:
+      | "INVALID_BOOTSTRAP_REQUEST"
+      | "BOOTSTRAP_USER_NOT_FOUND"
+      | "BOOTSTRAP_ROLE_NOT_FOUND",
+  ) {
+    super(message, code, 400);
   }
 }
 

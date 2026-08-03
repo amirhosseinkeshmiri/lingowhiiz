@@ -1,0 +1,23 @@
+import { describe, expect, it } from "vitest";
+import { filterAdminNavigation, isAdminRouteActive } from "./navigation";
+describe("admin navigation", () => {
+  it("shows only server-approved destinations", () => {
+    expect(filterAdminNavigation(new Set(["dashboard.view"]))).toEqual([
+      expect.objectContaining({ href: "/admin" }),
+    ]);
+    expect(
+      filterAdminNavigation(new Set(["dashboard.view", "audit_logs.view"])),
+    ).toHaveLength(2);
+    expect(
+      filterAdminNavigation(
+        new Set(["dashboard.view", "roles.manage", "audit_logs.view"]),
+      ),
+    ).toHaveLength(3);
+  });
+  it("matches the root exactly and nested routes intentionally", () => {
+    expect(isAdminRouteActive("/admin/roles", "/admin")).toBe(false);
+    expect(isAdminRouteActive("/admin/roles/detail", "/admin/roles")).toBe(
+      true,
+    );
+  });
+});

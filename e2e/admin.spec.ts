@@ -1,0 +1,198 @@
+import { createHmac, randomBytes } from "node:crypto";
+import AxeBuilder from "@axe-core/playwright";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "@prisma/client";
+import { expect, test, type BrowserContext } from "@playwright/test";
+
+const projectDigits: Record<string, string> = {
+  "mobile-320": "201",
+  "mobile-360": "202",
+  "mobile-375": "203",
+  "mobile-390": "204",
+  "mobile-414": "205",
+  "tablet-768": "206",
+  "laptop-1024": "207",
+  "desktop-1280": "208",
+  "desktop-1440": "209",
+};
+const roleDigit = {
+  student: "1",
+  support_agent: "2",
+  administrator: "3",
+  super_administrator: "4",
+} as const;
+const tokenHash = (token: string) =>
+  createHmac("sha256", "lingowhiiz-session-token-v1")
+    .update(token)
+    .digest("hex");
+
+async function createAuthorizedFixture(
+  context: BrowserContext,
+  project: string,
+  roleKey: keyof typeof roleDigit,
+) {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl)
+    throw new Error("DATABASE_URL is required for admin E2E tests.");
+  const prisma = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: databaseUrl }),
+  });
+  const phoneNumber = `+98915000${roleDigit[roleKey]}${projectDigits[project] ?? "210"}`;
+  await prisma.user.deleteMany({ where: { phoneNumber } });
+  const role = await prisma.role.findUniqueOrThrow({ where: { key: roleKey } });
+  const token = randomBytes(32).toString("base64url");
+  const user = await prisma.user.create({
+    data: {
+      phoneNumber,
+      roles: { create: { roleId: role.id } },
+      sessions: {
+        create: {
+          tokenHash: tokenHash(token),
+          expiresAt: new Date(Date.now() + 120_000),
+        },
+      },
+    },
+  });
+  await context.addCookies([
+    {
+      name: "lingowhiiz_session",
+      value: token,
+      url: "http://127.0.0.1:3000",
+      httpOnly: true,
+      sameSite: "Lax",
+    },
+  ]);
+  return {
+    prisma,
+    user,
+    role,
+    async cleanup() {
+      await prisma.user.delete({ where: { id: user.id } });
+      await prisma.$disconnect();
+    },
+  };
+}
+
+test("unauthenticated admin access redirects safely", async ({ page }) => {
+  await page.goto("/admin");
+  await expect(page).toHaveURL(/\/login\?returnTo=%2Fadmin/);
+});
+
+test("student is forbidden from admin page and API", async ({
+  context,
+  page,
+}, testInfo) => {
+  const fixture = await createAuthorizedFixture(
+    context,
+    testInfo.project.name,
+    "student",
+  );
+  try {
+    await page.goto("/admin");
+    await expect(page).toHaveURL(/\/admin\/unauthorized$/);
+    await expect(
+      page.getByRole("heading", { name: "اجازه ورود به این بخش را ندارید" }),
+    ).toBeVisible();
+    const response = await page.request.get("/api/admin/overview");
+    expect(response.status()).toBe(403);
+    expect(await response.json()).toMatchObject({ code: "PERMISSION_DENIED" });
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  } finally {
+    await fixture.cleanup();
+  }
+});
+
+test("limited administrator sees only allowed navigation and loses access after role removal", async ({
+  context,
+  page,
+}, testInfo) => {
+  const fixture = await createAuthorizedFixture(
+    context,
+    testInfo.project.name,
+    "support_agent",
+  );
+  try {
+    await page.goto("/admin");
+    await expect(
+      page.getByRole("heading", { name: "داشبورد مدیریت" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "گزارش فعالیت‌ها" }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("link", { name: "نقش‌ها و دسترسی‌ها" }),
+    ).toHaveCount(0);
+    await page.goto("/admin/roles");
+    await expect(page).toHaveURL(/\/admin\/unauthorized$/);
+    await fixture.prisma.userRole.delete({
+      where: {
+        userId_roleId: { userId: fixture.user.id, roleId: fixture.role.id },
+      },
+    });
+    await page.goto("/admin");
+    await expect(page).toHaveURL(/\/admin\/unauthorized$/);
+  } finally {
+    await fixture.cleanup();
+  }
+});
+
+test("super administrator uses the full responsive shell and logout revokes access", async ({
+  context,
+  page,
+}, testInfo) => {
+  const fixture = await createAuthorizedFixture(
+    context,
+    testInfo.project.name,
+    "super_administrator",
+  );
+  try {
+    await page.goto("/admin");
+    await expect(
+      page.getByRole("heading", { name: "داشبورد مدیریت" }),
+    ).toBeVisible();
+    const viewport = page.viewportSize();
+    if (viewport && viewport.width < 1024) {
+      const trigger = page.getByRole("button", { name: /فهرست مدیریت/ });
+      await trigger.click();
+      await expect(
+        page.getByRole("dialog", { name: "فهرست مدیریت" }),
+      ).toBeVisible();
+      const dialog = page.getByRole("dialog", { name: "فهرست مدیریت" });
+      await expect(
+        dialog.getByRole("link", { name: "گزارش فعالیت‌ها" }),
+      ).toBeVisible();
+      await expect(
+        dialog.getByRole("link", { name: "نقش‌ها و دسترسی‌ها" }),
+      ).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(
+        page.getByRole("dialog", { name: "فهرست مدیریت" }),
+      ).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+    } else {
+      await expect(
+        page.getByRole("link", { name: "گزارش فعالیت‌ها" }).first(),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: "نقش‌ها و دسترسی‌ها" }).first(),
+      ).toBeVisible();
+    }
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.evaluate(() => {
+      document.documentElement.style.zoom = "2";
+    });
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth >
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(false);
+    await page.getByRole("button", { name: "خروج امن" }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    await page.goto("/admin");
+    await expect(page).toHaveURL(/\/login\?returnTo=/);
+  } finally {
+    await fixture.cleanup();
+  }
+});
