@@ -1,7 +1,8 @@
+import { officialBrand } from "../../config/brand";
+
 export const en = {
   metadata: {
-    title: "Lingowhiz",
-    description:
-      "Technical foundation for the Lingowhiz language-learning platform",
+    title: officialBrand.englishName,
+    description: officialBrand.englishDescription,
   },
 } as const;

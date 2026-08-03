@@ -67,3 +67,7 @@ Research date: 2026-08-01. This study records reusable patterns, not brand eleme
 - A transparent placement result with saved history, skill interpretation, and relevant course/consultation choices.
 - Course comparison centered on Iranian learner constraints: schedule, branch, mode, level, and availability.
 - Operational follow-through: contact requests have ownership/status and learners can see appropriate history.
+
+## Canonical-source boundary
+
+The source document mentions EF, Novakid, British Council, and Cambly as UI references. They are inspiration prompts only: no competitor copy, layouts, branding, or assets may be copied. Source-defined corporate language, translation/interpreting, and hospitality services extend the product inventory and require their own verified structured content in later phases.

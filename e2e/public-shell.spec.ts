@@ -28,7 +28,7 @@ test("renders an accessible RTL shell without overflow", async ({ page }) => {
   await page.goto("/courses");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(
-    page.getByRole("link", { name: /لینگوهویز — صفحهٔ اصلی/ }).first(),
+    page.getByRole("link", { name: /لینگوویز — صفحهٔ اصلی/ }).first(),
   ).toBeVisible();
   await expect(
     page.getByRole("navigation", { name: "مسیر صفحه" }),
@@ -53,6 +53,20 @@ test("renders an accessible RTL shell without overflow", async ({ page }) => {
         .analyze()
     ).violations,
   ).toEqual([]);
+});
+
+test("renders only official brand names and metadata", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveTitle(/Lingowhiiz/);
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+    "content",
+    /لینگوویز/,
+  );
+  await expect(page.getByRole("banner")).toContainText("لینگوویز");
+  await expect(page.getByRole("contentinfo")).toContainText("لینگوویز");
+  await expect(page.getByLabel("اطلاعیه")).toContainText("لینگوویز");
+  const visibleText = await page.locator("body").innerText();
+  expect(visibleText).not.toMatch(/Lingowhiz|Lingowiz|لینگوهویز/);
 });
 
 test("mobile menu traps focus, closes with Escape, and restores focus", async ({

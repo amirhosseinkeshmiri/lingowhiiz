@@ -30,3 +30,7 @@ Public configuration is static, typed, and contains no environment values or con
 Database URLs are server-only, fail closed in production, and are never returned publicly. Runtime and migration credentials should be separate least-privilege roles with SSL and allowlisting where Runflare supports them. Prisma query logging is disabled; error logs use safe stable events.
 
 Only hashes are stored for session tokens, OTP codes, and SMS recipients. SMS bodies, raw provider payloads, credentials, and authentication secrets are prohibited. Audit JSON is bounded safe metadata, not a personal-data dump. Historical OTP, SMS, and audit references use `SetNull` instead of accidental cascades. Seeds contain reference data only; migrations are manual and never run at boot. Encryption at rest is not claimed until provider configuration is verified.
+
+## Canonical document and source content
+
+The canonical DOCX stays under `docs/sources`, never `public`, and is not routed or downloadable by the application. Its author metadata is documentation-only and is not exposed in UI. Source-requested contacts, social feeds, chat, newsletters, payment, recordings, certificates, and claims require privacy/security/provider review before implementation. No unverified personal data or contact information was transferred into application copy.

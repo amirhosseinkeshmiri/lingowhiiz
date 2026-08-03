@@ -1,6 +1,6 @@
-# Lingowhiz
+# Lingowhiiz
 
-Lingowhiz is a Persian-first, RTL language-institute platform planned for online and in-person learning. The repository is currently at **Phase 4: PostgreSQL and Prisma foundation**. It intentionally contains no authentication behavior, administration, course business data, placement workflow, or final homepage.
+Lingowhiiz (لینگوویز) is a Persian-first, RTL language-academy platform planned for online and in-person learning. The repository has completed **Phase 4: PostgreSQL and Prisma foundation** and this maintenance alignment. It intentionally contains no authentication behavior, administration, course business data, placement workflow, or final homepage.
 
 ## Stack
 
@@ -60,6 +60,7 @@ src/styles/       reversible semantic design tokens
 src/test/         shared test setup
 e2e/              browser, responsive, RTL, and accessibility tests
 docs/             architecture, security, testing, and deployment notes
+docs/sources/     canonical, non-public product source documents
 ```
 
 Future business code will be grouped under `src/features/<domain>` when each domain is introduced. Empty speculative folders are intentionally absent.
@@ -75,3 +76,7 @@ The internal, non-indexed component reference is available at `/design-system`. 
 The system font stack remains provisional. Verified contact details, production hostname/Runflare database details, SMS delivery, authentication behavior, storage, business content, and all product features are intentionally deferred. See [database design](docs/database-design.md) for local PostgreSQL, migration, seed, test, and production procedures.
 
 See [architecture](docs/architecture.md), [security](docs/security.md), [testing](docs/testing.md), and [Runflare deployment assumptions](docs/deployment-runflare.md).
+
+## Canonical product source
+
+`docs/sources/lingowhiiz-site-structure.docx` is authoritative for initial public information architecture and content, subject to engineering safety and approved phase boundaries. The structured extraction and missing-data register are in [product source](docs/product-source-lingowhiiz.md), with precedence and phase mapping in [product requirements](docs/product-requirements.md). Official names are **Lingowhiiz** and **لینگوویز**; legacy technical identifiers are documented rather than renamed automatically.

@@ -2,7 +2,7 @@
 
 ## Recommended architecture
 
-Use a single modular Next.js App Router application with strict TypeScript. A modular monolith is appropriate: it minimizes deployment and transactional complexity while keeping domain boundaries explicit enough to extract later. PostgreSQL is the system of record and Prisma is the default ORM, subject to version/runtime confirmation in Phase 1. Zod validates trust boundaries. Tailwind and project-owned accessible primitives implement the tokenized RTL system.
+Use a single modular Next.js App Router application with strict TypeScript. A modular monolith is appropriate: it minimizes deployment and transactional complexity while keeping domain boundaries explicit enough to extract later. PostgreSQL is the system of record and Prisma is the default ORM, subject to version/runtime confirmation in Phase 1. Zod validates trust boundaries. Tailwind and project-owned accessible primitives implement the tokenized RTL system. The canonical public source is `docs/sources/lingowhiiz-site-structure.docx`; it supplements but cannot override approved safety or phase decisions.
 
 Organize by business domain (`auth`, `users`, `authorization`, `courses`, `instructors`, `branches`, `placement`, `contacts`, `content`, `media`, `audit`, `settings`) with shared platform services for configuration, errors, logging, database access, and adapters. Presentation calls application services; domain rules remain independent of React and vendors; repositories/adapters own persistence and external integrations.
 
@@ -68,6 +68,17 @@ The supplied 19-phase order is retained. Each phase begins only after the owner 
 16. **Complete tests:** critical unit/integration/E2E journeys, abuse and authorization cases.
 17. **Runflare preparation:** runtime/build/start/migrations/proxy/health/logging/storage and release checklist.
 18. **Release candidate:** full QA, migration rehearsal, documentation, limitations, rollback readiness.
+
+### Canonical-source additions
+
+- Phase 7: source homepage hierarchy and final About narrative, without unverified media/statistics.
+- Phase 8: named course categories/details, filtering, teacher profiles, and corporate training discovery.
+- Phases 9–10: online placement, speaking booking, writing test, and result surfaces.
+- Phase 11: verified contact channels and form.
+- Phase 12: grades, attendance, and certificate expectations.
+- Phase 13: blog taxonomy, FAQ, resources, events, service content, and privacy-reviewed newsletter/Instagram decisions.
+- Phases 13/15: legal drafting and release verification.
+- Dedicated later phase or post-MVP: teacher portal, online classroom, payment, and chat.
 
 ## Phase 0 exit criteria
 

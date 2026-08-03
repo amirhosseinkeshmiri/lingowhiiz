@@ -1,12 +1,14 @@
+import { officialBrand } from "../../config/brand";
+
 export const fa = {
   metadata: {
-    title: "لینگوهویز",
-    description: "زیرساخت فنی پلتفرم آموزش زبان لینگوهویز",
+    title: officialBrand.bilingualName,
+    description: officialBrand.persianDescription,
   },
   shell: {
     skipToContent: "رفتن به محتوای اصلی",
     eyebrow: "زیرساخت فنی",
-    title: "لینگوهویز در حال آماده‌سازی است",
+    title: `${officialBrand.persianName} در حال آماده‌سازی است`,
     description:
       "این صفحه فقط پوستهٔ فنی فاز نخست است. تجربهٔ نهایی و هویت بصری در فازهای بعد طراحی می‌شود.",
   },

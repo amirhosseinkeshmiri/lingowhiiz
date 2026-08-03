@@ -31,3 +31,5 @@ DATABASE_URL="postgresql://<local-role>@127.0.0.1:5432/lingowhiz_test" npm run t
 ```
 
 Never use Runflare or developer data. Readiness tests cover success, unavailable, timeout, and safe responses.
+
+Brand-alignment tests assert official English/Persian names, metadata, accessible brand links, announcement/footer rendering, and absence of obsolete visible spellings. The existing 320–1440px Playwright matrix validates that the longer brand fits without reducing type size, including RTL, mobile navigation, reduced motion, 200% zoom, and overflow checks. DOCX integrity is verified separately by SHA-256, Word metadata, structural extraction, and rendering every page.

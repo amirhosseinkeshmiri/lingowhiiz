@@ -1,3 +1,5 @@
+import { officialBrand } from "./brand";
+
 export type PublicRoute = {
   href: `/${string}` | "/";
   label: string;
@@ -7,7 +9,7 @@ export type PublicRoute = {
 };
 
 export const publicRoutes = {
-  home: { href: "/", label: "خانه", description: "پوستهٔ عمومی لینگوهویز" },
+  home: { href: "/", label: "خانه", description: "پوستهٔ عمومی لینگوویز" },
   about: {
     href: "/about",
     label: "دربارهٔ ما",
@@ -113,14 +115,16 @@ export const footerGroups = [
 
 export const announcement = {
   visible: true,
-  text: "نسخهٔ عمومی لینگوهویز در حال آماده‌سازی است.",
+  text: `نسخهٔ عمومی ${officialBrand.persianName} در حال آماده‌سازی است.`,
   link: publicRoutes.about,
 } as const;
 
 export const publicSite = {
-  brandName: "لینگوهویز",
+  brandName: officialBrand.persianName,
+  englishBrandName: officialBrand.englishName,
+  slogan: officialBrand.slogan,
   brandSummary: "زیرساخت یکپارچهٔ آموزش زبان برای تجربه‌های آنلاین و حضوری.",
-  copyrightOwner: "لینگوهویز",
+  copyrightOwner: officialBrand.persianName,
 } as const;
 
 export function isRouteActive(

@@ -10,7 +10,7 @@ export function PublicFooter() {
       <div className="ui-container public-footer__grid">
         <section
           className="public-footer__brand"
-          aria-label="دربارهٔ لینگوهویز"
+          aria-label={`دربارهٔ ${publicSite.brandName}`}
         >
           <Brand surface="dark" />
           <p>{publicSite.brandSummary}</p>

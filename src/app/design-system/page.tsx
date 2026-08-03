@@ -25,8 +25,8 @@ import {
 import "./showcase.css";
 
 export const metadata: Metadata = {
-  title: "مرجع سیستم طراحی | لینگوهویز",
-  description: "مرجع داخلی مؤلفه‌ها و توکن‌های رسمی لینگوهویز",
+  title: "مرجع سیستم طراحی | لینگوویز",
+  description: "مرجع داخلی مؤلفه‌ها و توکن‌های رسمی لینگوویز",
   robots: { index: false, follow: false },
 };
 
@@ -51,10 +51,10 @@ export default function DesignSystemPage() {
         <Stack gap="12">
           <header className="showcase-hero">
             <Badge status="information">مرجع داخلی — بدون ایندکس</Badge>
-            <h1>سیستم طراحی راست‌چین لینگوهویز</h1>
+            <h1>سیستم طراحی راست‌چین لینگوویز</h1>
             <p className="text-body-large">
               این صفحه رفتار بصری و دسترس‌پذیری مؤلفه‌های پایه را با رنگ‌های
-              رسمی سرمه‌ای و زرد لینگوهویز نشان می‌دهد.
+              رسمی سرمه‌ای و زرد لینگوویز نشان می‌دهد.
             </p>
             <p className="technical-value">Reference: DS-RTL / v0.2</p>
           </header>

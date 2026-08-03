@@ -57,3 +57,7 @@ The system adds no client-side styling, font, icon, form, or motion runtime. CSS
 The flat desktop navigation prioritizes courses, instructors, branches, magazine, and contact while placement and sign-in remain distinct actions. The header stays visible without scroll choreography. On smaller screens an RTL modal drawer provides a predictable close action, focus containment, Escape handling, and safe-area padding. Announcement content is factual, static, non-rotating, and centrally configurable. Breadcrumbs wrap naturally, and footer groups contain only real internal routes—unknown contact and social details are omitted.
 
 The official navy establishes trust and extended-reading calm; yellow is reserved for secondary actions, active markers, and focus on dark surfaces with dark foreground text. The text brand slot avoids inventing an absent logo. Placeholder routes state their incomplete status rather than simulating product capability.
+
+## Canonical source alignment
+
+The canonical Word source now defines the future homepage hierarchy, About narrative, course/service taxonomy, placement surfaces, resources, events, teacher fields, contact channels, portals, legal pages, and sitemap. These are content and IA requirements, not permission to add fake controls or pages. Its examples of statistics, teachers, contacts, media, and social content remain withheld until verified. The longer official names—Lingowhiiz and لینگوویز—must wrap at accessible type sizes without horizontal overflow.

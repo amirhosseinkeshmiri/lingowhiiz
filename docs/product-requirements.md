@@ -1,0 +1,51 @@
+# Product Requirements
+
+## Canonical source and precedence
+
+The canonical public-content and information-architecture source is `docs/sources/lingowhiiz-site-structure.docx`, faithfully extracted in `docs/product-source-lingowhiiz.md`. Apply requirements in this order:
+
+1. Security, privacy, data integrity, accessibility, and deployment safety.
+2. Approved master prompt and manually approved phase decisions.
+3. Canonical Word source for public information architecture and initial content.
+4. Approved owner brand decisions.
+5. Reversible engineering assumptions.
+6. Explicitly labelled placeholders.
+
+The latest brand decision overrides obsolete source/repository spelling: English **Lingowhiiz**, Persian **لینگوویز**, slogan **Beyond Borders, Beyond Languages**.
+
+## Public content requirements
+
+- Homepage: hero, slogan, placement and registration actions, introductory video, Why Lingowhiiz, courses, placement introduction, verified success evidence, latest articles, optional privacy-reviewed Instagram feed, footer.
+- About: story, mission, vision, values, why, commitment, team, teachers, certificates, gallery.
+- Organizational services: industry and Business English training, custom team programs, employee assessment/reporting, translation, simultaneous interpreting, negotiation support, hospitality, linguistic support, and international-communication facilitation.
+- Courses: Kids, Teens, Adults, Business, IELTS, Private, Online; each detail supports goal, suitable age, books, duration, tuition, instructors, and registration.
+- Placement: online placement, speaking booking, writing test, and result.
+- Blog: Grammar, Vocabulary, Speaking, IELTS, Kids, Business English, Learning Tips.
+- Resources: PDFs, worksheets, vocabulary lists, checklists, listening.
+- Events: workshops, free classes, webinars.
+- Teachers: photo, biography, certificate, experience, expertise—with evidence.
+- Contact: map, Bale, Telegram, Instagram, phone, form—only after verified details.
+- Student portal: grades, attendance, certificates.
+- Online classroom: class access, files, homework, recordings.
+- Legal: Privacy Policy, Terms, Cookies.
+- Additional: registration, payment, placement reservation, teacher portal, filters, newsletter, chat.
+
+## Phase mapping
+
+| Requirement                                                                           | Placement                                                                      |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Homepage and final About narrative                                                    | Phase 7; managed later in Phase 13 where appropriate                           |
+| Courses/categories/details/filtering, teachers, corporate training discoverability    | Phase 8                                                                        |
+| Placement authoring                                                                   | Phase 9                                                                        |
+| Online placement, speaking booking, writing test, results                             | Phase 10, with booking/writing treated as explicit sub-surfaces                |
+| Contact form and verified channels                                                    | Phase 11                                                                       |
+| Student portal                                                                        | Phase 12                                                                       |
+| Blog, FAQ, resources, events, structured service pages, optional newsletter/Instagram | Phase 13, gated by content/privacy/provider decisions                          |
+| Legal pages                                                                           | Phase 13 drafting and Phase 15 release/SEO/accessibility review                |
+| Payment, teacher portal, online classroom, online chat                                | Dedicated later phase or post-MVP after product/security architecture approval |
+
+The phase order is unchanged. Source items absent from the original roadmap are now recorded rather than prematurely implemented.
+
+## Missing information
+
+No implementation may invent the logo, licensed font, icons, media, video, statistics, evidence, teachers, course facts, contacts, social/map links, articles, resources, events, FAQs, legal advice, providers, or portal/classroom operational details listed as missing in the extraction.

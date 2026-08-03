@@ -119,3 +119,7 @@ Provision application and PostgreSQL 17 as separate, preferably same-region serv
 ## Limitations and evolution
 
 Local rehearsal used PostgreSQL 18.4, not target 17; SQL uses compatible primitives but requires final rehearsal on the chosen PostgreSQL 17 service. Retention automation, lifecycle check validation, authorization, OTP/session services, telemetry, backup verification, and business schemas remain deferred. Every future schema change receives a new immutable migration.
+
+## Source-alignment maintenance
+
+The canonical product source and brand rename require no persisted schema change. Technical database names remain unchanged to avoid cosmetic infrastructure risk. No Prisma schema, migration SQL, migration directory, table, enum, relation, or seed reference data changed during this task.

@@ -2,7 +2,7 @@
 
 ## Context and decision
 
-Lingowhiz starts as a single modular Next.js App Router application. This modular monolith keeps deployment and transactions simple while preserving domain boundaries for later extraction. Server Components are the default; Client Components require an actual browser interaction. Route handlers define HTTP boundaries, and domain logic must remain independent of React and vendors.
+Lingowhiiz starts as a single modular Next.js App Router application. This modular monolith keeps deployment and transactions simple while preserving domain boundaries for later extraction. Server Components are the default; Client Components require an actual browser interaction. Route handlers define HTTP boundaries, and domain logic must remain independent of React and vendors.
 
 Business domains will live in `src/features/<domain>` as they are introduced. Shared platform code is limited to configuration, errors, health, logging, security, database access, and future infrastructure adapters. Phase 4 adds a server-only Prisma boundary; presentation cannot import it, and application-owned transactions replace generic repositories. Empty directories are not created in advance.
 
@@ -47,3 +47,27 @@ No headless UI, CSS-in-JS, icon library, motion runtime, or form library was add
 `src/config/public-site.ts` is the single source for route strings, Persian navigation labels, announcement content, footer groups, and brand summary. The server-rendered layout composes server Announcement, Header, Brand, Breadcrumb, and Footer components. Only `Navigation` is a Client Component because pathname state, focus management, Escape handling, inert background, and scroll locking require the browser.
 
 The header is sticky with CSS and never hides; no scroll listener or layout jump exists. Desktop navigation is flat. Mobile navigation is a purpose-built RTL modal drawer with focus containment and return. Active matching treats `/` exactly and nested routes intentionally. Breadcrumbs use an ordered list and omit the homepage. No database, CMS, or localization runtime is involved.
+
+## Canonical information architecture
+
+`docs/sources/lingowhiiz-site-structure.docx` is canonical for public structure, subject to safety and approved phases.
+
+| Route/surface                                                                | Status                                        | Placement                                                 |
+| ---------------------------------------------------------------------------- | --------------------------------------------- | --------------------------------------------------------- |
+| `/`, `/about`                                                                | Implemented shell                             | Final content Phase 7; managed sections Phase 13          |
+| `/courses`, `/online-courses`, `/in-person-courses`                          | Implemented shell                             | Phase 8                                                   |
+| Kids, Teens, Adults, Business, IELTS, Private, Online category/detail routes | Planned                                       | Phase 8; URL convention requires catalog decision         |
+| `/instructors`                                                               | Implemented shell                             | Teacher profiles Phase 8                                  |
+| `/placement-test`                                                            | Implemented shell                             | Authoring Phase 9; experience/results Phase 10            |
+| Speaking booking, writing test, result                                       | Planned                                       | Phase 10 sub-surfaces; URL/product decision required      |
+| `/branches`                                                                  | Implemented shell; absent from source sitemap | Phase 8; retained from approved roadmap                   |
+| `/contact`                                                                   | Implemented shell                             | Phase 11                                                  |
+| `/blog`, `/faq`                                                              | Implemented shell                             | Phase 13                                                  |
+| `/resources`, `/events`                                                      | Planned                                       | Phase 13                                                  |
+| Legal pages                                                                  | Planned                                       | Phase 13 drafting; Phase 15 release review                |
+| `/login`                                                                     | Implemented shell; absent from sitemap        | Phase 5 entry; source requires registration/portal access |
+| Student portal                                                               | Future                                        | Phase 12                                                  |
+| Teacher portal, classroom, payment                                           | Post-MVP/dedicated later phase                | Product/security/storage decisions required               |
+| Newsletter, chat, Instagram                                                  | Future/product decision                       | Phase 13 or later after privacy/provider review           |
+
+No route is added during source alignment. The source supplements the roadmap without changing phase order.

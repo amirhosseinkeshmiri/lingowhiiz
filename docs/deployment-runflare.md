@@ -44,3 +44,7 @@ DATABASE_URL="<runflare-application-or-direct-url>" DIRECT_URL="<runflare-direct
 ```
 
 The initial migration creates new tables and has no backfill. Verify readiness afterward. On failure, stop rollout and restore or forward-fix; never rewrite an applied migration. Readiness performs a two-second `SELECT 1`, returns 503 without connection detail when unavailable, and liveness stays database-independent.
+
+## Brand and source alignment
+
+Public metadata uses Lingowhiiz and visible Persian UI uses لینگوویز. Legacy infrastructure identifiers are not renamed automatically. The canonical DOCX is repository documentation only and must not be copied to `public`, served as a static asset, or included in a public download route. This maintenance task adds no environment variable, deployment service, database migration, or startup behavior.
