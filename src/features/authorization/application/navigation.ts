@@ -10,6 +10,8 @@ export type AdminNavigationItem = {
     | "/admin/instructors"
     | "/admin/branches"
     | "/admin/media"
+    | "/admin/placement-tests"
+    | "/admin/placement-attempts"
     | "/admin/audit-logs"
     | "/admin/roles";
   requiredPermissions: readonly PermissionKey[];
@@ -41,6 +43,16 @@ export const adminNavigation = [
     label: "رسانه‌ها",
     href: "/admin/media",
     requiredPermissions: ["media.view"],
+  },
+  {
+    label: "آزمون‌های تعیین سطح",
+    href: "/admin/placement-tests",
+    requiredPermissions: ["placement_tests.view"],
+  },
+  {
+    label: "بررسی تلاش‌های آزمون",
+    href: "/admin/placement-attempts",
+    requiredPermissions: ["placement_attempts.view"],
   },
   {
     label: "گزارش فعالیت‌ها",

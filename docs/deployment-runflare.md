@@ -64,3 +64,7 @@ Set `MEDIA_STORAGE_PROVIDER=disabled` in production until durable object storage
 ## Brand and source alignment
 
 Public metadata uses Lingowhiiz and visible Persian UI uses لینگوویز. Legacy infrastructure identifiers are not renamed automatically. The canonical DOCX is repository documentation only and must not be copied to `public`, served as a static asset, or included in a public download route. This maintenance task adds no environment variable, deployment service, database migration, or startup behavior.
+
+## Phase 9 migration
+
+Deploy `20260803092402_add_placement_test_authoring_and_review_foundation` before application rollout. It is additive and has no production backfill. The seed adds permissions, role mappings, and seven skill categories only; it creates no tests, questions, attempts, results, or users. No production migration was executed during implementation.

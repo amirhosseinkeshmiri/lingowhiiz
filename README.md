@@ -84,3 +84,5 @@ See [architecture](docs/architecture.md), [security](docs/security.md), [testing
 ## Canonical product source
 
 `docs/sources/lingowhiiz-site-structure.docx` is authoritative for initial public information architecture and content, subject to engineering safety and approved phase boundaries. The structured extraction and missing-data register are in [product source](docs/product-source-lingowhiiz.md), with precedence and phase mapping in [product requirements](docs/product-requirements.md). Official names are **Lingowhiiz** and **لینگوویز**; legacy technical identifiers are documented rather than renamed automatically.
+
+Phase 9 placement-test authoring, immutable publication versioning, and private review foundations are documented in [placement-test management](docs/placement-test-management.md). Learner attempts remain deferred to Phase 10.

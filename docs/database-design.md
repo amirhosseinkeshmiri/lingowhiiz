@@ -177,3 +177,40 @@ Course/category/branch public copy is non-sensitive only after publication. Draf
 The Phase 8 migration is additive: new enums/tables, foreign keys, indexes, and check constraints only. It does not alter authentication/RBAC data or backfill fictional business records. Production deployment remains an explicit owner-run `prisma migrate deploy`; build/start never migrate. Rollback before writes may drop the new objects; after owner content exists, rollback requires backup/export and forward correction rather than destructive table removal.
 
 Enrollment, payment, attendance, classroom, placement tests, contact workflow, generic CMS/page builder, and teacher portal remain outside this schema. A future registration domain may reference immutable course/schedule identifiers without changing Phase 8 pricing copy. Future managed homepage/content may reference published catalog records but does not reuse course tables as a generic CMS.
+
+# Phase 9 placement-test authoring and review foundation
+
+## Integrity strategy
+
+`PlacementTest` is the mutable owner-controlled definition. Draft questions, their four ordered options, level rules, and recommendation mappings remain editable. Publishing runs one serializable transaction that validates the complete draft, derives its integer maximum score, assigns the next per-test version number, copies all delivery/scoring fields into version-owned rows, and only then changes `publishedVersionId`. Existing `PlacementTestVersion` rows and their children are never updated by application services.
+
+An attempt references one exact published version, never mutable draft rows. Answer and result records retain the question, selected/correct option, skill, level, and recommendation display snapshots required to interpret history even if a mutable course title or skill label later changes. Phase 10 owns attempt creation, answer persistence and trusted scoring; Phase 9 creates only the schema and private administrator review queries.
+
+## Entities and relations
+
+- `PlacementSkillCategory`: stable unique key, owner-editable Persian label, order and active state; restricted while draft/version questions or skill results reference it.
+- `PlacementTest`: unique key/slug, copy, instructions, availability, attempt/time/navigation/randomization policy, SEO, lifecycle and nullable active-version pointer.
+- `PlacementQuestion` and `PlacementQuestionOption`: mutable draft bank owned by one test. A publishable multiple-choice question has four uniquely ordered options and one correct option.
+- `PlacementLevelRule` and `PlacementLevelRecommendation`: mutable contiguous integer score thresholds and ordered published-course references.
+- `PlacementTestVersion`, `PlacementVersionQuestion`, `PlacementVersionQuestionOption`, `PlacementVersionLevelRule`, and `PlacementVersionRecommendation`: immutable publication snapshot with version number unique per test.
+- `PlacementAttempt` and `PlacementAttemptAnswer`: authenticated-user attempt foundation tied to one test/version with server-owned score/result fields and long-term answer snapshots.
+- `PlacementResult` and `PlacementSkillResult`: one immutable finalized result per attempt and ordered per-skill breakdown.
+- `PlacementAttemptReviewNote`: append-only internal plain-text note authored by an authorized user.
+
+Automatic scores use positive integer units; floating-point accumulation is prohibited. Question difficulty is an analytics/editor taxonomy and never changes a score implicitly. Final level rules must cover every integer from zero through the derived maximum score exactly once, without gaps or overlaps. Recommendations are advice only and never enroll a user.
+
+## Secrecy, privacy and review
+
+Correctness fields live only in server-owned draft/version tables. Learner preview and future delivery use explicit DTOs that omit option IDs indicating correctness, `isCorrect`, explanations, thresholds, and internal snapshots. Answer-review queries require placement-attempt review authority and remain private/no-store. Answers, scores, inferred levels, skill weaknesses, timestamps, writing text and review notes are personal educational data. Lists show masked phones, use opaque IDs, paginate server-side, and never include OTP, session, SMS, audit payload or unrelated profile fields.
+
+Review status is separate from raw automatic scoring. Phase 9 permits status transitions and append-only notes but does not alter automatic correctness, upload speaking artifacts or implement manual component scoring. A future manual score must be additive and separately audited. Export generation is deferred behind `placement_results.export`; any future service must be bounded, server-generated, CSV-injection-safe and ephemeral.
+
+## Constraints, indexes, deletion and caching
+
+Unique constraints cover test key/slug, version number per test, order within every question/rule/option collection, one answer per attempt/question, and one result per attempt. Checks enforce positive score/time/count fields and valid score ranges. Compound indexes follow equality filters before dates/order: test status, question test/order, version test/number, attempts by user/test/version/status/review plus start date, answers by attempt/question, results by level/completion, and notes by attempt/date.
+
+Draft-only tests without versions/attempts may be deleted by an explicit future confirmation workflow. Published tests and tests with attempts are archived. Draft child rows cascade only with their mutable definition. Version rows and attempts use restrictive relationships so normal archival cannot erase history. Review notes are append-only; correction uses a later note. Admin authoring, previews, versions and reviews are dynamic private/no-store. Only the public placement introduction may use controlled revalidation, and correct-answer data never enters a shared cache.
+
+## Migration and future boundary
+
+The focused Phase 9 migration is additive and backfills nothing. Production deployment is manual after backup and SQL review; build/start never migrate. Before any test data exists, rollback may remove the new objects. After publication or attempts, preserve/export educational history and forward-fix instead of dropping tables. Phase 10 implements attempt creation, resume/timers, answer APIs, submission, trusted scoring, user results/history, speaking booking and writing delivery. Enrollment, payment, portals, classroom, production SMS and production object storage remain outside this schema.

@@ -57,3 +57,7 @@ Phase 7 implements the canonical homepage themes through a truthful static conte
 ## Phase 8 managed catalog delivery
 
 Courses, categories, structured schedules/resources/outcomes/syllabus, instructor profiles/credentials/assignments, the current branch, media references, publication states, SEO, filtering, and pagination are database-backed and owner-managed. Production seed contains only conservative draft reference categories and one incomplete draft branch. Public routes expose published records only. Registration persistence, placement authoring, contact/blog/FAQ CMS, enrollment, payment, portals, classroom, production storage, and production SMS remain later boundaries.
+
+## Phase 9 placement delivery
+
+Phase 9 provides managed draft authoring, exactly four options with one correct answer, skills/difficulty/scores, continuous thresholds, course recommendations, learner/admin previews, immutable publication snapshots, and private administrative review foundations. Starting or resuming attempts, timers, answer persistence, submission, scoring, and learner results belong to Phase 10.

@@ -2,6 +2,94 @@
   min-block-size: 100vh;
   background: var(--color-muted);
 }
+
+/* Phase 9 placement authoring and private review */
+.placement-header-actions,
+.placement-inline-form,
+.placement-question-actions form,
+.placement-preview-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+}
+.placement-choice-grid {
+  display: grid;
+  gap: var(--space-3);
+  margin-block: var(--space-4);
+}
+.placement-option-editor {
+  display: grid;
+  gap: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  padding: var(--space-5);
+}
+.placement-option-row {
+  display: grid;
+  gap: var(--space-3);
+  align-items: end;
+  border-block-start: 1px solid var(--color-border);
+  padding-block-start: var(--space-4);
+}
+.placement-question-list,
+.placement-answer-review,
+.placement-preview__questions {
+  display: grid;
+  gap: var(--space-4);
+  padding: 0;
+  list-style-position: inside;
+}
+.placement-question-list > li,
+.placement-answer-review > li,
+.placement-preview__questions > li {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  padding: var(--space-5);
+}
+.placement-question-list > li.is-archived {
+  opacity: 0.7;
+}
+.placement-preview {
+  max-inline-size: 60rem;
+  margin-inline: auto;
+}
+.placement-preview__questions ul {
+  display: grid;
+  gap: var(--space-2);
+  padding-inline-start: var(--space-5);
+}
+.placement-preview__questions .is-correct {
+  border-inline-start: 0.3rem solid var(--color-success, #16784b);
+  padding-inline-start: var(--space-3);
+  font-weight: 700;
+}
+.placement-result-summary dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-3);
+}
+.placement-result-summary dl > div {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  padding: var(--space-4);
+}
+.placement-result-summary dt {
+  color: var(--color-text-muted);
+}
+.placement-result-summary dd {
+  margin: 0;
+  font-weight: 700;
+}
+@media (min-width: 48rem) {
+  .placement-choice-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .placement-option-row {
+    grid-template-columns: minmax(0, 1fr) minmax(10rem, auto);
+  }
+}
 .admin-skip-link {
   position: fixed;
   inset-block-start: 0.5rem;

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   initialBranch,
+  placementSkillCategories,
   permissions,
   rolePermissionKeys,
   sourceCourseCategories,
@@ -44,5 +45,12 @@ describe("reference seed data", () => {
       title: "شعبه اصلی",
       slug: "main-branch",
     });
+  });
+
+  it("owns only unique stable placement skill references", () => {
+    expect(placementSkillCategories).toHaveLength(7);
+    expect(new Set(placementSkillCategories.map(({ key }) => key)).size).toBe(
+      7,
+    );
   });
 });

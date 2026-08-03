@@ -75,20 +75,66 @@ enum MediaStatus {
   ARCHIVED
 }
 
+enum PlacementTestStatus {
+  DRAFT
+  PUBLISHED
+  INACTIVE
+  ARCHIVED
+}
+
+enum PlacementQuestionType {
+  MULTIPLE_CHOICE
+}
+
+enum PlacementQuestionStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum PlacementDifficulty {
+  BEGINNER
+  ELEMENTARY
+  PRE_INTERMEDIATE
+  INTERMEDIATE
+  UPPER_INTERMEDIATE
+  ADVANCED
+}
+
+enum PlacementAttemptStatus {
+  STARTED
+  IN_PROGRESS
+  SUBMITTED
+  REVIEW_PENDING
+  COMPLETED
+  EXPIRED
+  ABANDONED
+}
+
+enum PlacementReviewStatus {
+  NOT_REQUIRED
+  PENDING
+  IN_REVIEW
+  REVIEWED
+  FOLLOW_UP_REQUIRED
+}
+
 model User {
-  id                  String         @id @default(uuid()) @db.Uuid
-  phoneNumber         String         @unique @db.VarChar(16)
-  status              UserStatus     @default(ACTIVE)
-  lastAuthenticatedAt DateTime?      @db.Timestamptz(3)
-  createdAt           DateTime       @default(now()) @db.Timestamptz(3)
-  updatedAt           DateTime       @updatedAt @db.Timestamptz(3)
-  profile             UserProfile?
-  roles               UserRole[]
-  sessions            Session[]
-  otpChallenges       OtpChallenge[]
-  smsDeliveries       SmsDelivery[]
-  auditLogs           AuditLog[]
-  createdMediaAssets  MediaAsset[]
+  id                         String                       @id @default(uuid()) @db.Uuid
+  phoneNumber                String                       @unique @db.VarChar(16)
+  status                     UserStatus                   @default(ACTIVE)
+  lastAuthenticatedAt        DateTime?                    @db.Timestamptz(3)
+  createdAt                  DateTime                     @default(now()) @db.Timestamptz(3)
+  updatedAt                  DateTime                     @updatedAt @db.Timestamptz(3)
+  profile                    UserProfile?
+  roles                      UserRole[]
+  sessions                   Session[]
+  otpChallenges              OtpChallenge[]
+  smsDeliveries              SmsDelivery[]
+  auditLogs                  AuditLog[]
+  createdMediaAssets         MediaAsset[]
+  placementAttempts          PlacementAttempt[]
+  placementReviewNotes       PlacementAttemptReviewNote[]
+  publishedPlacementVersions PlacementTestVersion[]
 
   @@index([status, createdAt], map: "users_status_created_at_idx")
   @@map("users")
@@ -265,45 +311,47 @@ model CourseCategory {
 }
 
 model Course {
-  id                       String                 @id @default(uuid()) @db.Uuid
-  categoryId               String                 @db.Uuid
-  title                    String                 @db.VarChar(180)
-  slug                     String                 @unique @db.VarChar(140)
-  shortDescription         String?                @db.VarChar(420)
-  fullDescription          String?                @db.Text
-  goal                     String?                @db.Text
-  audience                 String?                @db.VarChar(320)
-  suitableAgeText          String?                @db.VarChar(160)
-  language                 String?                @db.VarChar(80)
-  level                    String?                @db.VarChar(120)
-  status                   PublicationStatus      @default(DRAFT)
-  registrationStatus       RegistrationStatus     @default(CLOSED)
-  featured                 Boolean                @default(false)
-  durationText             String?                @db.VarChar(160)
-  sessionCount             Int?
-  capacity                 Int?
-  pricingType              PricingType            @default(UNSET)
-  priceMinor               BigInt?
-  discountPriceMinor       BigInt?
-  currency                 String?                @db.Char(3)
-  registrationInstructions String?                @db.Text
-  coverMediaId             String?                @db.Uuid
-  seoTitle                 String?                @db.VarChar(180)
-  seoDescription           String?                @db.VarChar(320)
-  publishedAt              DateTime?              @db.Timestamptz(3)
-  archivedAt               DateTime?              @db.Timestamptz(3)
-  createdAt                DateTime               @default(now()) @db.Timestamptz(3)
-  updatedAt                DateTime               @updatedAt @db.Timestamptz(3)
-  category                 CourseCategory         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  coverMedia               MediaAsset?            @relation("CourseCover", fields: [coverMediaId], references: [id], onDelete: Restrict)
-  modes                    CourseModeAssignment[]
-  schedules                CourseSchedule[]
-  books                    CourseBook[]
-  prerequisites            CoursePrerequisite[]
-  outcomes                 CourseOutcome[]
-  syllabusItems            CourseSyllabusItem[]
-  instructors              CourseInstructor[]
-  galleryItems             CourseGalleryItem[]
+  id                              String                           @id @default(uuid()) @db.Uuid
+  categoryId                      String                           @db.Uuid
+  title                           String                           @db.VarChar(180)
+  slug                            String                           @unique @db.VarChar(140)
+  shortDescription                String?                          @db.VarChar(420)
+  fullDescription                 String?                          @db.Text
+  goal                            String?                          @db.Text
+  audience                        String?                          @db.VarChar(320)
+  suitableAgeText                 String?                          @db.VarChar(160)
+  language                        String?                          @db.VarChar(80)
+  level                           String?                          @db.VarChar(120)
+  status                          PublicationStatus                @default(DRAFT)
+  registrationStatus              RegistrationStatus               @default(CLOSED)
+  featured                        Boolean                          @default(false)
+  durationText                    String?                          @db.VarChar(160)
+  sessionCount                    Int?
+  capacity                        Int?
+  pricingType                     PricingType                      @default(UNSET)
+  priceMinor                      BigInt?
+  discountPriceMinor              BigInt?
+  currency                        String?                          @db.Char(3)
+  registrationInstructions        String?                          @db.Text
+  coverMediaId                    String?                          @db.Uuid
+  seoTitle                        String?                          @db.VarChar(180)
+  seoDescription                  String?                          @db.VarChar(320)
+  publishedAt                     DateTime?                        @db.Timestamptz(3)
+  archivedAt                      DateTime?                        @db.Timestamptz(3)
+  createdAt                       DateTime                         @default(now()) @db.Timestamptz(3)
+  updatedAt                       DateTime                         @updatedAt @db.Timestamptz(3)
+  category                        CourseCategory                   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  coverMedia                      MediaAsset?                      @relation("CourseCover", fields: [coverMediaId], references: [id], onDelete: Restrict)
+  modes                           CourseModeAssignment[]
+  schedules                       CourseSchedule[]
+  books                           CourseBook[]
+  prerequisites                   CoursePrerequisite[]
+  outcomes                        CourseOutcome[]
+  syllabusItems                   CourseSyllabusItem[]
+  instructors                     CourseInstructor[]
+  galleryItems                    CourseGalleryItem[]
+  placementRecommendations        PlacementLevelRecommendation[]
+  placementVersionRecommendations PlacementVersionRecommendation[]
 
   @@index([status, publishedAt], map: "courses_status_published_at_idx")
   @@index([categoryId, status, publishedAt], map: "courses_category_status_published_at_idx")
@@ -505,31 +553,403 @@ model Branch {
 }
 
 model MediaAsset {
-  id                 String              @id @default(uuid()) @db.Uuid
-  storageProvider    String              @db.VarChar(40)
-  storageKey         String              @unique @db.VarChar(300)
-  publicUrl          String              @db.VarChar(700)
-  fileName           String              @db.VarChar(240)
-  mimeType           String              @db.VarChar(80)
-  fileSize           Int
-  width              Int
-  height             Int
-  altText            String?             @db.VarChar(320)
-  caption            String?             @db.VarChar(500)
-  isDecorative       Boolean             @default(false)
-  status             MediaStatus         @default(DRAFT)
-  createdByUserId    String?             @db.Uuid
-  createdAt          DateTime            @default(now()) @db.Timestamptz(3)
-  updatedAt          DateTime            @updatedAt @db.Timestamptz(3)
-  createdByUser      User?               @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
-  courseCovers       Course[]            @relation("CourseCover")
-  instructorProfiles Instructor[]        @relation("InstructorProfile")
-  branchCovers       Branch[]            @relation("BranchCover")
-  galleryItems       CourseGalleryItem[]
+  id                        String                     @id @default(uuid()) @db.Uuid
+  storageProvider           String                     @db.VarChar(40)
+  storageKey                String                     @unique @db.VarChar(300)
+  publicUrl                 String                     @db.VarChar(700)
+  fileName                  String                     @db.VarChar(240)
+  mimeType                  String                     @db.VarChar(80)
+  fileSize                  Int
+  width                     Int
+  height                    Int
+  altText                   String?                    @db.VarChar(320)
+  caption                   String?                    @db.VarChar(500)
+  isDecorative              Boolean                    @default(false)
+  status                    MediaStatus                @default(DRAFT)
+  createdByUserId           String?                    @db.Uuid
+  createdAt                 DateTime                   @default(now()) @db.Timestamptz(3)
+  updatedAt                 DateTime                   @updatedAt @db.Timestamptz(3)
+  createdByUser             User?                      @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  courseCovers              Course[]                   @relation("CourseCover")
+  instructorProfiles        Instructor[]               @relation("InstructorProfile")
+  branchCovers              Branch[]                   @relation("BranchCover")
+  galleryItems              CourseGalleryItem[]
+  placementQuestions        PlacementQuestion[]
+  placementVersionQuestions PlacementVersionQuestion[]
 
   @@index([status, createdAt], map: "media_assets_status_created_at_idx")
   @@index([createdByUserId, createdAt], map: "media_assets_creator_created_at_idx")
   @@map("media_assets")
+}
+
+model PlacementSkillCategory {
+  id               String                     @id @default(uuid()) @db.Uuid
+  key              String                     @unique @db.VarChar(80)
+  title            String                     @db.VarChar(160)
+  description      String?                    @db.VarChar(500)
+  sortOrder        Int                        @default(0)
+  isActive         Boolean                    @default(true)
+  createdAt        DateTime                   @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime                   @updatedAt @db.Timestamptz(3)
+  questions        PlacementQuestion[]
+  versionQuestions PlacementVersionQuestion[]
+  skillResults     PlacementSkillResult[]
+
+  @@index([isActive, sortOrder], map: "placement_skills_active_sort_idx")
+  @@map("placement_skill_categories")
+}
+
+model PlacementTest {
+  id                      String                 @id @default(uuid()) @db.Uuid
+  key                     String                 @unique @db.VarChar(80)
+  title                   String                 @db.VarChar(180)
+  slug                    String                 @unique @db.VarChar(140)
+  shortDescription        String?                @db.VarChar(420)
+  fullDescription         String?                @db.Text
+  instructions            String?                @db.Text
+  language                String                 @default("fa") @db.VarChar(20)
+  status                  PlacementTestStatus    @default(DRAFT)
+  timeLimitMinutes        Int?
+  attemptLimit            Int?
+  retakeCooldownHours     Int?
+  randomizeQuestions      Boolean                @default(false)
+  randomizeOptions        Boolean                @default(false)
+  showProgress            Boolean                @default(true)
+  allowPreviousNavigation Boolean                @default(true)
+  requireAuthentication   Boolean                @default(true)
+  speakingReviewMode      Boolean                @default(false)
+  writingReviewMode       Boolean                @default(false)
+  activeFrom              DateTime?              @db.Timestamptz(3)
+  activeUntil             DateTime?              @db.Timestamptz(3)
+  seoTitle                String?                @db.VarChar(180)
+  seoDescription          String?                @db.VarChar(320)
+  publishedVersionId      String?                @unique @db.Uuid
+  publishedAt             DateTime?              @db.Timestamptz(3)
+  archivedAt              DateTime?              @db.Timestamptz(3)
+  createdAt               DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt               DateTime               @updatedAt @db.Timestamptz(3)
+  questions               PlacementQuestion[]
+  levelRules              PlacementLevelRule[]
+  versions                PlacementTestVersion[] @relation("PlacementTestVersions")
+  publishedVersion        PlacementTestVersion?  @relation("PublishedPlacementVersion", fields: [publishedVersionId, id], references: [id, testId], onDelete: Restrict)
+  attempts                PlacementAttempt[]
+
+  @@unique([publishedVersionId, id], map: "placement_tests_published_version_test_key")
+  @@index([status, publishedAt], map: "placement_tests_status_published_idx")
+  @@index([language, status], map: "placement_tests_language_status_idx")
+  @@map("placement_tests")
+}
+
+model PlacementQuestion {
+  id              String                    @id @default(uuid()) @db.Uuid
+  testId          String                    @db.Uuid
+  questionType    PlacementQuestionType     @default(MULTIPLE_CHOICE)
+  prompt          String                    @db.Text
+  supportingText  String?                   @db.Text
+  mediaId         String?                   @db.Uuid
+  skillCategoryId String                    @db.Uuid
+  difficulty      PlacementDifficulty
+  scoreWeight     Int                       @default(1)
+  explanation     String?                   @db.Text
+  sortOrder       Int
+  status          PlacementQuestionStatus   @default(ACTIVE)
+  createdAt       DateTime                  @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime                  @updatedAt @db.Timestamptz(3)
+  test            PlacementTest             @relation(fields: [testId], references: [id], onDelete: Cascade)
+  media           MediaAsset?               @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+  skillCategory   PlacementSkillCategory    @relation(fields: [skillCategoryId], references: [id], onDelete: Restrict)
+  options         PlacementQuestionOption[]
+
+  @@unique([testId, sortOrder], map: "placement_questions_test_sort_key")
+  @@index([testId, status, sortOrder], map: "placement_questions_test_status_sort_idx")
+  @@index([skillCategoryId], map: "placement_questions_skill_idx")
+  @@index([mediaId], map: "placement_questions_media_idx")
+  @@map("placement_questions")
+}
+
+model PlacementQuestionOption {
+  id         String            @id @default(uuid()) @db.Uuid
+  questionId String            @db.Uuid
+  label      String            @db.VarChar(20)
+  content    String            @db.Text
+  isCorrect  Boolean           @default(false)
+  sortOrder  Int
+  createdAt  DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime          @updatedAt @db.Timestamptz(3)
+  question   PlacementQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, sortOrder], map: "placement_options_question_sort_key")
+  @@index([questionId, isCorrect], map: "placement_options_question_correct_idx")
+  @@map("placement_question_options")
+}
+
+model PlacementLevelRule {
+  id                 String                         @id @default(uuid()) @db.Uuid
+  testId             String                         @db.Uuid
+  key                String                         @db.VarChar(80)
+  title              String                         @db.VarChar(160)
+  minimumScore       Int
+  maximumScore       Int
+  description        String?                        @db.Text
+  recommendationText String?                        @db.Text
+  sortOrder          Int
+  createdAt          DateTime                       @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime                       @updatedAt @db.Timestamptz(3)
+  test               PlacementTest                  @relation(fields: [testId], references: [id], onDelete: Cascade)
+  recommendations    PlacementLevelRecommendation[]
+
+  @@unique([testId, key], map: "placement_level_rules_test_key_key")
+  @@unique([testId, sortOrder], map: "placement_level_rules_test_sort_key")
+  @@index([testId, minimumScore, maximumScore], map: "placement_level_rules_range_idx")
+  @@map("placement_level_rules")
+}
+
+model PlacementLevelRecommendation {
+  levelRuleId String             @db.Uuid
+  courseId    String             @db.Uuid
+  sortOrder   Int                @default(0)
+  createdAt   DateTime           @default(now()) @db.Timestamptz(3)
+  levelRule   PlacementLevelRule @relation(fields: [levelRuleId], references: [id], onDelete: Cascade)
+  course      Course             @relation(fields: [courseId], references: [id], onDelete: Restrict)
+
+  @@id([levelRuleId, courseId])
+  @@unique([levelRuleId, sortOrder], map: "placement_level_recommendations_sort_key")
+  @@index([courseId], map: "placement_level_recommendations_course_idx")
+  @@map("placement_level_recommendations")
+}
+
+model PlacementTestVersion {
+  id                      String                      @id @default(uuid()) @db.Uuid
+  testId                  String                      @db.Uuid
+  versionNumber           Int
+  title                   String                      @db.VarChar(180)
+  shortDescription        String?                     @db.VarChar(420)
+  fullDescription         String?                     @db.Text
+  instructions            String                      @db.Text
+  language                String                      @db.VarChar(20)
+  timeLimitMinutes        Int?
+  attemptLimit            Int?
+  retakeCooldownHours     Int?
+  randomizeQuestions      Boolean
+  randomizeOptions        Boolean
+  showProgress            Boolean
+  allowPreviousNavigation Boolean
+  requireAuthentication   Boolean
+  speakingReviewMode      Boolean
+  writingReviewMode       Boolean
+  maximumScore            Int
+  publishedAt             DateTime                    @default(now()) @db.Timestamptz(3)
+  createdByUserId         String?                     @db.Uuid
+  test                    PlacementTest               @relation("PlacementTestVersions", fields: [testId], references: [id], onDelete: Restrict)
+  activeForTest           PlacementTest?              @relation("PublishedPlacementVersion")
+  createdByUser           User?                       @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  questions               PlacementVersionQuestion[]
+  levelRules              PlacementVersionLevelRule[]
+  attempts                PlacementAttempt[]
+
+  @@unique([testId, versionNumber], map: "placement_versions_test_number_key")
+  @@unique([id, testId], map: "placement_versions_id_test_key")
+  @@index([testId, publishedAt], map: "placement_versions_test_published_idx")
+  @@index([createdByUserId], map: "placement_versions_creator_idx")
+  @@map("placement_test_versions")
+}
+
+model PlacementVersionQuestion {
+  id                 String                           @id @default(uuid()) @db.Uuid
+  versionId          String                           @db.Uuid
+  sourceQuestionId   String?                          @db.Uuid
+  questionType       PlacementQuestionType
+  prompt             String                           @db.Text
+  supportingText     String?                          @db.Text
+  mediaId            String?                          @db.Uuid
+  skillCategoryId    String                           @db.Uuid
+  skillKeySnapshot   String                           @db.VarChar(80)
+  skillTitleSnapshot String                           @db.VarChar(160)
+  difficulty         PlacementDifficulty
+  scoreWeight        Int
+  explanation        String?                          @db.Text
+  sortOrder          Int
+  version            PlacementTestVersion             @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  media              MediaAsset?                      @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+  skillCategory      PlacementSkillCategory           @relation(fields: [skillCategoryId], references: [id], onDelete: Restrict)
+  options            PlacementVersionQuestionOption[]
+  answers            PlacementAttemptAnswer[]
+
+  @@unique([versionId, sortOrder], map: "placement_version_questions_sort_key")
+  @@index([versionId, skillKeySnapshot], map: "placement_version_questions_skill_idx")
+  @@index([mediaId], map: "placement_version_questions_media_idx")
+  @@map("placement_version_questions")
+}
+
+model PlacementVersionQuestionOption {
+  id         String                   @id @default(uuid()) @db.Uuid
+  questionId String                   @db.Uuid
+  label      String                   @db.VarChar(20)
+  content    String                   @db.Text
+  isCorrect  Boolean
+  sortOrder  Int
+  question   PlacementVersionQuestion @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  selectedIn PlacementAttemptAnswer[]
+
+  @@unique([questionId, sortOrder], map: "placement_version_options_sort_key")
+  @@unique([id, questionId], map: "placement_version_options_id_question_key")
+  @@index([questionId, isCorrect], map: "placement_version_options_correct_idx")
+  @@map("placement_version_question_options")
+}
+
+model PlacementVersionLevelRule {
+  id                 String                           @id @default(uuid()) @db.Uuid
+  versionId          String                           @db.Uuid
+  key                String                           @db.VarChar(80)
+  title              String                           @db.VarChar(160)
+  minimumScore       Int
+  maximumScore       Int
+  description        String?                          @db.Text
+  recommendationText String?                          @db.Text
+  sortOrder          Int
+  version            PlacementTestVersion             @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  recommendations    PlacementVersionRecommendation[]
+
+  @@unique([versionId, key], map: "placement_version_level_rules_key")
+  @@unique([versionId, sortOrder], map: "placement_version_level_rules_sort_key")
+  @@index([versionId, minimumScore, maximumScore], map: "placement_version_level_rules_range_idx")
+  @@map("placement_version_level_rules")
+}
+
+model PlacementVersionRecommendation {
+  levelRuleId         String                    @db.Uuid
+  courseId            String                    @db.Uuid
+  courseTitleSnapshot String                    @db.VarChar(180)
+  courseSlugSnapshot  String                    @db.VarChar(140)
+  sortOrder           Int                       @default(0)
+  levelRule           PlacementVersionLevelRule @relation(fields: [levelRuleId], references: [id], onDelete: Restrict)
+  course              Course                    @relation(fields: [courseId], references: [id], onDelete: Restrict)
+
+  @@id([levelRuleId, courseId])
+  @@unique([levelRuleId, sortOrder], map: "placement_version_recommendations_sort_key")
+  @@index([courseId], map: "placement_version_recommendations_course_idx")
+  @@map("placement_version_recommendations")
+}
+
+model PlacementAttempt {
+  id                     String                       @id @default(uuid()) @db.Uuid
+  userId                 String                       @db.Uuid
+  testId                 String                       @db.Uuid
+  testVersionId          String                       @db.Uuid
+  status                 PlacementAttemptStatus       @default(STARTED)
+  startedAt              DateTime                     @default(now()) @db.Timestamptz(3)
+  lastActivityAt         DateTime                     @default(now()) @db.Timestamptz(3)
+  expiresAt              DateTime?                    @db.Timestamptz(3)
+  submittedAt            DateTime?                    @db.Timestamptz(3)
+  completedAt            DateTime?                    @db.Timestamptz(3)
+  abandonedAt            DateTime?                    @db.Timestamptz(3)
+  automaticScore         Int?
+  manualScore            Int?
+  score                  Int?
+  maximumScore           Int?
+  calculatedLevelKey     String?                      @db.VarChar(80)
+  calculatedLevelTitle   String?                      @db.VarChar(160)
+  resultDescription      String?                      @db.Text
+  reviewStatus           PlacementReviewStatus        @default(NOT_REQUIRED)
+  requiresSpeakingReview Boolean                      @default(false)
+  requiresWritingReview  Boolean                      @default(false)
+  createdAt              DateTime                     @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime                     @updatedAt @db.Timestamptz(3)
+  user                   User                         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  test                   PlacementTest                @relation(fields: [testId], references: [id], onDelete: Restrict)
+  testVersion            PlacementTestVersion         @relation(fields: [testVersionId, testId], references: [id, testId], onDelete: Restrict)
+  answers                PlacementAttemptAnswer[]
+  result                 PlacementResult?
+  reviewNotes            PlacementAttemptReviewNote[]
+
+  @@index([userId, startedAt], map: "placement_attempts_user_started_idx")
+  @@index([testId, startedAt], map: "placement_attempts_test_started_idx")
+  @@index([testVersionId], map: "placement_attempts_version_idx")
+  @@index([status, startedAt], map: "placement_attempts_status_started_idx")
+  @@index([reviewStatus, startedAt], map: "placement_attempts_review_started_idx")
+  @@map("placement_attempts")
+}
+
+model PlacementAttemptAnswer {
+  id                      String                          @id @default(uuid()) @db.Uuid
+  attemptId               String                          @db.Uuid
+  versionQuestionId       String                          @db.Uuid
+  selectedVersionOptionId String?                         @db.Uuid
+  textResponse            String?                         @db.Text
+  answeredAt              DateTime?                       @db.Timestamptz(3)
+  isCorrect               Boolean?
+  awardedScore            Int?
+  maximumScore            Int
+  skillKeySnapshot        String                          @db.VarChar(80)
+  questionPromptSnapshot  String                          @db.Text
+  selectedOptionSnapshot  String?                         @db.Text
+  correctOptionSnapshot   String?                         @db.Text
+  createdAt               DateTime                        @default(now()) @db.Timestamptz(3)
+  updatedAt               DateTime                        @updatedAt @db.Timestamptz(3)
+  attempt                 PlacementAttempt                @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  versionQuestion         PlacementVersionQuestion        @relation(fields: [versionQuestionId], references: [id], onDelete: Restrict)
+  selectedVersionOption   PlacementVersionQuestionOption? @relation(fields: [selectedVersionOptionId, versionQuestionId], references: [id, questionId], onDelete: Restrict)
+
+  @@unique([attemptId, versionQuestionId], map: "placement_attempt_answers_attempt_question_key")
+  @@index([attemptId, createdAt], map: "placement_attempt_answers_attempt_created_idx")
+  @@index([selectedVersionOptionId], map: "placement_attempt_answers_selected_option_idx")
+  @@map("placement_attempt_answers")
+}
+
+model PlacementResult {
+  id                      String                 @id @default(uuid()) @db.Uuid
+  attemptId               String                 @unique @db.Uuid
+  automaticScore          Int
+  manualScore             Int?
+  totalScore              Int
+  maximumScore            Int
+  levelKey                String                 @db.VarChar(80)
+  levelTitle              String                 @db.VarChar(160)
+  description             String?                @db.Text
+  recommendationText      String?                @db.Text
+  recommendationsSnapshot Json?
+  finalizedAt             DateTime               @default(now()) @db.Timestamptz(3)
+  createdAt               DateTime               @default(now()) @db.Timestamptz(3)
+  attempt                 PlacementAttempt       @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  skillResults            PlacementSkillResult[]
+
+  @@index([levelKey, finalizedAt], map: "placement_results_level_finalized_idx")
+  @@map("placement_results")
+}
+
+model PlacementSkillResult {
+  id                 String                  @id @default(uuid()) @db.Uuid
+  resultId           String                  @db.Uuid
+  skillCategoryId    String?                 @db.Uuid
+  skillKey           String                  @db.VarChar(80)
+  skillTitleSnapshot String                  @db.VarChar(160)
+  earnedScore        Int
+  maximumScore       Int
+  answeredCount      Int
+  correctCount       Int
+  incorrectCount     Int
+  unansweredCount    Int
+  sortOrder          Int                     @default(0)
+  result             PlacementResult         @relation(fields: [resultId], references: [id], onDelete: Restrict)
+  skillCategory      PlacementSkillCategory? @relation(fields: [skillCategoryId], references: [id], onDelete: SetNull)
+
+  @@unique([resultId, skillKey], map: "placement_skill_results_result_skill_key")
+  @@index([resultId, sortOrder], map: "placement_skill_results_result_sort_idx")
+  @@map("placement_skill_results")
+}
+
+model PlacementAttemptReviewNote {
+  id           String           @id @default(uuid()) @db.Uuid
+  attemptId    String           @db.Uuid
+  authorUserId String           @db.Uuid
+  content      String           @db.VarChar(4000)
+  createdAt    DateTime         @default(now()) @db.Timestamptz(3)
+  attempt      PlacementAttempt @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  authorUser   User             @relation(fields: [authorUserId], references: [id], onDelete: Restrict)
+
+  @@index([attemptId, createdAt], map: "placement_review_notes_attempt_created_idx")
+  @@index([authorUserId, createdAt], map: "placement_review_notes_author_created_idx")
+  @@map("placement_attempt_review_notes")
 }
 
 model CourseGalleryItem {

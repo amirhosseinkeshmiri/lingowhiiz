@@ -2,6 +2,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 import {
   initialBranch,
+  placementSkillCategories,
   permissions,
   rolePermissionKeys,
   sourceCourseCategories,
@@ -62,6 +63,13 @@ try {
       create: initialBranch,
       update: {},
     });
+    for (const skill of placementSkillCategories) {
+      await transaction.placementSkillCategory.upsert({
+        where: { key: skill.key },
+        create: skill,
+        update: {},
+      });
+    }
   });
 } finally {
   await prisma.$disconnect();

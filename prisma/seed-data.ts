@@ -53,3 +53,13 @@ export const initialBranch = {
   title: "شعبه اصلی",
   slug: "main-branch",
 } as const;
+
+export const placementSkillCategories = [
+  { key: "grammar", title: "دستور زبان", sortOrder: 10 },
+  { key: "vocabulary", title: "واژگان", sortOrder: 20 },
+  { key: "reading", title: "درک مطلب", sortOrder: 30 },
+  { key: "listening", title: "شنیداری", sortOrder: 40 },
+  { key: "writing", title: "نوشتاری", sortOrder: 50 },
+  { key: "speaking", title: "گفتاری", sortOrder: 60 },
+  { key: "general-communication", title: "ارتباط عمومی", sortOrder: 70 },
+] as const;

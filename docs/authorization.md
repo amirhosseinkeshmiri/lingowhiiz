@@ -48,3 +48,7 @@ Authorization uses live database state; client route manipulation cannot add gra
 ## Phase 8 permissions
 
 The registry adds `instructors.view/create/edit/publish`, `branches.view/edit/publish`, and `media.view/upload/delete`. Course management continues to use `courses.view/create/edit/publish`. Content editors may create and edit drafts, instructors, the current branch, and upload media, but cannot publish or delete media. Administrators and super administrators receive the synchronized registry; the additive seed creates no user or assignment. Every admin page and mutation checks its permission server-side.
+
+## Phase 9 permissions
+
+The synchronized registry contains 34 permissions. Placement managers receive test authoring/publication plus `placement_attempts.view`, `placement_attempts.review`, `placement_attempts.note`, and protected result export. Content editors and support agents receive no private attempt access; generic staff no longer receives attempt viewing.

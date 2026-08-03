@@ -10,7 +10,7 @@ import { roleKeys, roleRegistry } from "./roles";
 describe("authorization policy", () => {
   it("keeps a unique typed permission registry without wildcards", () => {
     expect(new Set(permissionKeys).size).toBe(permissionKeys.length);
-    expect(permissionKeys).toHaveLength(32);
+    expect(permissionKeys).toHaveLength(34);
     expect(permissionKeys.some((key) => key.includes("*"))).toBe(false);
     expect(isPermissionKey("dashboard.view")).toBe(true);
     expect(isPermissionKey("dashboard.veiw")).toBe(false);
@@ -41,6 +41,15 @@ describe("authorization policy", () => {
     ]);
     expect(roleRegistry.placement_test_manager.permissions).not.toContain(
       "roles.manage",
+    );
+    expect(roleRegistry.placement_test_manager.permissions).toContain(
+      "placement_attempts.review",
+    );
+    expect(roleRegistry.content_editor.permissions).not.toContain(
+      "placement_attempts.view",
+    );
+    expect(roleRegistry.support_agent.permissions).not.toContain(
+      "placement_attempts.view",
     );
     expect(roleRegistry.super_administrator.permissions).toEqual(
       permissionKeys,

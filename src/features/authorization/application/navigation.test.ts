@@ -26,4 +26,16 @@ describe("admin navigation", () => {
       true,
     );
   });
+  it("separates authoring navigation from private attempt review", () => {
+    expect(
+      filterAdminNavigation(new Set(["placement_tests.view"])).map(
+        ({ href }) => href,
+      ),
+    ).toEqual(["/admin/placement-tests"]);
+    expect(
+      filterAdminNavigation(new Set(["placement_attempts.view"])).map(
+        ({ href }) => href,
+      ),
+    ).toEqual(["/admin/placement-attempts"]);
+  });
 });

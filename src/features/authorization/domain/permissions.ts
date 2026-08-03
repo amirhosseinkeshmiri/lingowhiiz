@@ -21,6 +21,8 @@ export const permissionRegistry = {
   "placement_tests.edit": "ویرایش آزمون",
   "placement_tests.publish": "انتشار آزمون",
   "placement_attempts.view": "مشاهده پاسخ‌ها",
+  "placement_attempts.review": "بررسی پاسخ‌ها و وضعیت آزمون",
+  "placement_attempts.note": "ثبت یادداشت داخلی آزمون",
   "placement_results.export": "خروجی نتایج",
   "contacts.view": "مشاهده درخواست‌ها",
   "contacts.update": "پیگیری درخواست‌ها",

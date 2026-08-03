@@ -46,3 +46,7 @@ Only hashes are stored for session tokens, OTP codes, and SMS recipients. SMS bo
 ## Canonical document and source content
 
 The canonical DOCX stays under `docs/sources`, never `public`, and is not routed or downloadable by the application. Its author metadata is documentation-only and is not exposed in UI. Source-requested contacts, social feeds, chat, newsletters, payment, recordings, certificates, and claims require privacy/security/provider review before implementation. No unverified personal data or contact information was transferred into application copy.
+
+## Placement data
+
+Correct answers, explanations, thresholds, review notes, and raw learner identity are private. Learner preview uses an allowlisted DTO recursively tested to contain no `isCorrect` field. Attempt filters are bounded, list identity is masked, detail access is permission-gated, mutations retain same-origin validation, and audit payloads remain bounded.
