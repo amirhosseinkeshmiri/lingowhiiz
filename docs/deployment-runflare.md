@@ -68,3 +68,7 @@ Public metadata uses Lingowhiiz and visible Persian UI uses لینگوویز. Le
 ## Phase 9 migration
 
 Deploy `20260803092402_add_placement_test_authoring_and_review_foundation` before application rollout. It is additive and has no production backfill. The seed adds permissions, role mappings, and seven skill categories only; it creates no tests, questions, attempts, results, or users. No production migration was executed during implementation.
+
+## Phase 10 private execution
+
+Manually deploy `20260803133000_complete_placement_attempt_execution` only after backup and confirmation that no Phase 9 production answer rows exist. Attempt/result/history routes require PostgreSQL and correct server time and must never use shared caches. Memory rate limiting remains single-process; proxy trust, production SMS, production storage, and automated expiration cleanup remain deferred.

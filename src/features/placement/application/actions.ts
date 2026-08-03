@@ -523,6 +523,22 @@ export async function updatePlacementReviewStatusAction(form: FormData) {
   if (!allowed.has(status)) throw new Error("وضعیت بررسی معتبر نیست.");
   const { actor, requestId } = await context("placement_attempts.review");
   await getPrisma().$transaction(async (tx) => {
+    const attempt = await tx.placementAttempt.findUniqueOrThrow({
+      where: { id: attemptId },
+      select: { reviewStatus: true },
+    });
+    const transitions: Record<string, readonly string[]> = {
+      NOT_REQUIRED: [],
+      PENDING: ["IN_REVIEW", "FOLLOW_UP_REQUIRED"],
+      IN_REVIEW: ["REVIEWED", "FOLLOW_UP_REQUIRED"],
+      FOLLOW_UP_REQUIRED: ["IN_REVIEW", "REVIEWED"],
+      REVIEWED: ["FOLLOW_UP_REQUIRED"],
+    };
+    if (
+      status !== attempt.reviewStatus &&
+      !transitions[attempt.reviewStatus]?.includes(status)
+    )
+      throw new Error("گذار وضعیت بررسی مجاز نیست.");
     await tx.placementAttempt.update({
       where: { id: attemptId },
       data: {

@@ -10,7 +10,7 @@ const tokenHash = (token: string) =>
     .update(token)
     .digest("hex");
 
-test("placement manager can author tests and privately review the empty Phase 9 foundation", async ({
+test("placement manager can author tests and privately open placement reviews", async ({
   context,
   page,
 }, testInfo) => {
@@ -62,9 +62,6 @@ test("placement manager can author tests and privately review the empty Phase 9 
     await page.goto("/admin/placement-attempts");
     await expect(
       page.getByRole("heading", { name: "تلاش‌ها و نتایج تعیین سطح" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: "هنوز تلاشی ثبت نشده" }),
     ).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   } finally {

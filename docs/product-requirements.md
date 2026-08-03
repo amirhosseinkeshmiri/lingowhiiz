@@ -61,3 +61,7 @@ Courses, categories, structured schedules/resources/outcomes/syllabus, instructo
 ## Phase 9 placement delivery
 
 Phase 9 provides managed draft authoring, exactly four options with one correct answer, skills/difficulty/scores, continuous thresholds, course recommendations, learner/admin previews, immutable publication snapshots, and private administrative review foundations. Starting or resuming attempts, timers, answer persistence, submission, scoring, and learner results belong to Phase 10.
+
+## Phase 10 placement execution
+
+Phase 10 delivers authenticated start/resume, immutable-version delivery, persistent answers, expiration, trusted scoring, skill/level results, course recommendations, focused history, and populated admin review. Learners receive no answer key. Booking, recordings, manual scores, enrollment, and the broader student portal remain later work.

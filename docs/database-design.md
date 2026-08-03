@@ -213,4 +213,8 @@ Draft-only tests without versions/attempts may be deleted by an explicit future 
 
 ## Migration and future boundary
 
-The focused Phase 9 migration is additive and backfills nothing. Production deployment is manual after backup and SQL review; build/start never migrate. Before any test data exists, rollback may remove the new objects. After publication or attempts, preserve/export educational history and forward-fix instead of dropping tables. Phase 10 implements attempt creation, resume/timers, answer APIs, submission, trusted scoring, user results/history, speaking booking and writing delivery. Enrollment, payment, portals, classroom, production SMS and production object storage remain outside this schema.
+The focused Phase 9 migration is additive and backfills nothing. Production deployment is manual after backup and SQL review; build/start never migrate. Before any test data exists, rollback may remove the new objects. After publication or attempts, preserve/export educational history and forward-fix instead of dropping tables. Phase 10 implements attempt creation, resume/timers, answer APIs, submission, trusted scoring, and focused user results/history. Speaking/writing flags create a manual-review boundary; booking and recording delivery remain deferred. Enrollment, payment, portals, classroom, production SMS and production object storage remain outside this schema.
+
+## Phase 10 execution integrity
+
+Migration `20260803133000_complete_placement_attempt_execution` persists question/option delivery order and resume position, proves answer question membership in the exact attempt version with compound foreign keys, enforces one active attempt per user/test, adds expiration indexes, and checks score/timestamp ranges. It has no backfill and requires the documented precondition of zero production answer rows before deployment.

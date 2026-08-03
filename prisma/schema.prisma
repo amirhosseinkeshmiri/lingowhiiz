@@ -776,6 +776,7 @@ model PlacementVersionQuestion {
   answers            PlacementAttemptAnswer[]
 
   @@unique([versionId, sortOrder], map: "placement_version_questions_sort_key")
+  @@unique([id, versionId], map: "placement_version_questions_id_version_key")
   @@index([versionId, skillKeySnapshot], map: "placement_version_questions_skill_idx")
   @@index([mediaId], map: "placement_version_questions_media_idx")
   @@map("placement_version_questions")
@@ -853,6 +854,7 @@ model PlacementAttempt {
   reviewStatus           PlacementReviewStatus        @default(NOT_REQUIRED)
   requiresSpeakingReview Boolean                      @default(false)
   requiresWritingReview  Boolean                      @default(false)
+  currentQuestionOrder   Int                          @default(0)
   createdAt              DateTime                     @default(now()) @db.Timestamptz(3)
   updatedAt              DateTime                     @updatedAt @db.Timestamptz(3)
   user                   User                         @relation(fields: [userId], references: [id], onDelete: Restrict)
@@ -862,17 +864,21 @@ model PlacementAttempt {
   result                 PlacementResult?
   reviewNotes            PlacementAttemptReviewNote[]
 
+  @@unique([id, testVersionId], map: "placement_attempts_id_version_key")
   @@index([userId, startedAt], map: "placement_attempts_user_started_idx")
   @@index([testId, startedAt], map: "placement_attempts_test_started_idx")
   @@index([testVersionId], map: "placement_attempts_version_idx")
   @@index([status, startedAt], map: "placement_attempts_status_started_idx")
   @@index([reviewStatus, startedAt], map: "placement_attempts_review_started_idx")
+  @@index([status, expiresAt], map: "placement_attempts_status_expires_idx")
+  @@index([userId, status, startedAt], map: "placement_attempts_user_status_started_idx")
   @@map("placement_attempts")
 }
 
 model PlacementAttemptAnswer {
   id                      String                          @id @default(uuid()) @db.Uuid
   attemptId               String                          @db.Uuid
+  testVersionId           String                          @db.Uuid
   versionQuestionId       String                          @db.Uuid
   selectedVersionOptionId String?                         @db.Uuid
   textResponse            String?                         @db.Text
@@ -881,16 +887,19 @@ model PlacementAttemptAnswer {
   awardedScore            Int?
   maximumScore            Int
   skillKeySnapshot        String                          @db.VarChar(80)
+  displayOrder            Int
+  optionOrder             Json
   questionPromptSnapshot  String                          @db.Text
   selectedOptionSnapshot  String?                         @db.Text
   correctOptionSnapshot   String?                         @db.Text
   createdAt               DateTime                        @default(now()) @db.Timestamptz(3)
   updatedAt               DateTime                        @updatedAt @db.Timestamptz(3)
-  attempt                 PlacementAttempt                @relation(fields: [attemptId], references: [id], onDelete: Restrict)
-  versionQuestion         PlacementVersionQuestion        @relation(fields: [versionQuestionId], references: [id], onDelete: Restrict)
+  attempt                 PlacementAttempt                @relation(fields: [attemptId, testVersionId], references: [id, testVersionId], onDelete: Restrict)
+  versionQuestion         PlacementVersionQuestion        @relation(fields: [versionQuestionId, testVersionId], references: [id, versionId], onDelete: Restrict)
   selectedVersionOption   PlacementVersionQuestionOption? @relation(fields: [selectedVersionOptionId, versionQuestionId], references: [id, questionId], onDelete: Restrict)
 
   @@unique([attemptId, versionQuestionId], map: "placement_attempt_answers_attempt_question_key")
+  @@unique([attemptId, displayOrder], map: "placement_attempt_answers_attempt_display_key")
   @@index([attemptId, createdAt], map: "placement_attempt_answers_attempt_created_idx")
   @@index([selectedVersionOptionId], map: "placement_attempt_answers_selected_option_idx")
   @@map("placement_attempt_answers")

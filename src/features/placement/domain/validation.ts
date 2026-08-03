@@ -190,6 +190,7 @@ export const placementAttemptFilterSchema = z.object({
   level: z.string().trim().max(80).catch(""),
   dateFrom: z.string().trim().max(10).catch(""),
   dateTo: z.string().trim().max(10).catch(""),
+  sort: z.enum(["newest", "oldest", "score_high"]).catch("newest"),
 });
 
 export const placementTestFilterSchema = z.object({

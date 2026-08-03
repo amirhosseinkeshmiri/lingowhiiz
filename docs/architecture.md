@@ -81,3 +81,7 @@ The `media` feature separates metadata and references in PostgreSQL from image b
 ## Phase 9 placement architecture
 
 The `placement` feature separates editable definitions from immutable publication snapshots. Learner-safe DTOs are explicit allowlists; administrative attempt review uses a separately authorized private query shape. Phase 10 will consume published version IDs rather than mutable draft rows.
+
+## Phase 10 placement execution
+
+Private handlers and server-rendered learner pages call one placement application service. It owns eligibility, advisory locking, immutable-version selection, stored ordering, expiration, answer membership, and atomic scoring. Client code receives allowlisted DTOs and controls presentation only.

@@ -134,6 +134,14 @@ export default async function PlacementAttemptsPage({
             defaultValue={filters.dateTo}
           />
         </label>
+        <label>
+          مرتب‌سازی
+          <select className="ui-select" name="sort" defaultValue={filters.sort}>
+            <option value="newest">جدیدترین</option>
+            <option value="oldest">قدیمی‌ترین</option>
+            <option value="score_high">بیشترین امتیاز</option>
+          </select>
+        </label>
         <button className="ui-button ui-button--primary ui-button--small">
           اعمال
         </button>

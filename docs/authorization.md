@@ -52,3 +52,5 @@ The registry adds `instructors.view/create/edit/publish`, `branches.view/edit/pu
 ## Phase 9 permissions
 
 The synchronized registry contains 34 permissions. Placement managers receive test authoring/publication plus `placement_attempts.view`, `placement_attempts.review`, `placement_attempts.note`, and protected result export. Content editors and support agents receive no private attempt access; generic staff no longer receives attempt viewing.
+
+Phase 10 learner access uses object ownership rather than RBAC: attempt, result, and history queries derive the user from the session and hide other users’ opaque IDs. Administrative access retains the separate Phase 9 permissions.

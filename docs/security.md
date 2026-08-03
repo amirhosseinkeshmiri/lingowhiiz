@@ -50,3 +50,5 @@ The canonical DOCX stays under `docs/sources`, never `public`, and is not routed
 ## Placement data
 
 Correct answers, explanations, thresholds, review notes, and raw learner identity are private. Learner preview uses an allowlisted DTO recursively tested to contain no `isCorrect` field. Attempt filters are bounded, list identity is masked, detail access is permission-gated, mutations retain same-origin validation, and audit payloads remain bounded.
+
+Phase 10 treats results as personal educational records. Learner pages/APIs are owner-only and private/no-store; URLs contain neither phones nor scores. The learner policy is no answer-key review. Logs and audits exclude prompts, option/answer content, correctness, scores, phones, and note content. Retention and account-deletion automation await an approved anonymization and legal-retention policy.

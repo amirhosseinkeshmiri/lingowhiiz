@@ -187,10 +187,16 @@ export async function getPlacementAttempts(filters: AttemptFilters) {
       : {}),
   };
   const prisma = getPrisma();
+  const orderBy: Prisma.PlacementAttemptOrderByWithRelationInput =
+    filters.sort === "oldest"
+      ? { startedAt: "asc" }
+      : filters.sort === "score_high"
+        ? { score: { sort: "desc", nulls: "last" } }
+        : { startedAt: "desc" };
   const [items, count] = await Promise.all([
     prisma.placementAttempt.findMany({
       where,
-      orderBy: { startedAt: "desc" },
+      orderBy,
       skip: (filters.page - 1) * pageSize,
       take: pageSize,
       select: {

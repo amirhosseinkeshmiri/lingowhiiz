@@ -28,6 +28,8 @@ Automatic correctness and score are server-owned and cannot be adjusted in Phase
 
 Actual export generation is deferred. Its future service must cap rows, use masked phones by default, neutralize spreadsheet formula prefixes, avoid persistent files/public URLs, audit requests and exclude OTP/session/SMS data.
 
+Phase 10 now populates this foundation from real immutable-version attempts. Automatic scores remain non-adjustable, review transitions are restricted, and notes remain append-only. Learner results/history expose neither notes nor the answer key; see `docs/placement-test-attempts.md`.
+
 ## Seed, migration, cache and Phase 10
 
 Production seed adds only stable Grammar, Vocabulary, Reading, Listening, Writing, Speaking and General Communication skill keys plus synchronized permissions/role mappings. It uses create-only upserts and never creates tests, questions, correct answers, attempts, results, notes or users.

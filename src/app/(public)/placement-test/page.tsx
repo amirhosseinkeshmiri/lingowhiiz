@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 
 import { getEnvironment } from "@/config/env";
 import { publicRoutes } from "@/config/public-site";
-import { getPrisma } from "@/server/database/prisma";
+import { getPublishedPlacementIntroductions } from "@/features/placement/infrastructure/learner-queries";
 import "../catalog.css";
 
 export const revalidate = 300;
@@ -16,27 +16,7 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
-  const now = new Date();
-  const tests = await getPrisma().placementTest.findMany({
-    where: {
-      status: "PUBLISHED",
-      publishedVersionId: { not: null },
-      AND: [
-        { OR: [{ activeFrom: null }, { activeFrom: { lte: now } }] },
-        { OR: [{ activeUntil: null }, { activeUntil: { gt: now } }] },
-      ],
-    },
-    orderBy: { publishedAt: "desc" },
-    take: 20,
-    select: {
-      id: true,
-      title: true,
-      shortDescription: true,
-      timeLimitMinutes: true,
-      requireAuthentication: true,
-      publishedVersion: { select: { versionNumber: true } },
-    },
-  });
+  const tests = await getPublishedPlacementIntroductions();
   return (
     <div className="catalog-public ui-container">
       <header className="catalog-public__header">
@@ -46,31 +26,60 @@ export default async function Page() {
       </header>
       {tests.length ? (
         <div className="catalog-course-grid">
-          {tests.map((test) => (
-            <article className="catalog-course-card" key={test.id}>
-              <div>
-                <p className="catalog-card-meta">
-                  نسخه {test.publishedVersion?.versionNumber}
-                </p>
+          {tests.map((test) => {
+            const version = test.publishedVersion!;
+            return (
+              <article className="catalog-course-card" key={test.slug}>
                 <h2>{test.title}</h2>
                 {test.shortDescription ? <p>{test.shortDescription}</p> : null}
-                {test.timeLimitMinutes ? (
-                  <p>{test.timeLimitMinutes} دقیقه</p>
-                ) : null}
+                <p>{version.instructions}</p>
+                <dl className="placement-intro-facts">
+                  <div>
+                    <dt>تعداد سؤال</dt>
+                    <dd>حدود {version._count.questions}</dd>
+                  </div>
+                  <div>
+                    <dt>زمان</dt>
+                    <dd>
+                      {version.timeLimitMinutes
+                        ? `${version.timeLimitMinutes} دقیقه`
+                        : "بدون محدودیت زمانی"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>تعداد تلاش</dt>
+                    <dd>{version.attemptLimit ?? "بدون سقف تنظیم‌شده"}</dd>
+                  </div>
+                  <div>
+                    <dt>تلاش دوباره</dt>
+                    <dd>
+                      {version.retakeCooldownHours
+                        ? `پس از ${version.retakeCooldownHours} ساعت`
+                        : "بدون فاصله تنظیم‌شده"}
+                    </dd>
+                  </div>
+                </dl>
                 <p>
-                  {test.requireAuthentication
-                    ? "برای شروع ورود امن لازم است."
-                    : "سیاست شروع در Phase 10 فعال می‌شود."}
+                  {version.showProgress
+                    ? "پیشرفت نمایش داده می‌شود."
+                    : "نمایش پیشرفت غیرفعال است."}{" "}
+                  {version.allowPreviousNavigation
+                    ? "بازگشت به سؤال قبلی مجاز است."
+                    : "بازگشت به سؤال قبلی مجاز نیست."}
                 </p>
-                <span
-                  className="ui-button ui-button--outline ui-button--medium"
-                  aria-disabled="true"
+                {version.speakingReviewMode || version.writingReviewMode ? (
+                  <p>ممکن است نتیجه به بررسی تکمیلی نیاز داشته باشد.</p>
+                ) : null}
+                <p>برای شروع، ورود امن لازم است.</p>
+                <Link
+                  className="ui-button ui-button--primary ui-button--medium"
+                  href={`/placement-test/start/${encodeURIComponent(test.slug)}`}
                 >
-                  شروع آزمون در Phase 10
-                </span>
-              </div>
-            </article>
-          ))}
+                  شروع یا ادامه آزمون
+                </Link>
+              </article>
+            );
+          })}
         </div>
       ) : (
         <div className="catalog-truthful-empty">

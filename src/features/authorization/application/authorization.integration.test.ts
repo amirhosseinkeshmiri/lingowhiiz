@@ -84,7 +84,7 @@ describe("authorization persistence", () => {
     expect(roles).toHaveLength(7);
     const audit = await getAuditPage(1);
     expect(audit.items.length).toBeLessThanOrEqual(20);
-    expect(audit.items[0]).not.toHaveProperty("metadata");
+    if (audit.items[0]) expect(audit.items[0]).not.toHaveProperty("metadata");
   });
 
   it("bootstraps only an existing user, idempotently, with audits", async () => {

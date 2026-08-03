@@ -1,0 +1,229 @@
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
+
+import AxeBuilder from "@axe-core/playwright";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "@prisma/client";
+import { expect, test } from "@playwright/test";
+
+const tokenHash = (token: string) =>
+  createHmac("sha256", "lingowhiiz-session-token-v1")
+    .update(token)
+    .digest("hex");
+
+test("authenticated learner completes a private trusted placement journey", async ({
+  context,
+  page,
+}, testInfo) => {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl)
+    throw new Error("DATABASE_URL is required for placement E2E.");
+  const prisma = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: databaseUrl }),
+  });
+  const suffix =
+    `${testInfo.project.name.replace(/\D/g, "").padStart(4, "0")}${testInfo.workerIndex}`.slice(
+      -5,
+    );
+  const phoneNumber = `+9891700${suffix}`;
+  const slug = `phase10-e2e-${testInfo.project.name}`;
+  await prisma.user.deleteMany({ where: { phoneNumber } });
+  await prisma.placementTest.deleteMany({ where: { slug } });
+  const skill = await prisma.placementSkillCategory.findUniqueOrThrow({
+    where: { key: "grammar" },
+  });
+  const user = await prisma.user.create({ data: { phoneNumber } });
+  const testId = randomUUID();
+  const testDefinition = await prisma.placementTest.create({
+    data: {
+      id: testId,
+      key: slug,
+      slug,
+      title: `آزمون مسیر یادگیرنده ${suffix}`,
+      instructions: "یک گزینه را انتخاب کنید.",
+    },
+  });
+  const version = await prisma.placementTestVersion.create({
+    data: {
+      testId,
+      versionNumber: 1,
+      title: testDefinition.title,
+      instructions: "یک گزینه را انتخاب کنید.",
+      language: "fa",
+      timeLimitMinutes: 10,
+      attemptLimit: 2,
+      retakeCooldownHours: 1,
+      randomizeQuestions: true,
+      randomizeOptions: true,
+      showProgress: true,
+      allowPreviousNavigation: true,
+      requireAuthentication: true,
+      speakingReviewMode: false,
+      writingReviewMode: false,
+      maximumScore: 4,
+      questions: {
+        create: {
+          questionType: "MULTIPLE_CHOICE",
+          prompt: "کدام گزینه برای آزمون انتخاب شده است؟",
+          skillCategoryId: skill.id,
+          skillKeySnapshot: skill.key,
+          skillTitleSnapshot: skill.title,
+          difficulty: "BEGINNER",
+          scoreWeight: 4,
+          sortOrder: 0,
+          options: {
+            create: ["گزینه یک", "گزینه دو", "گزینه سه", "گزینه چهار"].map(
+              (content, sortOrder) => ({
+                label: String.fromCharCode(65 + sortOrder),
+                content,
+                sortOrder,
+                isCorrect: sortOrder === 1,
+              }),
+            ),
+          },
+        },
+      },
+      levelRules: {
+        create: [
+          {
+            key: "starter",
+            title: "شروع",
+            minimumScore: 0,
+            maximumScore: 3,
+            sortOrder: 0,
+          },
+          {
+            key: "ready",
+            title: "آماده",
+            minimumScore: 4,
+            maximumScore: 4,
+            sortOrder: 1,
+          },
+        ],
+      },
+    },
+  });
+  await prisma.placementTest.update({
+    where: { id: testId },
+    data: {
+      status: "PUBLISHED",
+      publishedVersionId: version.id,
+      publishedAt: new Date(),
+    },
+  });
+  const token = randomBytes(32).toString("base64url");
+  await prisma.session.create({
+    data: {
+      userId: user.id,
+      tokenHash: tokenHash(token),
+      expiresAt: new Date(Date.now() + 300_000),
+    },
+  });
+  await context.addCookies([
+    {
+      name: "lingowhiiz_session",
+      value: token,
+      url: "http://127.0.0.1:3000",
+      httpOnly: true,
+      sameSite: "Lax",
+    },
+  ]);
+
+  try {
+    await page.goto(`/placement-test/start/${slug}`);
+    await expect(page).toHaveURL(/\/placement-test\/attempts\/[0-9a-f-]+$/);
+    await expect(
+      page.getByRole("heading", { name: "سؤال 1 از 1" }),
+    ).toBeVisible();
+    await expect(page.getByRole("radio")).toHaveCount(4);
+    const payload = await page.request.get(
+      `/api/placement-attempts/${page.url().split("/").pop()}`,
+    );
+    const text = await payload.text();
+    expect(text).not.toContain("isCorrect");
+    expect(text).not.toContain("scoreWeight");
+    await page.getByLabel(/گزینه دو/).click();
+    await expect(page.getByText("پاسخ در سرور ذخیره شده است.")).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel(/گزینه دو/)).toBeChecked();
+    await expect(
+      page.getByRole("heading", { name: "سؤال 1 از 1", level: 1 }),
+    ).toBeVisible();
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .disableRules(["page-has-heading-one"])
+          .analyze()
+      ).violations,
+    ).toEqual([]);
+    await page.getByRole("button", { name: "بازبینی و ارسال" }).click();
+    await expect(page.getByText("پاسخ‌داده‌شده")).toBeVisible();
+    await page.getByRole("button", { name: "تأیید و ارسال نهایی" }).click();
+    await expect(page).toHaveURL(/\/placement-test\/results\//);
+    await expect(page.getByRole("heading", { name: "آماده" })).toBeVisible();
+    await expect(page.locator(".placement-score strong")).toHaveText("4");
+    await expect(page.getByText("پاسخ درست:")).toHaveCount(0);
+    await expect(page).toHaveTitle(/نتیجه تعیین سطح/);
+    await expect(
+      page.getByRole("heading", { name: testDefinition.title, level: 1 }),
+    ).toBeVisible();
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .disableRules(["page-has-heading-one"])
+          .analyze()
+      ).violations,
+    ).toEqual([]);
+    await page.goto("/account/placement-tests");
+    await expect(page.getByText(testDefinition.title)).toBeVisible();
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth <=
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(true);
+  } finally {
+    const attempts = await prisma.placementAttempt.findMany({
+      where: { testId },
+      select: { id: true },
+    });
+    const attemptIds = attempts.map(({ id }) => id);
+    const results = await prisma.placementResult.findMany({
+      where: { attemptId: { in: attemptIds } },
+      select: { id: true },
+    });
+    await prisma.placementSkillResult.deleteMany({
+      where: { resultId: { in: results.map(({ id }) => id) } },
+    });
+    await prisma.placementResult.deleteMany({
+      where: { attemptId: { in: attemptIds } },
+    });
+    await prisma.placementAttemptAnswer.deleteMany({
+      where: { attemptId: { in: attemptIds } },
+    });
+    await prisma.placementAttempt.deleteMany({
+      where: { id: { in: attemptIds } },
+    });
+    await prisma.placementTest.update({
+      where: { id: testId },
+      data: { publishedVersionId: null },
+    });
+    const questions = await prisma.placementVersionQuestion.findMany({
+      where: { versionId: version.id },
+      select: { id: true },
+    });
+    await prisma.placementVersionQuestionOption.deleteMany({
+      where: { questionId: { in: questions.map(({ id }) => id) } },
+    });
+    await prisma.placementVersionQuestion.deleteMany({
+      where: { versionId: version.id },
+    });
+    await prisma.placementVersionLevelRule.deleteMany({
+      where: { versionId: version.id },
+    });
+    await prisma.placementTestVersion.delete({ where: { id: version.id } });
+    await prisma.placementTest.delete({ where: { id: testId } });
+    await prisma.user.delete({ where: { id: user.id } });
+    await prisma.$disconnect();
+  }
+});

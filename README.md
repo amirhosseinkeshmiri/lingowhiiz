@@ -1,6 +1,6 @@
 # Lingowhiiz
 
-Lingowhiiz (لینگوویز) is a Persian-first, RTL language-academy platform for online and in-person learning. It includes a public homepage, a database-backed course/instructor/branch catalog, provider-independent media management, centralized RBAC, secure super-administrator bootstrap, and a protected admin shell. Placement authoring, enrollment, payment, and portals remain out of scope.
+Lingowhiiz (لینگوویز) is a Persian-first, RTL language-academy platform with a managed catalog, placement-test authoring and trusted learner attempts, centralized RBAC, and secure authentication. Enrollment, payment, and broader portals remain out of scope.
 
 ## Stack
 
@@ -86,3 +86,5 @@ See [architecture](docs/architecture.md), [security](docs/security.md), [testing
 `docs/sources/lingowhiiz-site-structure.docx` is authoritative for initial public information architecture and content, subject to engineering safety and approved phase boundaries. The structured extraction and missing-data register are in [product source](docs/product-source-lingowhiiz.md), with precedence and phase mapping in [product requirements](docs/product-requirements.md). Official names are **Lingowhiiz** and **لینگوویز**; legacy technical identifiers are documented rather than renamed automatically.
 
 Phase 9 placement-test authoring, immutable publication versioning, and private review foundations are documented in [placement-test management](docs/placement-test-management.md). Learner attempts remain deferred to Phase 10.
+
+Phase 10 execution, scoring, results, and history are documented in [placement-test attempts](docs/placement-test-attempts.md).

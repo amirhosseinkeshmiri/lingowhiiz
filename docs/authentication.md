@@ -21,3 +21,7 @@ For local testing, set a unique 32+ character `OTP_HASH_SECRET`, a disposable Po
 Production requires HTTPS, PostgreSQL, `APP_URL`, `OTP_HASH_SECRET`, an implemented production SMS provider, and a distributed limiter if more than one replica runs. If a secret is exposed, rotate it, invalidate active OTP challenges, revoke sessions when session material may be affected, rotate vendor/store credentials, and review redacted audit events.
 
 Phase 6 resolves roles and permissions from PostgreSQL on each server request; neither is added to the session cookie. Normal OTP login still assigns only `student`. The production SMS provider boundary remains unchanged and vendor integration remains deferred until official owner-supplied documentation is available.
+
+## Placement return paths
+
+Guests entering a placement start route are sent to OTP login with a validated internal return path and return to the same test slug. Every placement operation derives user identity from the session; no placement payload accepts a phone number or user ID.

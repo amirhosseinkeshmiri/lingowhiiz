@@ -6,12 +6,19 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { assertDisposableTestDatabase } from "@/server/database/database-url";
 
 import { publishPlacementTest } from "./publication";
+import {
+  getLearnerAttempt,
+  saveAttemptAnswer,
+  startOrResumeAttempt,
+  submitAttempt,
+} from "./attempt-service";
 
 describe("placement version and review persistence", () => {
   let prisma: PrismaClient;
   let testId: string;
   let actorId: string;
   let secondUserId: string;
+  let learnerUserId: string;
 
   beforeAll(async () => {
     const url = process.env.DATABASE_URL;
@@ -24,17 +31,23 @@ describe("placement version and review persistence", () => {
       adapter: new PrismaPg({ connectionString: url }),
     });
     await prisma.user.deleteMany({
-      where: { phoneNumber: { in: ["+989141119901", "+989141119902"] } },
+      where: {
+        phoneNumber: {
+          in: ["+989141119901", "+989141119902", "+989141119903"],
+        },
+      },
     });
-    const [actor, second, skill] = await Promise.all([
+    const [actor, second, learner, skill] = await Promise.all([
       prisma.user.create({ data: { phoneNumber: "+989141119901" } }),
       prisma.user.create({ data: { phoneNumber: "+989141119902" } }),
+      prisma.user.create({ data: { phoneNumber: "+989141119903" } }),
       prisma.placementSkillCategory.findUniqueOrThrow({
         where: { key: "grammar" },
       }),
     ]);
     actorId = actor.id;
     secondUserId = second.id;
+    learnerUserId = learner.id;
     const test = await prisma.placementTest.create({
       data: {
         id: randomUUID(),
@@ -157,7 +170,7 @@ describe("placement version and review persistence", () => {
     await prisma.placementQuestion.deleteMany({ where: { testId } });
     await prisma.placementTest.delete({ where: { id: testId } });
     await prisma.user.deleteMany({
-      where: { id: { in: [actorId, secondUserId] } },
+      where: { id: { in: [actorId, secondUserId, learnerUserId] } },
     });
     await prisma.$disconnect();
   });
@@ -243,8 +256,16 @@ describe("placement version and review persistence", () => {
       prisma.placementAttemptAnswer.create({
         data: {
           attemptId: firstAttempt.id,
+          testVersionId: firstVersion!.id,
           versionQuestionId: question.id,
           selectedVersionOptionId: foreignOption.id,
+          displayOrder: 0,
+          optionOrder: [
+            foreignOption.id,
+            foreignOption.id,
+            foreignOption.id,
+            foreignOption.id,
+          ],
           maximumScore: question.scoreWeight,
           skillKeySnapshot: "grammar",
           questionPromptSnapshot: question.prompt,
@@ -267,5 +288,77 @@ describe("placement version and review persistence", () => {
         data: { isCorrect: true },
       }),
     ).rejects.toThrow();
+  });
+
+  it("starts, resumes, persists, scores, and submits one immutable learner attempt", async () => {
+    const starts = await Promise.all([
+      startOrResumeAttempt({
+        prisma,
+        userId: learnerUserId,
+        testSlug: "phase9-integration",
+        requestId: "phase10-start-a",
+      }),
+      startOrResumeAttempt({
+        prisma,
+        userId: learnerUserId,
+        testSlug: "phase9-integration",
+        requestId: "phase10-start-b",
+      }),
+    ]);
+    expect(new Set(starts.map(({ attemptId }) => attemptId)).size).toBe(1);
+    const attemptId = starts[0]!.attemptId;
+    const firstDelivery = await getLearnerAttempt({
+      prisma,
+      attemptId,
+      userId: learnerUserId,
+      requestId: "phase10-read-a",
+    });
+    const secondDelivery = await getLearnerAttempt({
+      prisma,
+      attemptId,
+      userId: learnerUserId,
+      requestId: "phase10-read-b",
+    });
+    expect(secondDelivery.questions).toEqual(firstDelivery.questions);
+    expect(JSON.stringify(firstDelivery)).not.toContain("isCorrect");
+    const question = firstDelivery.questions[0]!;
+    const trusted = await prisma.placementVersionQuestion.findUniqueOrThrow({
+      where: { id: question.id },
+      include: { options: true },
+    });
+    const correct = trusted.options.find(({ isCorrect }) => isCorrect)!;
+    await saveAttemptAnswer({
+      prisma,
+      attemptId,
+      questionId: question.id,
+      optionId: correct.id,
+      currentQuestionOrder: 0,
+      userId: learnerUserId,
+      requestId: "phase10-answer",
+    });
+    const submissions = await Promise.all([
+      submitAttempt({
+        prisma,
+        attemptId,
+        userId: learnerUserId,
+        requestId: "phase10-submit-a",
+      }),
+      submitAttempt({
+        prisma,
+        attemptId,
+        userId: learnerUserId,
+        requestId: "phase10-submit-b",
+      }),
+    ]);
+    expect(new Set(submissions.map(({ resultId }) => resultId)).size).toBe(1);
+    const result = await prisma.placementResult.findUniqueOrThrow({
+      where: { attemptId },
+      include: { skillResults: true },
+    });
+    expect(result.totalScore).toBe(4);
+    expect(result.skillResults).toHaveLength(1);
+    expect(await prisma.placementResult.count({ where: { attemptId } })).toBe(
+      1,
+    );
   });
 });
