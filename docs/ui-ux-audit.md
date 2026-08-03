@@ -61,3 +61,7 @@ The official navy establishes trust and extended-reading calm; yellow is reserve
 ## Canonical source alignment
 
 The canonical Word source now defines the future homepage hierarchy, About narrative, course/service taxonomy, placement surfaces, resources, events, teacher fields, contact channels, portals, legal pages, and sitemap. These are content and IA requirements, not permission to add fake controls or pages. Its examples of statistics, teachers, contacts, media, and social content remain withheld until verified. The longer official names—Lingowhiiz and لینگوویز—must wrap at accessible type sizes without horizontal overflow.
+
+## Phase 7 homepage implementation
+
+The homepage uses a Persian-first conversion hierarchy, restrained navy/yellow surfaces, fluid grids, and a CSS-only language motif because approved production media is unavailable. Numeric social proof, testimonials, people cards, article cards, video controls, and social feeds are omitted rather than simulated. The existing header/footer remain the navigation frame, and the homepage adds no client runtime.

@@ -115,8 +115,8 @@ export const footerGroups = [
 
 export const announcement = {
   visible: true,
-  text: `نسخهٔ عمومی ${officialBrand.persianName} در حال آماده‌سازی است.`,
-  link: publicRoutes.about,
+  text: `مسیر یادگیری متناسب با هدف شما در ${officialBrand.persianName}.`,
+  link: publicRoutes.placementTest,
 } as const;
 
 export const publicSite = {

@@ -49,3 +49,7 @@ The phase order is unchanged. Source items absent from the original roadmap are 
 ## Missing information
 
 No implementation may invent the logo, licensed font, icons, media, video, statistics, evidence, teachers, course facts, contacts, social/map links, articles, resources, events, FAQs, legal advice, providers, or portal/classroom operational details listed as missing in the extraction.
+
+## Phase 7 homepage delivery
+
+Phase 7 implements the canonical homepage themes through a truthful static content layer. It covers audience/course discovery, formats, differentiators, organizational education, translation/interpretation, hospitality, assessment entry, and later-content invitations. Unverified video, metrics, testimonials, instructors, articles, Instagram, branch/contact data, and production logo are omitted or represented by honest non-record states; see `docs/homepage.md`.

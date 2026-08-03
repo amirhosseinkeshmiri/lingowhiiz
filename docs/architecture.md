@@ -4,7 +4,7 @@
 
 Lingowhiiz starts as a single modular Next.js App Router application. This modular monolith keeps deployment and transactions simple while preserving domain boundaries for later extraction. Server Components are the default; Client Components require an actual browser interaction. Route handlers define HTTP boundaries, and domain logic must remain independent of React and vendors.
 
-Business domains live in `src/features/<domain>` as introduced. Phase 5 adds `auth`; Phase 6 adds `authorization` with typed policy, live database resolution, server guards, queries, bootstrap, and presentation boundaries. Authentication and authorization are project-owned; no framework, JWT, client authority store, ACL package, admin template, chart library, SMS SDK, or Redis dependency was added.
+Business domains live in `src/features/<domain>` as introduced. Phase 5 adds `auth`; Phase 6 adds `authorization`; Phase 7 adds a typed static `homepage` content boundary. Authentication and authorization are project-owned; no framework, JWT, client authority store, ACL package, admin template, chart library, SMS SDK, or Redis dependency was added.
 
 ## Boundaries
 
@@ -42,7 +42,7 @@ No headless UI, CSS-in-JS, icon library, motion runtime, or form library was add
 
 ## Public route and shell strategy
 
-`src/app/(public)` owns the shared announcement/header/main/footer layout without changing public URLs. `/` is the future homepage and remains a technical placeholder. `/about`, `/courses`, `/online-courses`, `/in-person-courses`, `/instructors`, `/placement-test`, `/branches`, `/contact`, `/faq`, `/blog`, and `/login` are stable, indexed route contracts with neutral placeholder content; later phases replace content in place. Future locale prefixes can wrap the same typed route registry without changing presentation components.
+`src/app/(public)` owns the shared announcement/header/main/footer layout without changing public URLs. `/` is the Phase 7 server-rendered homepage; remaining public routes are stable contracts with neutral placeholder content until their owning phases. Homepage content is typed outside JSX and uses no database, CMS, page builder, third-party media, or homepage Client Component.
 
 `src/config/public-site.ts` is the single source for route strings, Persian navigation labels, announcement content, footer groups, and brand summary. The server-rendered layout composes server Announcement, Header, Brand, Breadcrumb, and Footer components. Only `Navigation` is a Client Component because pathname state, focus management, Escape handling, inert background, and scroll locking require the browser.
 

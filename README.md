@@ -1,6 +1,6 @@
 # Lingowhiiz
 
-Lingowhiiz (لینگوویز) is a Persian-first, RTL language-academy platform planned for online and in-person learning. The repository now includes Phase 6 centralized RBAC, secure super-administrator bootstrap, and a minimal protected admin shell. It intentionally contains no business management CRUD, placement workflow, student dashboard, or final homepage.
+Lingowhiiz (لینگوویز) is a Persian-first, RTL language-academy platform planned for online and in-person learning. The repository now includes a production-quality public homepage alongside centralized RBAC, secure super-administrator bootstrap, and a protected admin shell. It intentionally contains no business management CRUD, placement workflow, or student dashboard.
 
 ## Stack
 
@@ -50,7 +50,8 @@ npm run admin:bootstrap -- --phone="+989xxxxxxxxx" --confirm # owner-operated on
 
 ```text
 src/app/          Next.js routes and technical shell
-src/app/(public)  Shared public layout and technical placeholder routes
+src/app/(public)  Shared public layout, homepage, and technical placeholder routes
+src/features/homepage Typed static homepage content and section contracts
 src/components/public Public header, navigation, breadcrumbs, and footer
 src/components/ui Project-owned design-system primitives
 src/config/       validated runtime configuration
@@ -72,7 +73,7 @@ Codex does not commit or push. At the end of each phase, review `git diff`, run 
 
 ## Current limitations
 
-The internal, non-indexed component reference is available at `/design-system`. The public shell provides typed navigation, a keyboard-accessible mobile drawer, announcement, breadcrumbs, placeholder routes, and footer.
+The internal, non-indexed component reference is available at `/design-system`. The public shell provides typed navigation, a keyboard-accessible mobile drawer, announcement, breadcrumbs, homepage, placeholder routes, and footer. Homepage decisions are documented in [homepage](docs/homepage.md).
 
 The system font stack remains provisional. Verified contact details, production hostname/Runflare database details, a production SMS vendor, distributed rate-limit store, storage, business content, and later product features remain deferred. See [authentication](docs/authentication.md), [authorization](docs/authorization.md), and [database design](docs/database-design.md).
 

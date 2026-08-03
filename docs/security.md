@@ -33,6 +33,8 @@ Authorization, a distributed rate-limit store, verified Runflare proxy/IP handli
 
 Public configuration is static, typed, and contains no environment values or contact placeholders. Navigation uses only registry-owned relative URLs; no raw HTML, open redirect, external target, or fake link exists. The mobile drawer makes background main/footer content inert while open, restores it on cleanup, locks body scrolling, and exposes no operational data. Existing security headers, safe errors, and request-ID behavior are unchanged.
 
+The Phase 7 homepage adds project-owned structured static content and conservative JSON-LD escaped before inline rendering. It introduces no form, rich text, external embed, analytics, personal data, authenticated content, or new client boundary. Canonical metadata uses validated `APP_URL`; organization schema omits unverified contact, address, logo, rating, and social fields.
+
 ## Database foundation
 
 Database URLs are server-only, fail closed in production, and are never returned publicly. Runtime and migration credentials should be separate least-privilege roles with SSL and allowlisting where Runflare supports them. Prisma query logging is disabled; error logs use safe stable events.
