@@ -85,3 +85,7 @@ The `placement` feature separates editable definitions from immutable publicatio
 ## Phase 10 placement execution
 
 Private handlers and server-rendered learner pages call one placement application service. It owns eligibility, advisory locking, immutable-version selection, stored ordering, expiration, answer membership, and atomic scoring. Client code receives allowlisted DTOs and controls presentation only.
+
+## Phase 11 contact boundary
+
+Phase 11 adds the bounded `src/features/contact` domain. A public JSON boundary validates guest/authenticated submissions and delegates to a transactionally deduplicated persistence service. Domain modules own normalization, lifecycle transitions, privacy masking, abuse digests, filters, and CSV neutralization. Dynamic admin queries select minimal list fields, full detail only after `contacts.view`, and workflow mutations only after `contacts.update`; export is a separate `contacts.export` route and creates no file. Contact data never enters shared caches, public DTOs, or generic analytics.

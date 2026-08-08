@@ -54,3 +54,7 @@ The registry adds `instructors.view/create/edit/publish`, `branches.view/edit/pu
 The synchronized registry contains 34 permissions. Placement managers receive test authoring/publication plus `placement_attempts.view`, `placement_attempts.review`, `placement_attempts.note`, and protected result export. Content editors and support agents receive no private attempt access; generic staff no longer receives attempt viewing.
 
 Phase 10 learner access uses object ownership rather than RBAC: attempt, result, and history queries derive the user from the session and hide other users’ opaque IDs. Administrative access retains the separate Phase 9 permissions.
+
+## Phase 11 contact permissions
+
+Phase 11 reuses the existing `contacts.view`, `contacts.update`, and `contacts.export` permissions. Support agents can list/detail, change workflow/priority/assignment, and add append-only notes, but cannot export. Content editors and placement-test managers receive no contact access. Staff retains view/update compatibility; administrators and super administrators inherit all three. Assignment targets must be active users who currently resolve `contacts.update`. Navigation and dashboard contact metrics are filtered by `contacts.view`; list/detail routes and every mutation/export repeat server authorization even when links are hidden.

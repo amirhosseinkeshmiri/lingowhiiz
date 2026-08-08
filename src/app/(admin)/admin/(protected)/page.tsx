@@ -1,4 +1,5 @@
 import { getAdminOverview } from "@/features/authorization/application/admin-queries";
+import { requireAdminPage } from "@/features/authorization/application/guards";
 const labels = {
   users: "کاربران",
   activeSessions: "نشست‌های فعال",
@@ -6,9 +7,15 @@ const labels = {
   permissions: "دسترسی‌ها",
   successfulAuth: "ورود موفق در ۲۴ ساعت",
   failedOtp: "بررسی ناموفق کد در ۲۴ ساعت",
+  newContacts: "درخواست‌های جدید",
+  openContacts: "درخواست‌های باز",
+  unassignedContacts: "درخواست‌های بدون مسئول",
 } as const;
 export default async function AdminPage() {
-  const overview = await getAdminOverview();
+  const context = await requireAdminPage("/admin");
+  const overview = await getAdminOverview(
+    context.permissions.has("contacts.view"),
+  );
   return (
     <>
       <header className="admin-page-heading">

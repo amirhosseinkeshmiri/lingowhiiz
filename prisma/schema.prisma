@@ -118,6 +118,30 @@ enum PlacementReviewStatus {
   FOLLOW_UP_REQUIRED
 }
 
+enum ContactStatus {
+  NEW
+  OPEN
+  IN_PROGRESS
+  WAITING_FOR_USER
+  RESOLVED
+  SPAM
+  ARCHIVED
+}
+
+enum ContactPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum ContactPreferredMethod {
+  PHONE
+  SMS
+  EMAIL
+  NO_PREFERENCE
+}
+
 model User {
   id                         String                       @id @default(uuid()) @db.Uuid
   phoneNumber                String                       @unique @db.VarChar(16)
@@ -135,6 +159,13 @@ model User {
   placementAttempts          PlacementAttempt[]
   placementReviewNotes       PlacementAttemptReviewNote[]
   publishedPlacementVersions PlacementTestVersion[]
+  contactSubmissions         ContactSubmission[]          @relation("ContactSubmitter")
+  assignedContactSubmissions ContactSubmission[]          @relation("ContactAssignee")
+  contactNotesAuthored       ContactInternalNote[]        @relation("ContactNoteAuthor")
+  contactStatusChanges       ContactStatusHistory[]       @relation("ContactStatusActor")
+  contactAssignmentChanges   ContactAssignmentHistory[]   @relation("ContactAssignmentActor")
+  previousContactAssignments ContactAssignmentHistory[]   @relation("PreviousContactAssignee")
+  newContactAssignments      ContactAssignmentHistory[]   @relation("NewContactAssignee")
 
   @@index([status, createdAt], map: "users_status_created_at_idx")
   @@map("users")
@@ -352,6 +383,7 @@ model Course {
   galleryItems                    CourseGalleryItem[]
   placementRecommendations        PlacementLevelRecommendation[]
   placementVersionRecommendations PlacementVersionRecommendation[]
+  contactSubmissions              ContactSubmission[]
 
   @@index([status, publishedAt], map: "courses_status_published_at_idx")
   @@index([categoryId, status, publishedAt], map: "courses_category_status_published_at_idx")
@@ -959,6 +991,104 @@ model PlacementAttemptReviewNote {
   @@index([attemptId, createdAt], map: "placement_review_notes_attempt_created_idx")
   @@index([authorUserId, createdAt], map: "placement_review_notes_author_created_idx")
   @@map("placement_attempt_review_notes")
+}
+
+model ContactSubmission {
+  id                     String                     @id @default(uuid()) @db.Uuid
+  userId                 String?                    @db.Uuid
+  courseId               String?                    @db.Uuid
+  assignedToUserId       String?                    @db.Uuid
+  fullName               String                     @db.VarChar(160)
+  normalizedPhoneNumber  String                     @db.VarChar(16)
+  normalizedEmail        String?                    @db.VarChar(254)
+  subject                String                     @db.VarChar(160)
+  message                String                     @db.Text
+  preferredContactMethod ContactPreferredMethod
+  courseTitleSnapshot    String?                    @db.VarChar(180)
+  sourcePage             String                     @db.VarChar(300)
+  utmSource              String?                    @db.VarChar(160)
+  utmMedium              String?                    @db.VarChar(160)
+  utmCampaign            String?                    @db.VarChar(160)
+  utmTerm                String?                    @db.VarChar(160)
+  utmContent             String?                    @db.VarChar(160)
+  deduplicationHash      String                     @db.VarChar(128)
+  status                 ContactStatus              @default(NEW)
+  priority               ContactPriority            @default(NORMAL)
+  submittedAt            DateTime                   @default(now()) @db.Timestamptz(3)
+  firstRespondedAt       DateTime?                  @db.Timestamptz(3)
+  resolvedAt             DateTime?                  @db.Timestamptz(3)
+  spamMarkedAt           DateTime?                  @db.Timestamptz(3)
+  archivedAt             DateTime?                  @db.Timestamptz(3)
+  createdAt              DateTime                   @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime                   @updatedAt @db.Timestamptz(3)
+  user                   User?                      @relation("ContactSubmitter", fields: [userId], references: [id], onDelete: SetNull)
+  course                 Course?                    @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  assignedToUser         User?                      @relation("ContactAssignee", fields: [assignedToUserId], references: [id], onDelete: SetNull)
+  internalNotes          ContactInternalNote[]
+  statusHistory          ContactStatusHistory[]
+  assignmentHistory      ContactAssignmentHistory[]
+
+  @@index([status, submittedAt], map: "contact_submissions_status_submitted_at_idx")
+  @@index([priority, submittedAt], map: "contact_submissions_priority_submitted_at_idx")
+  @@index([assignedToUserId, status, submittedAt], map: "contact_submissions_assignee_status_submitted_idx")
+  @@index([userId, submittedAt], map: "contact_submissions_user_submitted_at_idx")
+  @@index([courseId, submittedAt], map: "contact_submissions_course_submitted_at_idx")
+  @@index([submittedAt], map: "contact_submissions_submitted_at_idx")
+  @@index([normalizedPhoneNumber], map: "contact_submissions_phone_idx")
+  @@index([normalizedEmail], map: "contact_submissions_email_idx")
+  @@index([deduplicationHash, submittedAt], map: "contact_submissions_dedup_submitted_idx")
+  @@map("contact_submissions")
+}
+
+model ContactInternalNote {
+  id                  String            @id @default(uuid()) @db.Uuid
+  contactSubmissionId String            @db.Uuid
+  authorUserId        String?           @db.Uuid
+  authorLabelSnapshot String            @db.VarChar(160)
+  content             String            @db.Text
+  createdAt           DateTime          @default(now()) @db.Timestamptz(3)
+  contactSubmission   ContactSubmission @relation(fields: [contactSubmissionId], references: [id], onDelete: Cascade)
+  authorUser          User?             @relation("ContactNoteAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
+
+  @@index([contactSubmissionId, createdAt], map: "contact_notes_submission_created_at_idx")
+  @@index([authorUserId, createdAt], map: "contact_notes_author_created_at_idx")
+  @@map("contact_internal_notes")
+}
+
+model ContactStatusHistory {
+  id                  String            @id @default(uuid()) @db.Uuid
+  contactSubmissionId String            @db.Uuid
+  previousStatus      ContactStatus?
+  newStatus           ContactStatus
+  actorUserId         String?           @db.Uuid
+  actorLabelSnapshot  String?           @db.VarChar(160)
+  createdAt           DateTime          @default(now()) @db.Timestamptz(3)
+  contactSubmission   ContactSubmission @relation(fields: [contactSubmissionId], references: [id], onDelete: Cascade)
+  actorUser           User?             @relation("ContactStatusActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([contactSubmissionId, createdAt], map: "contact_status_history_submission_created_idx")
+  @@index([actorUserId, createdAt], map: "contact_status_history_actor_created_idx")
+  @@map("contact_status_history")
+}
+
+model ContactAssignmentHistory {
+  id                            String            @id @default(uuid()) @db.Uuid
+  contactSubmissionId           String            @db.Uuid
+  previousAssigneeUserId        String?           @db.Uuid
+  newAssigneeUserId             String?           @db.Uuid
+  actorUserId                   String?           @db.Uuid
+  previousAssigneeLabelSnapshot String?           @db.VarChar(160)
+  newAssigneeLabelSnapshot      String?           @db.VarChar(160)
+  actorLabelSnapshot            String            @db.VarChar(160)
+  createdAt                     DateTime          @default(now()) @db.Timestamptz(3)
+  contactSubmission             ContactSubmission @relation(fields: [contactSubmissionId], references: [id], onDelete: Cascade)
+  previousAssigneeUser          User?             @relation("PreviousContactAssignee", fields: [previousAssigneeUserId], references: [id], onDelete: SetNull)
+  newAssigneeUser               User?             @relation("NewContactAssignee", fields: [newAssigneeUserId], references: [id], onDelete: SetNull)
+  actorUser                     User?             @relation("ContactAssignmentActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([contactSubmissionId, createdAt], map: "contact_assignment_history_submission_created_idx")
+  @@index([actorUserId, createdAt], map: "contact_assignment_history_actor_created_idx")
+  @@map("contact_assignment_history")
 }
 
 model CourseGalleryItem {

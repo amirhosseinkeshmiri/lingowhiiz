@@ -25,3 +25,7 @@ Phase 6 resolves roles and permissions from PostgreSQL on each server request; n
 ## Placement return paths
 
 Guests entering a placement start route are sent to OTP login with a validated internal return path and return to the same test slug. Every placement operation derives user identity from the session; no placement payload accepts a phone number or user ID.
+
+## Phase 11 guest and authenticated contact behavior
+
+Contact submission remains available to guests. When a valid session exists, the server links its user ID automatically and may prefill canonical phone/display name; the client never submits an identity selector and phone matching never creates or merges an account. The existing private-identifier HMAC primitive derives contact rate/dedup keys under separate domain labels. No contact confirmation SMS is sent and the production SMS adapter is unchanged.

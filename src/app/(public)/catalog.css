@@ -301,3 +301,84 @@
 .placement-run-card > progress {
   inline-size: 100%;
 }
+
+.contact-page {
+  display: grid;
+  gap: var(--space-8);
+  padding-block: var(--space-8) var(--space-12);
+}
+.contact-hero,
+.contact-form-card,
+.contact-channel-note,
+.contact-success {
+  padding: clamp(var(--space-5), 5vw, var(--space-8));
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+.contact-hero {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--color-primary) 8%, var(--color-surface)),
+    var(--color-surface)
+  );
+}
+.contact-hero h1 {
+  max-inline-size: 20ch;
+}
+.contact-hero > p,
+.contact-channel-note p,
+.contact-success p {
+  max-inline-size: 70ch;
+}
+.contact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-block-start: var(--space-5);
+}
+.contact-actions a {
+  min-block-size: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  font-weight: 700;
+}
+.contact-form-card,
+.contact-form {
+  display: grid;
+  gap: var(--space-6);
+}
+.contact-form-grid {
+  display: grid;
+  gap: var(--space-5);
+}
+.contact-form .ui-textarea {
+  min-block-size: 12rem;
+  resize: vertical;
+}
+.contact-form .ui-button {
+  justify-self: start;
+}
+.contact-privacy-note {
+  max-inline-size: 70ch;
+  color: var(--color-text-muted);
+}
+.contact-honeypot {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (min-width: 48rem) {
+  .contact-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 24rem) {
+  .contact-form .ui-button,
+  .contact-actions a {
+    inline-size: 100%;
+  }
+}

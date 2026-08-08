@@ -2,7 +2,7 @@ import "server-only";
 import { normalizeDatabaseError } from "@/server/database/errors";
 import { getPrisma } from "@/server/database/prisma";
 
-export async function getAdminOverview() {
+export async function getAdminOverview(includeContactMetrics = false) {
   const prisma = getPrisma();
   const now = new Date();
   const since = new Date(now.getTime() - 24 * 60 * 60 * 1000);
@@ -15,6 +15,7 @@ export async function getAdminOverview() {
       successfulAuth,
       failedOtp,
       recentAudit,
+      contactMetrics,
     ] = await Promise.all([
       prisma.user.count(),
       prisma.session.count({
@@ -38,6 +39,26 @@ export async function getAdminOverview() {
         take: 8,
         select: { id: true, action: true, entityType: true, createdAt: true },
       }),
+      includeContactMetrics
+        ? Promise.all([
+            prisma.contactSubmission.count({ where: { status: "NEW" } }),
+            prisma.contactSubmission.count({
+              where: {
+                status: {
+                  in: ["NEW", "OPEN", "IN_PROGRESS", "WAITING_FOR_USER"],
+                },
+              },
+            }),
+            prisma.contactSubmission.count({
+              where: {
+                assignedToUserId: null,
+                status: {
+                  in: ["NEW", "OPEN", "IN_PROGRESS", "WAITING_FOR_USER"],
+                },
+              },
+            }),
+          ])
+        : Promise.resolve(null),
     ]);
     return {
       metrics: {
@@ -47,6 +68,13 @@ export async function getAdminOverview() {
         permissions,
         successfulAuth,
         failedOtp,
+        ...(contactMetrics
+          ? {
+              newContacts: contactMetrics[0],
+              openContacts: contactMetrics[1],
+              unassignedContacts: contactMetrics[2],
+            }
+          : {}),
       },
       recentAudit,
     };

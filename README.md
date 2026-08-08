@@ -1,6 +1,6 @@
 # Lingowhiiz
 
-Lingowhiiz (لینگوویز) is a Persian-first, RTL language-academy platform with a managed catalog, placement-test authoring and trusted learner attempts, centralized RBAC, and secure authentication. Enrollment, payment, and broader portals remain out of scope.
+Lingowhiiz (لینگوویز) is a Persian-first, RTL language-academy platform with a managed catalog, placement-test authoring and trusted learner attempts, a database-backed contact/support workflow, centralized RBAC, and secure authentication. Enrollment, payment, and broader portals remain out of scope.
 
 ## Stack
 
@@ -34,7 +34,7 @@ npm run lint             # ESLint
 npm run typecheck        # strict TypeScript
 npm run test             # unit tests and coverage
 npm run test:integration # foundation integration tests
-npm run test:e2e         # Playwright at four viewport widths
+npm run test:e2e         # Playwright across nine viewport widths
 npm run build            # optimized production build
 npm run start            # production server after build
 npm run db:format        # format the Prisma schema
@@ -88,3 +88,5 @@ See [architecture](docs/architecture.md), [security](docs/security.md), [testing
 Phase 9 placement-test authoring, immutable publication versioning, and private review foundations are documented in [placement-test management](docs/placement-test-management.md). Learner attempts remain deferred to Phase 10.
 
 Phase 10 execution, scoring, results, and history are documented in [placement-test attempts](docs/placement-test-attempts.md).
+
+Phase 11 provides a real guest/authenticated contact form, layered abuse protection, private admin workflow/history, and bounded CSV export. No phone, address, map, public email, social link, office hour, response-time promise, SMS/email notification, or fake contact record is supplied; see [contact management](docs/contact-management.md).

@@ -65,3 +65,7 @@ Phase 9 provides managed draft authoring, exactly four options with one correct 
 ## Phase 10 placement execution
 
 Phase 10 delivers authenticated start/resume, immutable-version delivery, persistent answers, expiration, trusted scoring, skill/level results, course recommendations, focused history, and populated admin review. Learners receive no answer key. Booking, recordings, manual scores, enrollment, and the broader student portal remain later work.
+
+## Phase 11 contact and support delivery
+
+Phase 11 delivers a truthful Persian contact page and a persisted guest/authenticated support workflow with canonical mobile normalization, optional email/published course, source/UTM capture, layered rate-limit/honeypot/deduplication controls, explicit status/priority/assignment, append-only notes and histories, permission-filtered administration/dashboard metrics, and bounded audited CSV export. Direct phone/address/map/Bale/Telegram/Instagram/email/hours remain omitted because no verified values exist. Marketing/newsletter consent, messaging providers, attachments, generic CRM, and student-visible contact history remain deferred.

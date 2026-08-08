@@ -394,6 +394,124 @@
   color: var(--color-disabled-foreground);
   pointer-events: none;
 }
+
+.contact-admin-filters,
+.contact-admin-controls {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+.contact-admin-filters label,
+.contact-admin-controls label {
+  display: grid;
+  gap: var(--space-2);
+  font-weight: 700;
+}
+.contact-admin-filters .ui-button {
+  align-self: end;
+}
+.contact-admin-cards {
+  display: grid;
+  gap: var(--space-4);
+}
+.contact-admin-cards > article {
+  min-inline-size: 0;
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+.contact-admin-card-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.contact-status {
+  align-self: start;
+  padding: var(--space-1) var(--space-3);
+  border-radius: 999px;
+  background: var(--color-surface-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+.contact-status.is-new,
+.contact-status.is-open {
+  background: color-mix(in srgb, var(--color-accent) 28%, white);
+}
+.contact-status.is-resolved {
+  background: color-mix(in srgb, #16834a 18%, white);
+}
+.contact-status.is-spam,
+.contact-status.is-archived {
+  background: color-mix(in srgb, var(--color-text-muted) 18%, white);
+}
+.contact-admin-summary,
+.contact-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-3);
+}
+.contact-admin-summary div,
+.contact-detail-grid div {
+  min-inline-size: 0;
+}
+.contact-admin-summary dt,
+.contact-detail-grid dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+.contact-admin-summary dd,
+.contact-detail-grid dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.contact-message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.contact-admin-controls > form,
+.contact-note-form {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}
+.contact-note-form {
+  grid-column: 1 / -1;
+}
+.contact-note-form textarea {
+  min-block-size: 9rem;
+  resize: vertical;
+}
+.contact-history {
+  display: grid;
+  gap: var(--space-3);
+  padding-inline-start: var(--space-6);
+}
+.contact-history li {
+  overflow-wrap: anywhere;
+}
+.contact-history small {
+  display: block;
+  color: var(--color-text-muted);
+}
+.admin-action-success {
+  color: #146c3a;
+}
+.admin-action-error {
+  color: var(--color-danger);
+}
+@media (min-width: 48rem) {
+  .contact-admin-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .contact-admin-controls {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 .catalog-editor {
   display: grid;
   gap: var(--space-5);

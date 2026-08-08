@@ -218,3 +218,45 @@ The focused Phase 9 migration is additive and backfills nothing. Production depl
 ## Phase 10 execution integrity
 
 Migration `20260803133000_complete_placement_attempt_execution` persists question/option delivery order and resume position, proves answer question membership in the exact attempt version with compound foreign keys, enforces one active attempt per user/test, adds expiration indexes, and checks score/timestamp ranges. It has no backfill and requires the documented precondition of zero production answer rows before deployment.
+
+# Phase 11 contact and support management
+
+## Entities, ownership, and privacy
+
+`ContactSubmission` is a deliberately bounded support record rather than a generic CRM lead. It stores one normalized full name, canonical Iranian mobile, optional normalized email, bounded plain-text subject/message, preferred response method, optional authenticated user and published-course relations, a course-title snapshot, validated internal source path, explicitly allowlisted UTM fields, workflow status/priority/assignment, an HMAC deduplication digest, and server-owned lifecycle timestamps. Public clients never control user, status, priority, assignment, spam, archive, response, or audit fields.
+
+`ContactInternalNote` is append-only internal plain text. `ContactStatusHistory` and `ContactAssignmentHistory` are immutable operational history. Actor and assignee relations use `SetNull`, while safe labels are snapshotted so staff deletion does not make historical transitions unintelligible. Submission deletion is not exposed by application code; archive is the normal retention action. Child notes/history remain owned by the submission and are removed only if an exceptional, separately approved hard-delete/retention operation removes the submission itself.
+
+Names, phones, emails, message bodies, attribution, user links, notes, and histories are personal or sensitive operational data. Public responses expose no submission identifier or stored fields. List queries select no message body and mask phones. Detail access under `contacts.view` may display the full phone/email because direct response is the operational purpose; they are never delivered to unauthorized client code. Audit metadata excludes full names, phone/email, message/note content, UTM values, and source query data.
+
+## Lifecycle and assignment
+
+Statuses are `NEW`, `OPEN`, `IN_PROGRESS`, `WAITING_FOR_USER`, `RESOLVED`, `SPAM`, and `ARCHIVED`. The application owns one explicit transition map. Entering `RESOLVED` sets `resolvedAt`; leaving it clears that timestamp. Entering `SPAM` or `ARCHIVED` sets its corresponding timestamp; restoring clears only the timestamp for the state being left. Every real change appends history and a bounded audit record in the same transaction.
+
+Priorities are `LOW`, `NORMAL`, `HIGH`, and `URGENT`; public submission always starts at `NORMAL`. Priority changes are audited but imply no SLA or emergency service. Assignment is optional and may target only an active user whose current permissions include `contacts.update`. Assign/unassign appends immutable history and audit. Existing permissions remain sufficient: `contacts.view`, `contacts.update`, and `contacts.export`; no general CRM or extra permission taxonomy is introduced.
+
+## Relations, source, attribution, and consent
+
+Guest submissions have no `userId`. Authenticated submissions resolve the user exclusively from the server session and never merge by phone. User deletion uses `SetNull`. A related course is accepted only when currently `PUBLISHED`, uses `SetNull` on later deletion, and retains `courseTitleSnapshot` so archive/deletion does not erase meaning.
+
+`sourcePage` is an internal absolute path only, with fragments/query removed before storage; arbitrary URLs and sensitive query values are rejected. UTM storage is limited to five individually bounded strings and has no analytics/provider side effect. Phase 11 does not collect marketing or newsletter consent and does not invent legal copy. Submission is treated as a request to process the supplied data solely to respond; future marketing consent must be a separate field and workflow after owner/legal approval.
+
+Preferred methods are `PHONE`, `SMS`, `EMAIL`, and `NO_PREFERENCE`. They express preference, never guarantee a channel or response time. Telegram and Bale are omitted until owner-approved operational channels exist. No provider sends an automatic email or SMS.
+
+## Abuse and deduplication
+
+Canonical phone normalization reuses Phase 5 authentication code. HMAC-derived phone/network/user keys feed the existing rate-limiter abstraction; no plaintext phone enters an in-memory key or audit. A global limiter adds process-wide protection. The current memory implementation remains insufficient for horizontally scaled Runflare deployment.
+
+A stable HMAC over canonical phone plus normalized subject/message is indexed as `deduplicationHash`. Submission takes a phone-keyed PostgreSQL advisory lock, checks the digest only within a short server-owned window, and returns the same generic success shape for a duplicate without creating a second row. The digest contains no plaintext message. A filled honeypot receives generic success without persistence and writes only a bounded abuse audit event. Payload, field, internal-link, course-publication, and safe-link constraints are applied before persistence. CAPTCHA remains a documented future adapter boundary, not a Phase 11 dependency.
+
+## Queries, indexes, export, and retention
+
+Admin list/search is server-paginated and bounded. Equality filters precede sort fields in compound indexes: `(status, submittedAt)`, `(priority, submittedAt)`, `(assignedToUserId, status, submittedAt)`, `(userId, submittedAt)`, and `(courseId, submittedAt)`. Individual indexes on normalized phone, normalized email, digest, and submitted time support exact/limited search and duplicate checks. Child indexes use `(contactSubmissionId, createdAt)`. Subject/name text contains-search remains bounded and paginated; PostgreSQL trigram/full-text search is intentionally deferred until volume evidence justifies an extension and operational plan.
+
+CSV export is generated on demand behind `contacts.export`, respects validated filters, caps rows, creates no persistent file, excludes message bodies, notes, UTM, authentication data, and raw audit data, masks phones, and neutralizes formula-leading cells before RFC-style CSV quoting. Export requests are audited without exported content.
+
+There is no normal hard-delete UI. Archive preserves the complete record. A final retention duration and account-deletion/anonymization policy require owner/legal approval; until then, operators must treat contact records as retained personal data, restrict access, include them in backup/restore planning, and avoid ad-hoc deletion. Phase 12 may expose an owner-only contact history using a separate allowlisted DTO; internal notes and administrative decisions remain private.
+
+## Migration and rollback
+
+The focused Phase 11 migration is additive: four enums, four tables, explicit foreign keys, indexes, and lifecycle checks. It changes no authentication, catalog, placement, media, or historical migration. It has no backfill and seeds no contact data. Before real writes, rollback can remove the new objects; after submissions exist, back up/export as approved and forward-fix rather than dropping personal records. Production migration remains an explicit owner-run operation and was not performed during development.

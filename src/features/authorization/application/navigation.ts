@@ -12,6 +12,7 @@ export type AdminNavigationItem = {
     | "/admin/media"
     | "/admin/placement-tests"
     | "/admin/placement-attempts"
+    | "/admin/contacts"
     | "/admin/audit-logs"
     | "/admin/roles";
   requiredPermissions: readonly PermissionKey[];
@@ -53,6 +54,11 @@ export const adminNavigation = [
     label: "بررسی تلاش‌های آزمون",
     href: "/admin/placement-attempts",
     requiredPermissions: ["placement_attempts.view"],
+  },
+  {
+    label: "پیام‌ها و درخواست‌ها",
+    href: "/admin/contacts",
+    requiredPermissions: ["contacts.view"],
   },
   {
     label: "گزارش فعالیت‌ها",

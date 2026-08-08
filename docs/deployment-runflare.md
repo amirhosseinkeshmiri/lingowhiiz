@@ -72,3 +72,9 @@ Deploy `20260803092402_add_placement_test_authoring_and_review_foundation` befor
 ## Phase 10 private execution
 
 Manually deploy `20260803133000_complete_placement_attempt_execution` only after backup and confirmation that no Phase 9 production answer rows exist. Attempt/result/history routes require PostgreSQL and correct server time and must never use shared caches. Memory rate limiting remains single-process; proxy trust, production SMS, production storage, and automated expiration cleanup remain deferred.
+
+## Phase 11 contact workflow
+
+Manually review and deploy `20260808124803_add_contact_support_management` after backup; it is additive, has no backfill, and creates no contact/user/content data. Run the existing seed twice to synchronize permissions and verify all contact tables remain empty. Contact messages, phone/email, notes, attribution, and histories are private personal data: include them in encrypted backup/restore and access-retention planning, never shared caching or broad logs.
+
+The public form uses no CAPTCHA, email provider, SMS confirmation, file attachment, or object storage. Verified phone/address/map/Bale/Telegram/Instagram/public email/hours remain absent. Memory rate limiting is inadequate across replicas; implement the existing shared-limiter boundary before scaling. Confirm Runflare body limits and proxy overwrite/trust before using client-network differentiation. CSV export is permission-protected, bounded, generated on demand, formula-neutralized, audited, and never written to local or object storage. Build/start do not migrate; no automatic or production operation was performed in Phase 11 development.
