@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "exclude": [
+    "node_modules",
+    "./seed.ts",
+    "./seed-data.ts",
+    "./seed-data.test.ts"
+  ]
+}

@@ -14,6 +14,18 @@ This document records configuration needed by the application. Runflare-specific
 
 Next.js reads the `PORT` environment variable when supplied by the hosting platform; otherwise it defaults to 3000. Confirm Runflare's port injection, Node 24 availability, working directory, install command, start command, and health-check configuration before the first deployment.
 
+## Managed-builder TypeScript compatibility
+
+The supplied Runflare build log verifies that its managed Node.js builder performs `COPY package*.json prism[a] yarn.loc[k] /app/` before dependency installation. Docker directory-copy semantics place the contents selected from `prisma/` directly in `/app`, temporarily creating unintended root files such as `seed.ts`, `seed-data.ts`, and `seed-data.test.ts`. The later `COPY . /app` preserves those root copies alongside the correctly located `prisma/*` files. A root `seed-data.ts` cannot resolve imports that are valid from `prisma/seed-data.ts`, so including the stray copy in Next.js type checking breaks the managed build.
+
+Next.js production builds use `tsconfig.build.json` through the existing `next.config.ts`. That build configuration extends the canonical `tsconfig.json` and excludes only the three unintended root-level TypeScript copies. It does not exclude the real files under `prisma/`, application source, or tests. `npm run typecheck` continues to use `tsconfig.json` directly, and Next.js continues to block production builds on genuine TypeScript errors; build-error suppression is not enabled.
+
+The project-owned `Dockerfile` preserves the `prisma/` directory and remains available for a future Docker-service deployment. The verified managed Node.js builder behavior above does not consume that Dockerfile. Neither deployment path runs migrations or seed automatically. After backup and review, production migrations remain an explicit owner operation:
+
+```bash
+npx prisma migrate deploy
+```
+
 ## Environment
 
 Set `NODE_ENV=production`, a public absolute `APP_URL`, and optionally `LOG_LEVEL` and a non-secret `APP_VERSION`. Do not copy development environment files or secrets into the image or repository.
