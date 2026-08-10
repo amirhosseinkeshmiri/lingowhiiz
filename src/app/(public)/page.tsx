@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { officialBrand } from "@/config/brand";
-import { getEnvironment } from "@/config/env";
+import { getPublicEnvironment } from "@/config/env";
 import { publicRoutes } from "@/config/public-site";
 import {
   audiences,
@@ -23,7 +23,7 @@ const description =
   "لینگوویز؛ مسیرهای آموزش زبان حضوری، آنلاین و خصوصی برای کودکان، نوجوانان، بزرگسالان و سازمان‌ها.";
 
 export function generateMetadata(): Metadata {
-  const canonical = new URL("/", getEnvironment().appUrl);
+  const canonical = new URL("/", getPublicEnvironment().appUrl);
   return {
     title,
     description,
@@ -85,7 +85,7 @@ function CardGrid({
 }
 
 function JsonLd() {
-  const url = new URL("/", getEnvironment().appUrl).href;
+  const url = new URL("/", getPublicEnvironment().appUrl).href;
   const data = {
     "@context": "https://schema.org",
     "@type": "EducationalOrganization",

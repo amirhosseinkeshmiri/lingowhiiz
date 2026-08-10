@@ -2,23 +2,31 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getEnvironment } from "@/config/env";
+import { getPublicEnvironment } from "@/config/env";
 import { getPublishedInstructor } from "@/features/catalog/infrastructure/queries";
+import { cachePublicData } from "@/server/cache/public-data";
 import "../../catalog.css";
-export const revalidate = 300;
+const getCachedPublishedInstructor = cachePublicData(
+  getPublishedInstructor,
+  "published-instructor",
+);
+export const dynamic = "force-dynamic";
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const item = await getPublishedInstructor(slug);
+  const item = await getCachedPublishedInstructor(slug);
   if (!item) return { title: "مدرس پیدا نشد", robots: { index: false } };
   return {
     title: item.seoTitle ?? item.displayName,
     description: item.seoDescription ?? item.shortBio ?? undefined,
     alternates: {
-      canonical: new URL(`/instructors/${item.slug}`, getEnvironment().appUrl),
+      canonical: new URL(
+        `/instructors/${item.slug}`,
+        getPublicEnvironment().appUrl,
+      ),
     },
   };
 }
@@ -28,7 +36,7 @@ export default async function InstructorDetail({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const item = await getPublishedInstructor(slug);
+  const item = await getCachedPublishedInstructor(slug);
   if (!item) notFound();
   return (
     <article className="catalog-detail ui-container">

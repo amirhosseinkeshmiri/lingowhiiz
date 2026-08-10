@@ -2,12 +2,30 @@ import "server-only";
 
 import { z } from "zod";
 
+const nodeEnvironmentSchema = z
+  .enum(["development", "test", "production"])
+  .default("development");
+const appUrlSchema = z.string().url().optional();
+
+const publicEnvironmentSchema = z
+  .object({
+    NODE_ENV: nodeEnvironmentSchema,
+    APP_URL: appUrlSchema,
+  })
+  .superRefine((value, context) => {
+    if (value.NODE_ENV === "production" && value.APP_URL === undefined) {
+      context.addIssue({
+        code: "custom",
+        path: ["APP_URL"],
+        message: "APP_URL is required in production.",
+      });
+    }
+  });
+
 const environmentSchema = z
   .object({
-    NODE_ENV: z
-      .enum(["development", "test", "production"])
-      .default("development"),
-    APP_URL: z.string().url().optional(),
+    NODE_ENV: nodeEnvironmentSchema,
+    APP_URL: appUrlSchema,
     LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).optional(),
     APP_VERSION: z.string().trim().min(1).max(100).optional(),
     DATABASE_URL: z.string().url().startsWith("postgresql://").optional(),
@@ -162,17 +180,35 @@ export type AppEnvironment = {
   };
 };
 
+export type PublicEnvironment = {
+  nodeEnv: "development" | "test" | "production";
+  appUrl: URL;
+};
+
+function invalidEnvironmentError(error: z.ZodError) {
+  const fields = error.issues.map(
+    (issue) => issue.path.join(".") || "environment",
+  );
+  return new Error(
+    `Invalid environment configuration: ${[...new Set(fields)].join(", ")}`,
+  );
+}
+
+export function parsePublicEnvironment(
+  input: NodeJS.ProcessEnv,
+): PublicEnvironment {
+  const result = publicEnvironmentSchema.safeParse(input);
+  if (!result.success) throw invalidEnvironmentError(result.error);
+  return {
+    nodeEnv: result.data.NODE_ENV,
+    appUrl: new URL(result.data.APP_URL ?? "http://localhost:3000"),
+  };
+}
+
 export function parseEnvironment(input: NodeJS.ProcessEnv): AppEnvironment {
   const result = environmentSchema.safeParse(input);
 
-  if (!result.success) {
-    const fields = result.error.issues.map(
-      (issue) => issue.path.join(".") || "environment",
-    );
-    throw new Error(
-      `Invalid environment configuration: ${[...new Set(fields)].join(", ")}`,
-    );
-  }
+  if (!result.success) throw invalidEnvironmentError(result.error);
 
   const {
     APP_URL,
@@ -245,6 +281,12 @@ export function parseEnvironment(input: NodeJS.ProcessEnv): AppEnvironment {
 }
 
 let cachedEnvironment: AppEnvironment | undefined;
+let cachedPublicEnvironment: PublicEnvironment | undefined;
+
+export function getPublicEnvironment(): PublicEnvironment {
+  cachedPublicEnvironment ??= parsePublicEnvironment(process.env);
+  return cachedPublicEnvironment;
+}
 
 export function getEnvironment(): AppEnvironment {
   cachedEnvironment ??= parseEnvironment(process.env);

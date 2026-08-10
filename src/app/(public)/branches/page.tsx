@@ -1,17 +1,26 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { getEnvironment } from "@/config/env";
+import { getPublicEnvironment } from "@/config/env";
 import { getPublishedBranches } from "@/features/catalog/infrastructure/queries";
+import { cachePublicData } from "@/server/cache/public-data";
 import "../catalog.css";
-export const revalidate = 300;
-export const metadata: Metadata = {
-  title: "شعب لینگوویز",
-  description: "اطلاعات تأییدشده شعب منتشرشده لینگوویز.",
-  alternates: { canonical: new URL("/branches", getEnvironment().appUrl) },
-};
+const getCachedPublishedBranches = cachePublicData(
+  getPublishedBranches,
+  "published-branches",
+);
+export const dynamic = "force-dynamic";
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: "شعب لینگوویز",
+    description: "اطلاعات تأییدشده شعب منتشرشده لینگوویز.",
+    alternates: {
+      canonical: new URL("/branches", getPublicEnvironment().appUrl),
+    },
+  };
+}
 export default async function BranchesPage() {
-  const branches = await getPublishedBranches();
+  const branches = await getCachedPublishedBranches();
   return (
     <div className="catalog-public ui-container">
       <header className="catalog-public__header">

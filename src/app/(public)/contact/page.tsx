@@ -9,6 +9,7 @@ import { getPrisma } from "@/server/database/prisma";
 
 import "../catalog.css";
 
+export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "ارتباط با لینگوویز",
   description: "ارسال امن درخواست درباره دوره‌ها، تعیین سطح و خدمات لینگوویز.",

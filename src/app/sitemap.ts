@@ -1,19 +1,27 @@
 import type { MetadataRoute } from "next";
-import { getEnvironment } from "@/config/env";
+import { getPublicEnvironment } from "@/config/env";
+import { cachePublicData } from "@/server/cache/public-data";
 import { getPrisma } from "@/server/database/prisma";
-export const revalidate = 300;
+
+const getCachedSitemapRecords = cachePublicData(
+  async () =>
+    Promise.all([
+      getPrisma().course.findMany({
+        where: { status: "PUBLISHED" },
+        select: { slug: true, updatedAt: true },
+      }),
+      getPrisma().instructor.findMany({
+        where: { status: "PUBLISHED" },
+        select: { slug: true, updatedAt: true },
+      }),
+    ]),
+  "public-sitemap-records",
+);
+export const dynamic = "force-dynamic";
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const base = getEnvironment().appUrl;
-  const [courses, instructors] = await Promise.all([
-    getPrisma().course.findMany({
-      where: { status: "PUBLISHED" },
-      select: { slug: true, updatedAt: true },
-    }),
-    getPrisma().instructor.findMany({
-      where: { status: "PUBLISHED" },
-      select: { slug: true, updatedAt: true },
-    }),
-  ]);
+  const base = getPublicEnvironment().appUrl;
+  const [courses, instructors] = await getCachedSitemapRecords();
   const staticPaths = [
     "",
     "/about",

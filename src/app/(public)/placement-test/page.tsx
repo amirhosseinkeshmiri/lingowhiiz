@@ -1,22 +1,30 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 
-import { getEnvironment } from "@/config/env";
+import { getPublicEnvironment } from "@/config/env";
 import { publicRoutes } from "@/config/public-site";
 import { getPublishedPlacementIntroductions } from "@/features/placement/infrastructure/learner-queries";
+import { cachePublicData } from "@/server/cache/public-data";
 import "../catalog.css";
 
-export const revalidate = 300;
-export const metadata: Metadata = {
-  title: publicRoutes.placementTest.label,
-  description: publicRoutes.placementTest.description,
-  alternates: {
-    canonical: new URL("/placement-test", getEnvironment().appUrl),
-  },
-};
+const getCachedPublishedPlacementIntroductions = cachePublicData(
+  () => getPublishedPlacementIntroductions(),
+  "published-placement-introductions",
+);
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: publicRoutes.placementTest.label,
+    description: publicRoutes.placementTest.description,
+    alternates: {
+      canonical: new URL("/placement-test", getPublicEnvironment().appUrl),
+    },
+  };
+}
 
 export default async function Page() {
-  const tests = await getPublishedPlacementIntroductions();
+  const tests = await getCachedPublishedPlacementIntroductions();
   return (
     <div className="catalog-public ui-container">
       <header className="catalog-public__header">

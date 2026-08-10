@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseEnvironment } from "./env";
+import { parseEnvironment, parsePublicEnvironment } from "./env";
 
 describe("parseEnvironment", () => {
   it("provides safe development defaults", () => {
@@ -57,5 +57,15 @@ describe("parseEnvironment", () => {
     expect(() =>
       parseEnvironment({ NODE_ENV: "test", DATABASE_URL: "mysql://secret" }),
     ).toThrow("Invalid environment configuration: DATABASE_URL");
+  });
+
+  it("validates public build configuration without runtime-only secrets", () => {
+    const environment = parsePublicEnvironment({
+      NODE_ENV: "production",
+      APP_URL: "https://lingowhiiz.example",
+    });
+
+    expect(environment.appUrl.href).toBe("https://lingowhiiz.example/");
+    expect(environment.nodeEnv).toBe("production");
   });
 });

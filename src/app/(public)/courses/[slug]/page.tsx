@@ -4,10 +4,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { officialBrand } from "@/config/brand";
-import { getEnvironment } from "@/config/env";
+import { getPublicEnvironment } from "@/config/env";
 import { getPublishedCourse } from "@/features/catalog/infrastructure/queries";
+import { cachePublicData } from "@/server/cache/public-data";
 import "../../catalog.css";
-export const revalidate = 300;
+const getCachedPublishedCourse = cachePublicData(
+  getPublishedCourse,
+  "published-course",
+);
+export const dynamic = "force-dynamic";
 const modeLabels = {
   ONLINE: "آنلاین",
   IN_PERSON: "حضوری",
@@ -32,10 +37,13 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const course = await getPublishedCourse(slug);
+  const course = await getCachedPublishedCourse(slug);
   if (!course)
     return { title: "دوره پیدا نشد", robots: { index: false, follow: false } };
-  const canonical = new URL(`/courses/${course.slug}`, getEnvironment().appUrl);
+  const canonical = new URL(
+    `/courses/${course.slug}`,
+    getPublicEnvironment().appUrl,
+  );
   return {
     title: course.seoTitle ?? course.title,
     description: course.seoDescription ?? course.shortDescription ?? undefined,
@@ -69,7 +77,7 @@ export default async function CourseDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const course = await getPublishedCourse(slug);
+  const course = await getCachedPublishedCourse(slug);
   if (!course) notFound();
   const price =
     course.pricingType === "CONTACT"
@@ -87,7 +95,7 @@ export default async function CourseDetailPage({
       name: officialBrand.persianName,
       alternateName: officialBrand.englishName,
     },
-    url: new URL(`/courses/${course.slug}`, getEnvironment().appUrl).href,
+    url: new URL(`/courses/${course.slug}`, getPublicEnvironment().appUrl).href,
   };
   return (
     <article className="catalog-detail ui-container">
