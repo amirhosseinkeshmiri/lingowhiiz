@@ -45,4 +45,13 @@ The documented z-index scale is base 0, sticky 10, dropdown 20, drawer 30, backd
 
 ## Public-shell components
 
-`src/components/public` adds a text Brand slot, optional configured AnnouncementBar, server PublicHeader shell, client Navigation, semantic Breadcrumbs, server PublicFooter, and placeholder PublicPage. The Brand slot is isolated so a future verified `public/logo.png` can replace its visual content without changing header/footer APIs. The mobile drawer uses native buttons, a dialog role, focus containment, Escape close, focus return, inert background, body scroll locking, safe-area padding, RTL entrance, and reduced motion.
+`src/components/public` adds a text Brand slot, optional configured AnnouncementBar, server PublicHeader shell, client Navigation, semantic Breadcrumbs, server PublicFooter, and a truthful incomplete-content PublicPage. The Brand slot is isolated so a future verified `public/logo.png` can replace its visual content without changing header/footer APIs. The mobile drawer uses native buttons, a dialog role, focus containment, Escape close, focus return, inert background, body scroll locking, safe-area padding, RTL entrance, and reduced motion.
+
+## Phase 11.5 usage clarifications
+
+- Links styled as actions use `LinkButton` or the complete `ui-button` class set; legacy route-local action classes are unsupported.
+- Actions on dark surfaces declare their semantic foreground and dark-surface focus ring explicitly so global anchor styles cannot reduce contrast.
+- System error and not-found views use shared medium actions, responsive wrapping, and one clear primary recovery path.
+- Retryable domain errors stay inside their task context and do not replace usable form, progress, or navigation state.
+- Status chips use paired semantic foreground/background colors, visible text, and a boundary. Raw status colors and undefined aliases are prohibited.
+- A locally selected placement answer is not described as saved until the server confirms it. Failed saves expose one assertive alert and a retry action while retaining the selected radio state.

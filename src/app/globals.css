@@ -74,6 +74,13 @@ a:hover {
   box-shadow: var(--shadow-card);
 }
 
+.system-state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-block-start: var(--space-6);
+}
+
 .eyebrow {
   margin: 0 0 var(--space-2);
   color: var(--color-primary);

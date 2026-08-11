@@ -35,10 +35,13 @@ export default async function ResultPage({
         <h2>{result.levelTitle}</h2>
         {result.description ? <p>{result.description}</p> : null}
         {result.status === "REVIEW_PENDING" ? (
-          <p className="ui-alert">
-            این نتیجه خودکار موقت است و بررسی تکمیلی گفتاری یا نوشتاری در انتظار
-            است.
-          </p>
+          <div className="ui-alert ui-alert--warning" role="status">
+            <span aria-hidden="true">●</span>
+            <p>
+              نتیجهٔ خودکار ثبت شده است و نتیجهٔ نهایی پس از بررسی گفتاری یا
+              نوشتاری تکمیل می‌شود.
+            </p>
+          </div>
         ) : null}
         <section>
           <h2>تفکیک مهارت‌ها</h2>

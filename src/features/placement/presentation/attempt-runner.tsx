@@ -25,6 +25,11 @@ type AttemptDto = {
   }>;
 };
 
+type RetrySelection = {
+  questionId: string;
+  optionId: string;
+} | null;
+
 export function AttemptRunner({
   attemptId,
   initialData,
@@ -41,6 +46,7 @@ export function AttemptRunner({
     ),
   );
   const [error, setError] = useState("");
+  const [retrySelection, setRetrySelection] = useState<RetrySelection>(null);
   const [saving, setSaving] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [seconds, setSeconds] = useState<number | null>(() =>
@@ -72,13 +78,6 @@ export function AttemptRunner({
       0,
     [data],
   );
-  if (error)
-    return (
-      <div className="placement-run-card">
-        <h1>آزمون در دسترس نیست</h1>
-        <p role="alert">{error}</p>
-      </div>
-    );
   if (data.submitted) {
     router.replace(`/placement-test/results/${attemptId}`);
     return <p>در حال نمایش نتیجه…</p>;
@@ -93,12 +92,19 @@ export function AttemptRunner({
   const question = data.questions[index];
   if (!question) return <p role="alert">سؤالی برای این آزمون وجود ندارد.</p>;
 
-  async function select(optionId: string) {
+  async function select(optionId: string, questionId: string) {
     setSaving(true);
     setError("");
+    setRetrySelection(null);
+    setData((current) => ({
+      ...current,
+      questions: current.questions.map((item) =>
+        item.id === questionId ? { ...item, selectedOptionId: optionId } : item,
+      ),
+    }));
     try {
       const response = await fetch(
-        `/api/placement-attempts/${attemptId}/answers/${question!.id}`,
+        `/api/placement-attempts/${attemptId}/answers/${questionId}`,
         {
           method: "PUT",
           headers: { "content-type": "application/json" },
@@ -108,22 +114,11 @@ export function AttemptRunner({
       const payload = await response.json();
       if (!response.ok)
         throw new Error(payload.message ?? "ذخیره پاسخ انجام نشد.");
-      setData((current) =>
-        current
-          ? {
-              ...current,
-              questions: current.questions.map((item) =>
-                item.id === question!.id
-                  ? { ...item, selectedOptionId: optionId }
-                  : item,
-              ),
-            }
-          : current,
-      );
     } catch (reason) {
       setError(
         reason instanceof Error ? reason.message : "ذخیره پاسخ انجام نشد.",
       );
+      setRetrySelection({ questionId, optionId });
     } finally {
       setSaving(false);
     }
@@ -214,6 +209,30 @@ export function AttemptRunner({
           پیشرفت: {answered} از {data.questions.length}
         </progress>
       ) : null}
+      {error ? (
+        <div className="ui-alert ui-alert--error" role="alert">
+          <span aria-hidden="true">●</span>
+          <div>
+            <p className="ui-alert__title">پاسخ هنوز در سرور ذخیره نشده است.</p>
+            <p className="ui-alert__body">{error}</p>
+            {retrySelection ? (
+              <button
+                className="ui-button ui-button--outline ui-button--small"
+                type="button"
+                disabled={saving}
+                onClick={() =>
+                  void select(
+                    retrySelection.optionId,
+                    retrySelection.questionId,
+                  )
+                }
+              >
+                تلاش دوباره برای ذخیره
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
       <fieldset className="placement-options" disabled={saving}>
         <legend>{question.prompt}</legend>
         {question.supportingText ? <p>{question.supportingText}</p> : null}
@@ -223,7 +242,7 @@ export function AttemptRunner({
               type="radio"
               name={`question-${question.id}`}
               checked={question.selectedOptionId === option.id}
-              onChange={() => void select(option.id)}
+              onChange={() => void select(option.id, question.id)}
             />
             <span>
               <bdi>{option.label}</bdi> — {option.content}
@@ -234,11 +253,12 @@ export function AttemptRunner({
       <p aria-live="polite">
         {saving
           ? "در حال ذخیره…"
-          : question.selectedOptionId
-            ? "پاسخ در سرور ذخیره شده است."
-            : "هنوز پاسخی ثبت نشده است."}
+          : error
+            ? "پاسخ انتخاب شده، اما ذخیرهٔ آن تأیید نشده است."
+            : question.selectedOptionId
+              ? "پاسخ در سرور ذخیره شده است."
+              : "هنوز پاسخی ثبت نشده است."}
       </p>
-      {error ? <p role="alert">{error}</p> : null}
       <nav className="placement-run-actions" aria-label="پیمایش سؤال‌ها">
         <button
           className="ui-button ui-button--outline ui-button--medium"

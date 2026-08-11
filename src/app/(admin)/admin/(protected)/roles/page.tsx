@@ -8,7 +8,10 @@ export default async function RolesPage() {
       <header className="admin-page-heading">
         <p>فقط خواندنی</p>
         <h1>نقش‌ها و دسترسی‌ها</h1>
-        <p>ویرایش نقش‌ها و انتساب کاربران در این فاز عمداً ارائه نشده است.</p>
+        <p>
+          این نمای مدیریتی فقط خلاصهٔ نقش‌ها و دسترسی‌های ثبت‌شده را نمایش
+          می‌دهد.
+        </p>
       </header>
       <section className="admin-card-grid" aria-label="نقش‌های سامانه">
         {roles.map((role) => (

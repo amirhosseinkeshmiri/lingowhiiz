@@ -1,5 +1,12 @@
 # Testing Strategy
 
+## Phase 11.5 UI/UX regression coverage
+
+- `src/features/placement/presentation/attempt-runner.test.tsx` simulates a network save failure and verifies that the question, selected radio, progress, error context, and retry action remain available. It then verifies successful retry without losing the selection.
+- `e2e/homepage.spec.ts` verifies both hero actions retain a minimum 44px height and the dark-surface outline action has an explicit visible foreground.
+- `e2e/public-shell.spec.ts` verifies the real 404 exposes primary and secondary recovery links with normal touch-target height.
+- Existing Axe, RTL, reduced-motion, overflow, mobile drawer, placement journey, contact workflow, and nine-viewport Playwright projects remain complementary to manual review.
+
 The project uses three distinct levels:
 
 - Unit (`npm test`): environment parsing, public error safety, metadata redaction, and request-ID validation. Coverage is collected for foundation configuration and server modules.

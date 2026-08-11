@@ -107,3 +107,22 @@ test("is accessible, reduced-motion safe, and free of horizontal overflow", asyn
   });
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
+
+test("keeps both hero actions visible and large enough on the dark surface", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const primary = page.getByRole("link", { name: "شروع مسیر تعیین سطح" });
+  const secondary = page.getByRole("link", { name: "آشنایی با دوره‌ها" });
+  for (const action of [primary, secondary]) {
+    const box = await action.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    await expect(action).toBeVisible();
+  }
+  const colors = await secondary.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { color: style.color, background: style.backgroundColor };
+  });
+  expect(colors.color).not.toBe(colors.background);
+  expect(colors.color).toBe("rgb(255, 255, 255)");
+});

@@ -7,10 +7,9 @@ export const fa = {
   },
   shell: {
     skipToContent: "رفتن به محتوای اصلی",
-    eyebrow: "زیرساخت فنی",
-    title: `${officialBrand.persianName} در حال آماده‌سازی است`,
-    description:
-      "این صفحه فقط پوستهٔ فنی فاز نخست است. تجربهٔ نهایی و هویت بصری در فازهای بعد طراحی می‌شود.",
+    eyebrow: "آکادمی زبان",
+    title: officialBrand.persianName,
+    description: "مسیرهای آموزش زبان حضوری، آنلاین و خصوصی برای ارتباط مؤثر.",
   },
   errors: {
     title: "مشکلی پیش آمد",

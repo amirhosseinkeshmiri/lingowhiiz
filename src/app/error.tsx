@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 
+import { Button, LinkButton } from "@/components/ui";
 import { fa } from "@/i18n/fa/common";
 
 export default function ErrorBoundary({
@@ -12,20 +13,22 @@ export default function ErrorBoundary({
   reset: () => void;
 }) {
   useEffect(() => {
-    // Error reporting provider will replace this boundary hook in a later phase.
     void error;
   }, [error]);
 
   return (
     <main className="shell" id="main-content">
-      <section className="foundation-card" role="alert">
+      <section className="foundation-card system-state" role="alert">
         <h1>{fa.errors.title}</h1>
         <p className="description">{fa.errors.description}</p>
-        <p>
-          <button className="button" type="button" onClick={reset}>
+        <div className="system-state__actions">
+          <Button type="button" onClick={reset}>
             {fa.errors.retry}
-          </button>
-        </p>
+          </Button>
+          <LinkButton href="/" variant="outline">
+            {fa.errors.home}
+          </LinkButton>
+        </div>
       </section>
     </main>
   );

@@ -240,7 +240,7 @@
 }
 .placement-options legend {
   margin-block-end: var(--space-4);
-  font-size: var(--font-size-xl);
+  font-size: var(--text-h4);
   font-weight: 700;
 }
 .placement-option {
@@ -282,7 +282,7 @@
   font-size: clamp(3rem, 12vw, 6rem);
 }
 .placement-score span {
-  font-size: var(--font-size-xl);
+  font-size: var(--text-h4);
 }
 .placement-skills,
 .placement-history {
@@ -361,7 +361,7 @@
 }
 .contact-privacy-note {
   max-inline-size: 70ch;
-  color: var(--color-text-muted);
+  color: var(--color-text-tertiary);
 }
 .contact-honeypot {
   position: absolute;

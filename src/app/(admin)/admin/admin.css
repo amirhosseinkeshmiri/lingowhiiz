@@ -76,7 +76,7 @@
   padding: var(--space-4);
 }
 .placement-result-summary dt {
-  color: var(--color-text-muted);
+  color: var(--color-text-tertiary);
 }
 .placement-result-summary dd {
   margin: 0;
@@ -434,20 +434,25 @@
   align-self: start;
   padding: var(--space-1) var(--space-3);
   border-radius: 999px;
-  background: var(--color-surface-muted);
-  font-size: var(--font-size-sm);
+  border: var(--border-thin) solid currentColor;
+  background: var(--color-muted);
+  color: var(--color-text-secondary);
+  font-size: var(--text-small);
   font-weight: 700;
 }
 .contact-status.is-new,
 .contact-status.is-open {
-  background: color-mix(in srgb, var(--color-accent) 28%, white);
+  background: var(--color-information);
+  color: var(--color-information-foreground);
 }
 .contact-status.is-resolved {
-  background: color-mix(in srgb, #16834a 18%, white);
+  background: var(--color-success);
+  color: var(--color-success-foreground);
 }
 .contact-status.is-spam,
 .contact-status.is-archived {
-  background: color-mix(in srgb, var(--color-text-muted) 18%, white);
+  background: var(--color-muted);
+  color: var(--color-text-secondary);
 }
 .contact-admin-summary,
 .contact-detail-grid {
@@ -461,8 +466,8 @@
 }
 .contact-admin-summary dt,
 .contact-detail-grid dt {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-small);
 }
 .contact-admin-summary dd,
 .contact-detail-grid dd {
@@ -496,13 +501,13 @@
 }
 .contact-history small {
   display: block;
-  color: var(--color-text-muted);
+  color: var(--color-text-tertiary);
 }
 .admin-action-success {
-  color: #146c3a;
+  color: var(--color-success-foreground);
 }
 .admin-action-error {
-  color: var(--color-danger);
+  color: var(--color-error-foreground);
 }
 @media (min-width: 48rem) {
   .contact-admin-filters {

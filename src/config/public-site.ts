@@ -9,43 +9,47 @@ export type PublicRoute = {
 };
 
 export const publicRoutes = {
-  home: { href: "/", label: "خانه", description: "پوستهٔ عمومی لینگوویز" },
+  home: {
+    href: "/",
+    label: "خانه",
+    description: "مسیرهای آموزش زبان و خدمات ارتباطی لینگوویز.",
+  },
   about: {
     href: "/about",
     label: "دربارهٔ ما",
-    description: "معرفی آموزشگاه در فازهای بعد تکمیل می‌شود.",
+    description: "داستان، مأموریت و رویکرد آموزشی لینگوویز.",
     navigation: "footer",
   },
   courses: {
     href: "/courses",
     label: "دوره‌ها",
-    description: "فهرست و جزئیات دوره‌ها در فازهای بعد پیاده‌سازی می‌شود.",
+    description: "فهرست دوره‌های منتشرشده و جزئیات مسیرهای آموزشی.",
     navigation: "primary",
   },
   onlineCourses: {
     href: "/online-courses",
     label: "دوره‌های آنلاین",
     shortLabel: "آنلاین",
-    description: "اطلاعات دوره‌های آنلاین در فازهای بعد افزوده می‌شود.",
+    description: "دوره‌های آنلاین منتشرشده برای یادگیری از راه دور.",
     navigation: "footer",
   },
   inPersonCourses: {
     href: "/in-person-courses",
     label: "دوره‌های حضوری",
     shortLabel: "حضوری",
-    description: "اطلاعات دوره‌های حضوری در فازهای بعد افزوده می‌شود.",
+    description: "دوره‌های حضوری منتشرشده در شعب فعال لینگوویز.",
     navigation: "footer",
   },
   instructors: {
     href: "/instructors",
     label: "مدرس‌ها",
-    description: "معرفی مدرس‌ها در فازهای بعد تکمیل می‌شود.",
+    description: "فهرست مدرس‌های منتشرشده و اطلاعات حرفه‌ای تأییدشدهٔ آن‌ها.",
     navigation: "primary",
   },
   placementTest: {
     href: "/placement-test",
     label: "تعیین سطح",
-    description: "تجربهٔ تعیین سطح در فاز اختصاصی آن ساخته می‌شود.",
+    description: "آزمون‌های تعیین سطح منتشرشده با نتیجه و سابقهٔ خصوصی.",
     navigation: "primary",
   },
   branches: {
@@ -57,7 +61,7 @@ export const publicRoutes = {
   contact: {
     href: "/contact",
     label: "ارتباط با ما",
-    description: "راه‌های ارتباطی و فرم تماس در فازهای بعد تکمیل می‌شود.",
+    description: "ثبت امن درخواست دربارهٔ دوره‌ها، تعیین سطح و خدمات آموزشی.",
     navigation: "primary",
   },
   faq: {
@@ -69,7 +73,7 @@ export const publicRoutes = {
   blog: {
     href: "/blog",
     label: "مجله",
-    description: "سامانهٔ محتوای مجله در فازهای بعد پیاده‌سازی می‌شود.",
+    description: "مطالب آموزشی پس از تأیید محتوا در این بخش منتشر می‌شوند.",
     navigation: "primary",
   },
   login: {
@@ -123,7 +127,7 @@ export const publicSite = {
   brandName: officialBrand.persianName,
   englishBrandName: officialBrand.englishName,
   slogan: officialBrand.slogan,
-  brandSummary: "زیرساخت یکپارچهٔ آموزش زبان برای تجربه‌های آنلاین و حضوری.",
+  brandSummary: "مسیرهای آموزش زبان حضوری، آنلاین و خصوصی برای ارتباط مؤثر.",
   copyrightOwner: officialBrand.persianName,
 } as const;
 

@@ -24,20 +24,35 @@ test("serves every configured public-shell route and a real 404", async ({
   expect((await request.get("/route-that-does-not-exist")).status()).toBe(404);
 });
 
+test("offers accessible recovery actions on the public 404", async ({
+  page,
+}) => {
+  await page.goto("/route-that-does-not-exist");
+  await expect(
+    page.getByRole("heading", { name: "صفحه پیدا نشد" }),
+  ).toBeVisible();
+  const home = page.getByRole("link", { name: "بازگشت به صفحهٔ اصلی" });
+  const contact = page.getByRole("link", { name: "ارتباط با ما" });
+  await expect(home).toHaveAttribute("href", "/");
+  await expect(contact).toHaveAttribute("href", "/contact");
+  expect((await home.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  expect((await contact.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+});
+
 test("renders an accessible RTL shell without overflow", async ({ page }) => {
-  await page.goto("/courses");
+  await page.goto("/blog");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(
     page.getByRole("link", { name: /لینگوویز — صفحهٔ اصلی/ }).first(),
   ).toBeVisible();
   await expect(
     page.getByRole("navigation", { name: "مسیر صفحه" }),
-  ).toContainText("دوره‌ها");
+  ).toContainText("مجله");
   await expect(
     page
       .getByRole("navigation", { name: "مسیر صفحه" })
       .locator('[aria-current="page"]'),
-  ).toHaveText("دوره‌ها");
+  ).toHaveText("مجله");
   await expect(page.getByRole("contentinfo")).toBeVisible();
   expect(
     await page.evaluate(
@@ -76,7 +91,7 @@ test("mobile menu traps focus, closes with Escape, and restores focus", async ({
     (page.viewportSize()?.width ?? 0) >= 1100,
     "Mobile navigation is hidden at desktop width",
   );
-  await page.goto("/courses");
+  await page.goto("/blog");
   const trigger = page.getByRole("button", { name: "بازکردن فهرست" });
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
   await trigger.press("Enter");
@@ -87,7 +102,7 @@ test("mobile menu traps focus, closes with Escape, and restores focus", async ({
     page.getByRole("button", { name: "بستن فهرست" }).last(),
   ).toBeFocused();
   await expect(page.locator("main")).toHaveJSProperty("inert", true);
-  await expect(dialog.getByRole("link", { name: "دوره‌ها" })).toHaveAttribute(
+  await expect(dialog.getByRole("link", { name: "مجله" })).toHaveAttribute(
     "aria-current",
     "page",
   );

@@ -229,10 +229,7 @@ export default async function ContactsPage({
       ) : (
         <div className="catalog-empty">
           <h2>درخواستی یافت نشد</h2>
-          <p>
-            فیلترها را تغییر دهید. داده آزمایشی یا پیام ساختگی نمایش داده
-            نمی‌شود.
-          </p>
+          <p>فیلترها را تغییر دهید یا همهٔ فیلترها را پاک کنید.</p>
         </div>
       )}
       <Pagination page={data.page} pageCount={data.pageCount} params={params} />

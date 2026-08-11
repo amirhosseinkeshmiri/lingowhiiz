@@ -12,12 +12,9 @@ export default async function AccountPage() {
   return (
     <section className="auth-page ui-container">
       <div className="auth-card">
-        <p className="auth-eyebrow">حساب فنی</p>
-        <h1>شما وارد شده‌اید</h1>
-        <p>
-          این صفحه فقط برای بررسی فنی ورود امن ایجاد شده و داشبورد دانش‌آموز
-          نیست.
-        </p>
+        <p className="auth-eyebrow">حساب کاربری</p>
+        <h1>خوش آمدید</h1>
+        <p>از این بخش می‌توانید سابقهٔ آزمون‌های تعیین سطح خود را ببینید.</p>
         <Link
           className="ui-button ui-button--primary ui-button--medium"
           href="/account/placement-tests"

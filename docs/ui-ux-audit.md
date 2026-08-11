@@ -65,3 +65,15 @@ The canonical Word source now defines the future homepage hierarchy, About narra
 ## Phase 7 homepage implementation
 
 The homepage uses a Persian-first conversion hierarchy, restrained navy/yellow surfaces, fluid grids, and a CSS-only language motif because approved production media is unavailable. Numeric social proof, testimonials, people cards, article cards, video controls, and social feeds are omitted rather than simulated. The existing header/footer remain the navigation frame, and the homepage adds no client runtime.
+
+## Phase 11.5 product-wide refinement
+
+The implementation was re-audited after the Runflare compatibility work, using the canonical product source, official brand decisions, this audit, the design-system documents, and the implemented public, learner, and administrative routes. Security, privacy, data integrity, and accessibility remained higher precedence than visual preference.
+
+The pass resolved nine findings: two high, five medium, and two low. No critical issue was found. The high-severity findings were an outline hero action whose inherited link color could become invisible on a dark surface and a recoverable placement-answer save failure that replaced the complete attempt interface. Medium findings covered undefined token references, legacy global fallback actions, developer-oriented public copy, contact-status styling outside the semantic palette, and incomplete pending-result alert semantics. Low findings covered residual authenticated/admin implementation wording and missing focused regression assertions.
+
+Undefined aliases were not added; consumers now use established semantic names. Global error and not-found routes retain a restrained system-state layout while using normal shared action sizes. Contact status chips combine explicit text with semantic foreground, background, and boundary colors. No framework, icon set, animation library, remote asset, font, or client runtime was added.
+
+Recoverable placement save failures now preserve the current question, optimistic selection, progress, navigation context, and a retry action. Status text explicitly distinguishes a local selection from a server-confirmed save. Invalid/inaccessible attempts, completed redirects, and expired attempts remain terminal. Scoring, answer disclosure, expiration, submission, and state-machine rules are unchanged.
+
+Public phase/roadmap language was replaced with truthful production-facing descriptions. Surfaces without approved content state that limitation without presenting unavailable capabilities as active. Missing verified contacts, teachers, editorial records, and other source data remain intentionally absent.

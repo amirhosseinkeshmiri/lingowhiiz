@@ -28,7 +28,8 @@ export default async function PlacementAttemptsPage({
           <p className="admin-eyebrow">داده آموزشی خصوصی</p>
           <h1>تلاش‌ها و نتایج تعیین سطح</h1>
           <p>
-            شماره تماس در فهرست ماسک می‌شود؛ Phase 10 تلاش واقعی ایجاد می‌کند.
+            شماره تماس در فهرست ماسک می‌شود و جزئیات فقط با دسترسی مجاز دیده
+            می‌شود.
           </p>
         </div>
       </header>
@@ -173,7 +174,10 @@ export default async function PlacementAttemptsPage({
       ) : (
         <div className="catalog-empty">
           <h2>هنوز تلاشی ثبت نشده است</h2>
-          <p>این وضعیت تا پیاده‌سازی جریان امن تلاش در Phase 10 طبیعی است.</p>
+          <p>
+            پس از شروع یک آزمون منتشرشده، تلاش‌های مجاز در این فهرست دیده
+            می‌شوند.
+          </p>
         </div>
       )}
       <Pagination

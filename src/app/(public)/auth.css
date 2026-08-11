@@ -33,7 +33,7 @@
   padding: var(--space-3);
   border-inline-start: 4px solid var(--color-error-foreground);
   border-radius: var(--radius-control);
-  background: var(--color-error-background);
+  background: var(--color-error);
   color: var(--color-error-foreground);
   font-weight: 700;
 }

@@ -68,11 +68,15 @@
 }
 .home-button-on-dark {
   border-color: var(--primary-300);
-  color: white;
+  background: transparent;
+  color: var(--color-primary-foreground);
 }
 .home-button-on-dark:hover {
   background: rgb(255 255 255 / 10%);
-  color: white;
+  color: var(--color-primary-foreground);
+}
+.home-button-on-dark:focus-visible {
+  outline-color: var(--color-ring-on-dark);
 }
 .home-hero__visual {
   position: relative;
@@ -206,7 +210,7 @@
   color: var(--color-secondary);
 }
 .home-text-link--light:hover {
-  color: white;
+  color: var(--color-primary-foreground);
 }
 .home-section__action {
   margin-block-start: var(--space-8);
@@ -214,7 +218,7 @@
 .home-why,
 .home-contact {
   background: var(--color-primary);
-  color: white;
+  color: var(--color-primary-foreground);
 }
 .home-split {
   display: grid;
@@ -280,7 +284,7 @@
   place-items: center;
   border-radius: 50%;
   background: var(--color-primary);
-  color: white;
+  color: var(--color-primary-foreground);
   font-weight: 800;
 }
 .home-journey h3 {
