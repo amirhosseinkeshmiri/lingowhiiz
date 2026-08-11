@@ -14,11 +14,17 @@ This document records configuration needed by the application. Runflare-specific
 
 Next.js reads the `PORT` environment variable when supplied by the hosting platform; otherwise it defaults to 3000. Confirm Runflare's port injection, Node 24 availability, working directory, install command, start command, and health-check configuration before the first deployment.
 
+## Managed-builder production dependency installation
+
+The production build log verifies that Runflare installs packages while `NODE_ENV=production` and uses an npm install equivalent to `npm install --force`. npm consequently omits root `devDependencies` before Runflare invokes `npm run build`. A clean local reproduction with `NODE_ENV=production npm ci` produced the same dependency boundary: the Next.js-owned PostCSS package remained installed, while the project-configured `@tailwindcss/postcss` plugin and the `tailwindcss` package imported by `src/app/globals.css` were absent. Next.js then failed while evaluating `postcss.config.mjs`.
+
+Packages directly required by the production CSS build therefore belong in `dependencies`, even though they are not application runtime libraries. Test, lint, format, Playwright, and Vitest packages remain in `devDependencies`; they are not required by `npm run build`. The `postinstall` lifecycle continues to generate Prisma Client only. Neither install nor build runs migrations or seed, and production migration remains the manual owner operation `npx prisma migrate deploy`.
+
 ## Managed-builder TypeScript compatibility
 
 The supplied Runflare build log verifies that its managed Node.js builder performs `COPY package*.json prism[a] yarn.loc[k] /app/` before dependency installation. Docker directory-copy semantics place the contents selected from `prisma/` directly in `/app`, temporarily creating unintended root files such as `seed.ts`, `seed-data.ts`, and `seed-data.test.ts`. The later `COPY . /app` preserves those root copies alongside the correctly located `prisma/*` files. A root `seed-data.ts` cannot resolve imports that are valid from `prisma/seed-data.ts`, so including the stray copy in Next.js type checking breaks the managed build.
 
-Next.js production builds use `tsconfig.build.json` through the existing `next.config.ts`. That build configuration extends the canonical `tsconfig.json` and excludes only the three unintended root-level TypeScript copies. It does not exclude the real files under `prisma/`, application source, or tests. `npm run typecheck` continues to use `tsconfig.json` directly, and Next.js continues to block production builds on genuine TypeScript errors; build-error suppression is not enabled.
+Next.js production builds use `tsconfig.build.json` through the existing `next.config.ts`. That build configuration extends the canonical `tsconfig.json`; it excludes the three unintended root-level TypeScript copies plus test files, test setup, E2E files, and their runner configuration because production-only npm installs omit those testing packages. It does not exclude the real files under `prisma/` or application source. `npm run typecheck` continues to use the unchanged canonical `tsconfig.json` and validates tests during development and CI. Next.js continues to block production builds on genuine application TypeScript errors; build-error suppression is not enabled.
 
 The project-owned `Dockerfile` preserves the `prisma/` directory and remains available for a future Docker-service deployment. The verified managed Node.js builder behavior above does not consume that Dockerfile. Neither deployment path runs migrations or seed automatically. After backup and review, production migrations remain an explicit owner operation:
 
