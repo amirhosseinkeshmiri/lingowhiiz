@@ -5,10 +5,12 @@ import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 
-import { getEnvironment } from "@/config/env";
 import { requireAdminRoutePermission } from "@/features/authorization/application/guards";
 import { getPrisma } from "@/server/database/prisma";
+import { actionErrorMessage } from "@/server/errors/action-error";
+import { NotFoundError } from "@/server/errors/app-error";
 import { resolveRequestId } from "@/server/security/request-id";
+import { assertSameOriginHeaders } from "@/server/security/same-origin";
 import {
   blogPostInputSchema,
   faqInputSchema,
@@ -21,12 +23,6 @@ export type ContentActionState = {
   message: string;
   redirectTo?: string;
 };
-
-function assertSameOrigin(incoming: Headers) {
-  const origin = incoming.get("origin");
-  if (origin && new URL(origin).origin !== getEnvironment().appUrl.origin)
-    throw new Error("مبدأ درخواست معتبر نیست.");
-}
 
 function eventName(
   domain: "blog" | "faq" | "testimonial",
@@ -56,10 +52,7 @@ function failure(error: unknown, fallback: string): ContentActionState {
     error instanceof Prisma.PrismaClientInitializationError
   )
     return { ok: false, message: fallback };
-  return {
-    ok: false,
-    message: error instanceof Error ? error.message : fallback,
-  };
+  return { ok: false, message: actionErrorMessage(error, fallback) };
 }
 
 export async function saveBlogPostAction(
@@ -69,7 +62,7 @@ export async function saveBlogPostAction(
   try {
     const actor = await requireAdminRoutePermission("content.edit");
     const incoming = await headers();
-    assertSameOrigin(incoming);
+    assertSameOriginHeaders(incoming);
     const input = blogPostInputSchema.parse({
       id: String(form.get("id") ?? ""),
       title: form.get("title"),
@@ -86,7 +79,7 @@ export async function saveBlogPostAction(
       const existing = input.id
         ? await tx.blogPost.findUnique({ where: { id: input.id } })
         : null;
-      if (input.id && !existing) throw new Error("مقاله پیدا نشد.");
+      if (input.id && !existing) throw new NotFoundError("مقاله پیدا نشد.");
       const data = {
         title: input.title,
         slug: input.slug,
@@ -142,7 +135,7 @@ export async function saveFaqItemAction(
   try {
     const actor = await requireAdminRoutePermission("content.edit");
     const incoming = await headers();
-    assertSameOrigin(incoming);
+    assertSameOriginHeaders(incoming);
     const input = faqInputSchema.parse({
       id: String(form.get("id") ?? ""),
       question: form.get("question"),
@@ -155,7 +148,7 @@ export async function saveFaqItemAction(
       const existing = id
         ? await tx.faqItem.findUnique({ where: { id } })
         : null;
-      if (id && !existing) throw new Error("پرسش پیدا نشد.");
+      if (id && !existing) throw new NotFoundError("پرسش پیدا نشد.");
       const item = existing
         ? await tx.faqItem.update({ where: { id: existing.id }, data })
         : await tx.faqItem.create({ data });
@@ -195,7 +188,7 @@ export async function saveTestimonialAction(
   try {
     const actor = await requireAdminRoutePermission("content.edit");
     const incoming = await headers();
-    assertSameOrigin(incoming);
+    assertSameOriginHeaders(incoming);
     const input = testimonialInputSchema.parse({
       id: String(form.get("id") ?? ""),
       quote: form.get("quote"),
@@ -210,7 +203,7 @@ export async function saveTestimonialAction(
       const existing = id
         ? await tx.testimonial.findUnique({ where: { id } })
         : null;
-      if (id && !existing) throw new Error("نظر پیدا نشد.");
+      if (id && !existing) throw new NotFoundError("نظر پیدا نشد.");
       const item = existing
         ? await tx.testimonial.update({ where: { id: existing.id }, data })
         : await tx.testimonial.create({ data });

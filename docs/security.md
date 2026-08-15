@@ -7,15 +7,15 @@
 - Application errors have stable codes, safe public representations, and hide unexpected details.
 - Structured logs recursively redact keys resembling credentials, sessions, OTPs, tokens, API keys, phone numbers, and email addresses.
 - Request IDs accept only 8–128 constrained ASCII characters; invalid upstream values are replaced with a cryptographically generated UUID.
-- Global headers disable MIME sniffing and framing, constrain referrers and browser permissions, and remove the framework disclosure header.
+- Global headers enforce an application-owned Content Security Policy, disable MIME sniffing and framing, constrain referrers and browser permissions, isolate opener/resource contexts, and remove the framework disclosure header. Production adds one-year HSTS for the application host.
 - API and health responses are explicitly non-cacheable.
 - Server configuration and logging modules import `server-only`.
 
 Safe log metadata includes request IDs, stable internal event names, status codes, durations, non-personal counters, and coarse operational state. Never log authorization headers, cookies, passwords, OTPs, tokens, session IDs, API keys, phone numbers, email addresses, request bodies, or unreviewed provider responses.
 
-## Content Security Policy plan
+## Content Security Policy
 
-CSP is deliberately deferred until Phase 3 establishes the public shell and its actual script, style, font, and image sources. Before production, use a nonce-based policy compatible with Next.js rendering, start in report-only mode, collect violations, then enforce it. Do not add `unsafe-eval` in production. Any required `unsafe-inline`, CDN, analytics, storage, or media source must be documented and minimized.
+The enforced project-wide policy defaults to same-origin resources, forbids objects and frames, restricts forms and base URLs to self, and permits only the `data:`/`blob:` sources required by current images, fonts, and workers. Production includes `upgrade-insecure-requests` and excludes `unsafe-eval`; development alone permits eval and websocket connections required by Next.js tooling. The current Next.js rendering model still requires `unsafe-inline` for scripts/styles. Replacing that allowance with per-request nonces is a future architecture change and must be validated across static, dynamic, and cached routes before rollout.
 
 ## Phase 5 authentication controls
 
@@ -27,7 +27,7 @@ Phase 6 authorization is server-only and database-backed. Typed permission check
 
 ## Deferred controls
 
-Authorization, a distributed rate-limit store, verified Runflare proxy/IP handling, later business-route schemas, database permissions, automated privacy retention, security monitoring, dependency review, and production CSP belong to later phases. Current headers are a baseline, not a complete security posture.
+A distributed rate-limit adapter, verified Runflare proxy/IP handling, database-role enforcement, automated privacy retention, consent records, and security monitoring remain deployment work. Selecting `RATE_LIMIT_PROVIDER=shared` now fails closed because the repository has no shared adapter; the bounded in-memory implementation is explicitly single-process only. Production CSP is enforced, while nonce-based removal of its remaining inline allowances remains deferred.
 
 Phase 8 image uploads accept JPEG, PNG, and WebP only after MIME, magic-byte, byte-size, and dimension checks; filenames and storage keys are sanitized and generated server-side. SVG, remote URL import, arbitrary paths, and base64/database binary storage are absent. Alt text is required for meaningful ready assets. Referenced media cannot be deleted. Mutations use allowlisted schemas, live permissions, same-origin checks, transactions, normalized errors, and non-sensitive audit metadata. Local media is development-only and production configuration fails closed until an owner selects durable object storage.
 
@@ -72,3 +72,11 @@ Content administration reuses live `content.view` and `content.edit` authorizati
 Article bodies use a bounded Markdown subset rendered into React nodes without HTML parsing or `dangerouslySetInnerHTML`. Script/event attributes, unsafe URL schemes, iframe/object/embed/SVG payloads, raw HTML, and malformed markup remain escaped text. Audit records contain IDs, slug, safe field names, order, and status transitions—not article bodies, FAQ answers, or testimonial quotes. Unexpected Prisma errors return generic form failures.
 
 Testimonials are potentially personal published content. The database stores only an optional display name, optional context/date, and quote; it stores no contact details and makes no consent claim. Staff must verify authorization/consent operationally before publishing because Phase 13 does not implement a consent ledger. Public testimonial records are cached only after publication and the homepage omits the section when none exist.
+
+## Phase 14 hardening verification
+
+Phase 14 requires an Origin header matching `APP_URL` for cookie-authenticated mutations and public contact submission; missing, malformed, and foreign origins fail before domain work. OTP request/verification remains origin-independent because it does not consume an authenticated cookie, accepts JSON only, and has dedicated identity/network/global abuse controls. Safe return paths reject encoded separators and control characters.
+
+Unexpected Prisma, validation, or implementation errors at Server Action boundaries now map to bounded public messages; logs retain only stable, redacted operational metadata. Contact plain text rejects unsafe controls and CSV export neutralizes formula prefixes even after control/zero-width prefixes. Published Markdown links reject protocol-relative, backslash, control-prefixed, and non-allowlisted schemes. Local media directory configuration must be relative and traversal-free, and only generated UUID image keys reach local filesystem resolution.
+
+The memory rate limiter has a fixed entry ceiling and prunes expired entries before failing closed under cardinality exhaustion. Forwarded client addresses use strict IP parsing and remain ignored unless the owner explicitly enables the loopback-only trusted-proxy mode. Runtime configuration validates an origin-only HTTP(S) `APP_URL`, HTTPS for non-loopback production, token-safe cookie names, meaningful OTP secret entropy length, and fail-closed production provider choices.

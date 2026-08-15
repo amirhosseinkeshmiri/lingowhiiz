@@ -23,4 +23,30 @@ describe("redactMetadata", () => {
 
     expect(redactMetadata(metadata)).toEqual({ self: "[Circular]" });
   });
+
+  it("redacts every current credential and personal-content key family", () => {
+    const sensitive = {
+      Authorization: "Bearer raw",
+      Cookie: "session=raw",
+      sessionToken: "raw-session",
+      otpCode: "123456",
+      otpHashSecret: "raw-secret",
+      DATABASE_URL: "postgresql://user:secret@host/db",
+      DIRECT_URL: "postgresql://user:secret@host/db",
+      smsApiKey: "raw-sms-key",
+      rateLimitToken: "raw-rate-token",
+      phoneNumber: "+989121234567",
+      emailAddress: "private@example.com",
+      contactMessage: "private contact body",
+      testimonialQuote: "private quote",
+      articleBody: "private article",
+      recipientHash: "private-recipient-hash",
+    };
+
+    expect(redactMetadata(sensitive)).toEqual(
+      Object.fromEntries(
+        Object.keys(sensitive).map((key) => [key, "[REDACTED]"]),
+      ),
+    );
+  });
 });

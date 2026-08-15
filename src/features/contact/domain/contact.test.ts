@@ -158,11 +158,35 @@ describe("contact privacy and abuse helpers", () => {
 
   it("masks phone numbers and neutralizes CSV formulas before quoting", () => {
     expect(maskContactPhone("+989121234567")).toBe("09••• ••• ••67");
-    expect(neutralizeCsvCell(" =2+2")).toBe("' =2+2");
+    for (const prefix of [
+      "",
+      " ",
+      "\t",
+      "\r\n",
+      "\u0000",
+      "\u200b",
+      "\ufeff",
+    ]) {
+      for (const operator of ["=", "+", "-", "@"]) {
+        const value = `${prefix}${operator}2+2`;
+        expect(neutralizeCsvCell(value)).toBe(`'${value}`);
+      }
+    }
     expect(neutralizeCsvCell("عادی")).toBe("عادی");
     expect(rowsToCsv([["نام", '=HYPERLINK("bad")']])).toContain(
       '"\'=HYPERLINK(""bad"")"',
     );
+  });
+
+  it("rejects disallowed control characters in public text fields", () => {
+    for (const field of ["fullName", "subject", "message"] as const) {
+      expect(
+        publicContactInputSchema.safeParse({
+          ...validInput,
+          [field]: `${validInput[field]}\u0000payload`,
+        }).success,
+      ).toBe(false);
+    }
   });
 
   it("parses bounded filters and neutralizes invalid values", () => {

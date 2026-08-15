@@ -56,17 +56,35 @@ export const publicContactInputSchema = z
     fullName: z
       .string()
       .transform(normalizeFullName)
-      .pipe(z.string().min(2, "نام و نام خانوادگی لازم است.").max(160)),
+      .pipe(
+        z
+          .string()
+          .min(2, "نام و نام خانوادگی لازم است.")
+          .max(160)
+          .refine(noControlCharacters, "نام شامل نویسه نامعتبر است."),
+      ),
     phoneNumber: phoneSchema,
     email: emailSchema,
     subject: z
       .string()
       .transform((value) => normalizeFullName(value))
-      .pipe(z.string().min(3, "موضوع باید حداقل ۳ نویسه باشد.").max(160)),
+      .pipe(
+        z
+          .string()
+          .min(3, "موضوع باید حداقل ۳ نویسه باشد.")
+          .max(160)
+          .refine(noControlCharacters, "موضوع شامل نویسه نامعتبر است."),
+      ),
     message: z
       .string()
       .transform(normalizePlainText)
-      .pipe(z.string().min(10, "پیام باید حداقل ۱۰ نویسه باشد.").max(5_000)),
+      .pipe(
+        z
+          .string()
+          .min(10, "پیام باید حداقل ۱۰ نویسه باشد.")
+          .max(5_000)
+          .refine(noControlCharacters, "پیام شامل نویسه نامعتبر است."),
+      ),
     preferredContactMethod: z.enum(["PHONE", "SMS", "EMAIL", "NO_PREFERENCE"]),
     courseId: z
       .union([z.literal(""), z.string().uuid()])

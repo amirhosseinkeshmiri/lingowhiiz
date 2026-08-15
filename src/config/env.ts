@@ -5,7 +5,63 @@ import { z } from "zod";
 const nodeEnvironmentSchema = z
   .enum(["development", "test", "production"])
   .default("development");
-const appUrlSchema = z.string().url().optional();
+const appUrlSchema = z
+  .string()
+  .url()
+  .superRefine((value, context) => {
+    let url: URL;
+    try {
+      url = new URL(value);
+    } catch {
+      return;
+    }
+    if (url.protocol !== "http:" && url.protocol !== "https:")
+      context.addIssue({ code: "custom", message: "Unsupported protocol." });
+    if (url.username || url.password)
+      context.addIssue({
+        code: "custom",
+        message: "Credentials are forbidden.",
+      });
+    if (url.pathname !== "/" || url.search || url.hash)
+      context.addIssue({
+        code: "custom",
+        message: "APP_URL must be an origin.",
+      });
+  })
+  .optional();
+const cookieNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .regex(/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/)
+  .default("lingowhiiz_session");
+const otpSecretSchema = z
+  .string()
+  .min(32)
+  .max(512)
+  .refine((value) => value.trim().length >= 32, "Secret is too weak.")
+  .optional();
+
+function validateProductionAppUrl(
+  value: { NODE_ENV: string; APP_URL?: string | undefined },
+  context: z.RefinementCtx,
+) {
+  if (value.NODE_ENV !== "production" || value.APP_URL === undefined) return;
+  let url: URL;
+  try {
+    url = new URL(value.APP_URL);
+  } catch {
+    return;
+  }
+  const loopback = ["localhost", "127.0.0.1", "::1"].includes(url.hostname);
+  if (url.protocol !== "https:" && !loopback)
+    context.addIssue({
+      code: "custom",
+      path: ["APP_URL"],
+      message: "Production APP_URL must use HTTPS.",
+    });
+}
 
 const publicEnvironmentSchema = z
   .object({
@@ -20,6 +76,7 @@ const publicEnvironmentSchema = z
         message: "APP_URL is required in production.",
       });
     }
+    validateProductionAppUrl(value, context);
   });
 
 const environmentSchema = z
@@ -32,19 +89,14 @@ const environmentSchema = z
     DIRECT_URL: z
       .union([z.literal(""), z.string().url().startsWith("postgresql://")])
       .optional(),
-    AUTH_COOKIE_NAME: z
-      .string()
-      .trim()
-      .min(1)
-      .max(100)
-      .default("lingowhiiz_session"),
+    AUTH_COOKIE_NAME: cookieNameSchema,
     SESSION_TTL_SECONDS: z.coerce
       .number()
       .int()
       .min(900)
       .max(2_592_000)
       .default(604_800),
-    OTP_HASH_SECRET: z.string().min(32).optional(),
+    OTP_HASH_SECRET: otpSecretSchema,
     OTP_LENGTH: z.coerce.number().int().min(6).max(8).default(6),
     OTP_EXPIRATION_SECONDS: z.coerce
       .number()
@@ -75,6 +127,14 @@ const environmentSchema = z
       .trim()
       .min(1)
       .max(300)
+      .refine(
+        (value) =>
+          !/^(?:[A-Za-z]:[\\/]|[\\/])/.test(value) &&
+          !value.includes("\\") &&
+          !value.split("/").includes("..") &&
+          !/[\u0000-\u001f\u007f]/.test(value),
+        "Local media directory must remain relative.",
+      )
       .default(".media-development"),
     MEDIA_MAX_FILE_SIZE_BYTES: z.coerce
       .number()
@@ -91,6 +151,7 @@ const environmentSchema = z
         message: "APP_URL is required in production.",
       });
     }
+    validateProductionAppUrl(value, context);
     if (value.NODE_ENV === "production" && value.DATABASE_URL === undefined) {
       context.addIssue({
         code: "custom",
@@ -125,14 +186,11 @@ const environmentSchema = z
         message: "Development OTP exposure is unavailable in production.",
       });
     }
-    if (
-      value.RATE_LIMIT_PROVIDER === "shared" &&
-      (!value.RATE_LIMIT_URL || !value.RATE_LIMIT_TOKEN)
-    ) {
+    if (value.RATE_LIMIT_PROVIDER === "shared") {
       context.addIssue({
         code: "custom",
         path: ["RATE_LIMIT_PROVIDER"],
-        message: "Shared rate limiting requires its URL and token.",
+        message: "Shared rate limiting is not implemented.",
       });
     }
     if (

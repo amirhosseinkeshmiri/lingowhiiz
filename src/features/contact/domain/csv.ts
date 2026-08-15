@@ -1,5 +1,9 @@
 export function neutralizeCsvCell(value: string) {
-  return /^[\s]*[=+\-@]/.test(value) ? `'${value}` : value;
+  return /^[\s\u0000-\u001f\u007f-\u009f\u200b\u2060\ufeff]*[=+\-@]/u.test(
+    value,
+  )
+    ? `'${value}`
+    : value;
 }
 
 export function encodeCsvCell(value: string) {

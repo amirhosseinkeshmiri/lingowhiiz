@@ -6,7 +6,7 @@ export type LogLevel = "debug" | "info" | "warn" | "error";
 export type LogMetadata = Readonly<Record<string, unknown>>;
 
 const sensitiveKeyPattern =
-  /authorization|cookie|password|passcode|secret|session|token|otp|api[-_]?key|phone|email|database[-_]?url|connection[-_]?string/i;
+  /authorization|cookie|password|passcode|secret|session|token|otp|api[-_]?key|phone|email|recipient|database[-_]?url|direct[-_]?url|connection[-_]?string|message|request[-_]?body|article[-_]?body|testimonial|quote/i;
 const levelPriority: Record<LogLevel, number> = {
   debug: 10,
   info: 20,

@@ -68,4 +68,49 @@ describe("parseEnvironment", () => {
     expect(environment.appUrl.href).toBe("https://lingowhiiz.example/");
     expect(environment.nodeEnv).toBe("production");
   });
+
+  it("rejects unsafe application origins, cookie names, and whitespace secrets", () => {
+    expect(() =>
+      parsePublicEnvironment({
+        NODE_ENV: "production",
+        APP_URL: "http://lingowhiiz.example",
+      }),
+    ).toThrow("Invalid environment configuration: APP_URL");
+    expect(() =>
+      parseEnvironment({
+        NODE_ENV: "test",
+        APP_URL: "javascript:alert(1)",
+        AUTH_COOKIE_NAME: "invalid cookie",
+      }),
+    ).toThrow("Invalid environment configuration: APP_URL, AUTH_COOKIE_NAME");
+    expect(() =>
+      parseEnvironment({
+        NODE_ENV: "development",
+        OTP_HASH_SECRET: " ".repeat(40),
+      }),
+    ).toThrow("Invalid environment configuration: OTP_HASH_SECRET");
+  });
+
+  it("fails closed when the unimplemented shared limiter is selected", () => {
+    expect(() =>
+      parseEnvironment({
+        NODE_ENV: "test",
+        RATE_LIMIT_PROVIDER: "shared",
+        RATE_LIMIT_URL: "https://rate-limit.example",
+        RATE_LIMIT_TOKEN: "secret",
+      }),
+    ).toThrow("Invalid environment configuration: RATE_LIMIT_PROVIDER");
+  });
+
+  it.each(["/tmp/media", "../media", "nested/../../media", "C:\\media"])(
+    "rejects unsafe local media directory %s",
+    (directory) => {
+      expect(() =>
+        parseEnvironment({
+          NODE_ENV: "test",
+          MEDIA_LOCAL_DIRECTORY: directory,
+        }),
+      ).toThrow("Invalid environment configuration: MEDIA_LOCAL_DIRECTORY");
+    },
+  );
 });

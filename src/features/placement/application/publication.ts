@@ -2,9 +2,11 @@ import "server-only";
 
 import { Prisma, type PrismaClient } from "@prisma/client";
 
+import { ValidationError } from "@/server/errors/app-error";
+
 import { validateLevelCoverage } from "../domain/validation";
 
-export class PlacementPublicationError extends Error {}
+export class PlacementPublicationError extends ValidationError {}
 
 export async function publishPlacementTest(
   prisma: PrismaClient,

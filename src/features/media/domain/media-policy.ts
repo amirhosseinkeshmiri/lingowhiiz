@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { ValidationError } from "@/server/errors/app-error";
+
 export const allowedImageTypes = [
   "image/jpeg",
   "image/png",
@@ -93,20 +95,22 @@ function inspectImage(bytes: Uint8Array) {
 
 export async function validateImageFile(file: File, maxBytes: number) {
   if (file.size <= 0 || file.size > maxBytes)
-    throw new Error("حجم تصویر معتبر نیست.");
+    throw new ValidationError("حجم تصویر معتبر نیست.");
   if (!allowedImageTypes.includes(file.type as AllowedImageType))
-    throw new Error("نوع تصویر مجاز نیست.");
+    throw new ValidationError("نوع تصویر مجاز نیست.");
   const bytes = new Uint8Array(await file.arrayBuffer());
   const inspected = inspectImage(bytes);
   if (!inspected || inspected.mimeType !== file.type)
-    throw new Error("محتوای واقعی فایل با نوع اعلام‌شده سازگار نیست.");
+    throw new ValidationError(
+      "محتوای واقعی فایل با نوع اعلام‌شده سازگار نیست.",
+    );
   if (
     inspected.width < 32 ||
     inspected.height < 32 ||
     inspected.width > 8000 ||
     inspected.height > 8000
   )
-    throw new Error("ابعاد تصویر خارج از محدوده مجاز است.");
+    throw new ValidationError("ابعاد تصویر خارج از محدوده مجاز است.");
   return {
     bytes,
     fileName: sanitizeMediaFileName(file.name),

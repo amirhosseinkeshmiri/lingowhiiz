@@ -3,10 +3,12 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 
-import { getEnvironment } from "@/config/env";
 import { requireAdminRoutePermission } from "@/features/authorization/application/guards";
 import { getPrisma } from "@/server/database/prisma";
+import { actionErrorMessage } from "@/server/errors/action-error";
+import { ValidationError } from "@/server/errors/app-error";
 import { resolveRequestId } from "@/server/security/request-id";
+import { assertSameOriginHeaders } from "@/server/security/same-origin";
 
 import {
   branchInputSchema,
@@ -31,9 +33,7 @@ const initialFailure = (message: string): CatalogActionState => ({
 
 async function requestContext() {
   const incoming = await headers();
-  const origin = incoming.get("origin");
-  if (origin && new URL(origin).origin !== getEnvironment().appUrl.origin)
-    throw new Error("مبدأ درخواست معتبر نیست.");
+  assertSameOriginHeaders(incoming);
   return { requestId: resolveRequestId(incoming.get("x-request-id")) };
 }
 
@@ -159,7 +159,9 @@ export async function saveCourseAction(
           },
         });
         if (eligible !== input.instructorIds.length)
-          throw new Error("مدرس انتخاب‌شده برای این وضعیت قابل استفاده نیست.");
+          throw new ValidationError(
+            "مدرس انتخاب‌شده برای این وضعیت قابل استفاده نیست.",
+          );
       }
       if (intent === "publish") {
         const category = await tx.courseCategory.findUnique({
@@ -167,12 +169,12 @@ export async function saveCourseAction(
           select: { status: true },
         });
         if (category?.status !== "PUBLISHED")
-          throw new Error("دسته‌بندی دوره باید ابتدا منتشر شود.");
+          throw new ValidationError("دسته‌بندی دوره باید ابتدا منتشر شود.");
         if (
           input.modes.includes("IN_PERSON") &&
           input.schedules.some((schedule) => !schedule.branchId)
         )
-          throw new Error("برنامه حضوری باید شعبه داشته باشد.");
+          throw new ValidationError("برنامه حضوری باید شعبه داشته باشد.");
         const branchIds = input.schedules.flatMap((schedule) =>
           schedule.branchId ? [schedule.branchId] : [],
         );
@@ -181,7 +183,7 @@ export async function saveCourseAction(
             where: { id: { in: branchIds }, status: "PUBLISHED" },
           });
           if (publishedBranches !== new Set(branchIds).size)
-            throw new Error("شعبه برنامه باید منتشرشده باشد.");
+            throw new ValidationError("شعبه برنامه باید منتشرشده باشد.");
         }
       }
       if (input.coverMediaId) {
@@ -195,7 +197,7 @@ export async function saveCourseAction(
             (media.status !== "READY" ||
               (!media.isDecorative && !media.altText)))
         )
-          throw new Error("رسانهٔ کاور برای انتشار آماده نیست.");
+          throw new ValidationError("رسانهٔ کاور برای انتشار آماده نیست.");
       }
       if (input.galleryMediaIds.length) {
         const readyGallery = await tx.mediaAsset.count({
@@ -209,7 +211,7 @@ export async function saveCourseAction(
           intent === "publish" &&
           readyGallery !== new Set(input.galleryMediaIds).size
         )
-          throw new Error(
+          throw new ValidationError(
             "همه تصاویر گالری باید متن جایگزین معتبر داشته باشند.",
           );
       }
@@ -310,9 +312,7 @@ export async function saveCourseAction(
       redirectTo: `/admin/courses/${saved.id}/edit`,
     };
   } catch (error) {
-    return initialFailure(
-      error instanceof Error ? error.message : "ذخیره دوره انجام نشد.",
-    );
+    return initialFailure(actionErrorMessage(error, "ذخیره دوره انجام نشد."));
   }
 }
 
@@ -366,7 +366,7 @@ export async function saveInstructorAction(
           media.status !== "READY" ||
           (!media.isDecorative && !media.altText)
         )
-          throw new Error("تصویر پروفایل برای انتشار آماده نیست.");
+          throw new ValidationError("تصویر پروفایل برای انتشار آماده نیست.");
       }
       const data = {
         firstName: input.firstName,
@@ -431,9 +431,7 @@ export async function saveInstructorAction(
       redirectTo: `/admin/instructors/${saved.id}/edit`,
     };
   } catch (error) {
-    return initialFailure(
-      error instanceof Error ? error.message : "ذخیره مدرس انجام نشد.",
-    );
+    return initialFailure(actionErrorMessage(error, "ذخیره مدرس انجام نشد."));
   }
 }
 
@@ -486,7 +484,7 @@ export async function saveBranchAction(
           media.status !== "READY" ||
           (!media.isDecorative && !media.altText)
         )
-          throw new Error("تصویر شعبه برای انتشار آماده نیست.");
+          throw new ValidationError("تصویر شعبه برای انتشار آماده نیست.");
       }
       const saved = await tx.branch.update({
         where: { id },
@@ -517,8 +515,6 @@ export async function saveBranchAction(
       redirectTo: `/admin/branches/${branch.id}/edit`,
     };
   } catch (error) {
-    return initialFailure(
-      error instanceof Error ? error.message : "ذخیره شعبه انجام نشد.",
-    );
+    return initialFailure(actionErrorMessage(error, "ذخیره شعبه انجام نشد."));
   }
 }

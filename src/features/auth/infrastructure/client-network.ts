@@ -1,8 +1,8 @@
 import "server-only";
+import { isIP } from "node:net";
 import type { NextRequest } from "next/server";
 import type { AppEnvironment } from "@/config/env";
 
-const ipPattern = /^(?:\d{1,3}\.){3}\d{1,3}$|^[0-9a-f:]+$/i;
 export function resolveClientIdentity(
   request: NextRequest,
   environment: AppEnvironment,
@@ -12,7 +12,7 @@ export function resolveClientIdentity(
       .get("x-forwarded-for")
       ?.split(",")[0]
       ?.trim();
-    if (forwarded && ipPattern.test(forwarded) && forwarded.length <= 45)
+    if (forwarded && forwarded.length <= 45 && isIP(forwarded) !== 0)
       return forwarded;
   }
   return "untrusted-network";

@@ -2,7 +2,7 @@
 
 ## Architecture
 
-Authorization is a project-owned, permission-level RBAC layer under `src/features/authorization`. The domain registry defines 22 stable machine keys once. Infrastructure resolves current user-role-permission joins from PostgreSQL. Application helpers evaluate individual, any, or all permissions; page guards redirect unauthenticated users to a validated login return path and authenticated-but-forbidden users to `/admin/unauthorized`. The admin API returns 401 or 403 JSON with a request ID. UI visibility is never an authorization control.
+Authorization is a project-owned, permission-level RBAC layer under `src/features/authorization`. The domain registry defines 34 stable machine keys once. Infrastructure resolves current user-role-permission joins from PostgreSQL. Application helpers evaluate individual, any, or all permissions; page guards redirect unauthenticated users to a validated login return path and authenticated-but-forbidden users to `/admin/unauthorized`. The admin API returns 401 or 403 JSON with a request ID. UI visibility is never an authorization control.
 
 `getAuthorizationContext` uses React request memoization only. Nothing is cached process-wide or stored in cookies/localStorage. Role changes take effect on the next server request without rotating the session. Future object authorization belongs to each domain application service: first require the operation permission, then scope the resource query/ownership decision without leaking existence.
 
@@ -12,17 +12,17 @@ Admin routes are dynamic, private/no-store, noindex/nofollow, and isolated from 
 
 All grants are explicit; wildcards are forbidden.
 
-| Role                     | Permissions                                                                                                                                           |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `student`                | None                                                                                                                                                  |
-| `staff`                  | `dashboard.view`, `users.view`, `courses.view`, `placement_tests.view`, `placement_attempts.view`, `contacts.view`, `contacts.update`, `content.view` |
-| `content_editor`         | `dashboard.view`, `content.view`, `content.edit`, `courses.view`, `courses.edit`                                                                      |
-| `support_agent`          | `dashboard.view`, `contacts.view`, `contacts.update`                                                                                                  |
-| `placement_test_manager` | `dashboard.view`, placement test view/create/edit/publish, attempt view, result export                                                                |
-| `administrator`          | All 32 stable permissions, preserving the broad historical administrator contract                                                                     |
-| `super_administrator`    | All 32 stable permissions, assigned only through owner bootstrap                                                                                      |
+| Role                     | Permissions                                                                                                                |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `student`                | None                                                                                                                       |
+| `staff`                  | `dashboard.view`, `users.view`, `courses.view`, `placement_tests.view`, `contacts.view`, `contacts.update`, `content.view` |
+| `content_editor`         | Dashboard/content view and edit; course view/create/edit; instructor view/create/edit; branch view/edit; media view/upload |
+| `support_agent`          | `dashboard.view`, `contacts.view`, `contacts.update`                                                                       |
+| `placement_test_manager` | Dashboard; placement test view/create/edit/publish; attempt view/review/note; result export                                |
+| `administrator`          | All 34 stable permissions, preserving the broad historical administrator contract                                          |
+| `super_administrator`    | All 34 stable permissions, assigned only through owner bootstrap                                                           |
 
-Specialists cannot publish courses, edit settings, inspect audits, or manage roles. `administrator` remains broad for compatibility; narrowing it requires a separately reviewed data migration because prior seeds may already have granted every permission. Seeds are additive and never create or assign a user.
+Specialists cannot publish courses, instructors, or branches, edit settings, inspect audits, or manage roles. Content publication is governed by the existing `content.edit` permission and is therefore available to content editors. `administrator` remains broad for compatibility; narrowing it requires a separately reviewed data migration because prior seeds may already have granted every permission. Seeds are additive and never create or assign a user.
 
 ## Admin shell and data
 

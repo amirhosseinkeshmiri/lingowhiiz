@@ -7,7 +7,8 @@ export function safeReturnPath(
     !value.startsWith("/") ||
     value.startsWith("//") ||
     value.includes("\\") ||
-    /[\r\n]/.test(value)
+    /[\u0000-\u001f\u007f]/.test(value) ||
+    /%(?:0[0-9a-f]|1[0-9a-f]|25|2f|5c|7f)/i.test(value)
   )
     return fallback;
   try {

@@ -36,7 +36,7 @@ npx prisma migrate deploy
 
 Set `NODE_ENV=production`, a public absolute `APP_URL`, and optionally `LOG_LEVEL` and a non-secret `APP_VERSION`. Do not copy development environment files or secrets into the image or repository.
 
-Phase 5 also requires a unique `OTP_HASH_SECRET`, cookie/session/OTP policy values, and `SMS_PROVIDER=production`. The current production provider is a fail-closed boundary; deploy authentication only after implementing an approved vendor. The development provider and OTP exposure switch are rejected in production. HTTPS is mandatory for the Secure `__Host-` cookie. Memory rate limiting is unsuitable for multiple replicas; implement the shared adapter before scaling. Do not trust forwarded IP headers until Runflare's proxy chain is verified. Expired rows are invalid immediately; retention cleanup can be scheduled later.
+Phase 5 also requires a unique `OTP_HASH_SECRET`, cookie/session/OTP policy values, and `SMS_PROVIDER=production`. `APP_URL` must be an origin-only HTTP(S) URL and non-loopback production values must use HTTPS. The current production SMS provider is a fail-closed boundary; deploy authentication only after implementing an approved vendor. The development provider and OTP exposure switch are rejected in production. HTTPS is mandatory for the Secure `__Host-` cookie. Memory rate limiting is bounded but unsuitable for multiple replicas; selecting `shared` fails validation until a real adapter exists. Do not trust forwarded IP headers until Runflare's proxy chain is verified. Expired rows are invalid immediately; retention cleanup can be scheduled later.
 
 Phase 6 adds dynamic private `/admin` routes and no environment variable. After manually verifying migration status and backing up reference data, run the additive seed explicitly. The owner may then bootstrap an existing OTP-authenticated identity with placeholders only:
 
@@ -51,6 +51,8 @@ Never automate bootstrap or target assignment in Runflare settings. It creates n
 ## Reverse proxy
 
 The application may echo a syntactically valid `x-request-id`, but no security decision relies on proxy IP headers. Confirm which proxy headers Runflare overwrites, trusted-hop behavior, HTTPS termination, request size/time limits, and graceful shutdown before using client IPs for abuse controls.
+
+The application sends an enforced CSP and modern isolation headers on every route. Production also sends `Strict-Transport-Security: max-age=31536000`; do not deploy a hostname until HTTPS is consistently available. `includeSubDomains` and preload are intentionally not asserted without owner verification of the full domain. Auth/admin/account/learner-result and API boundaries are explicitly private/no-store.
 
 ## Pending
 

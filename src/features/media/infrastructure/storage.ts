@@ -23,9 +23,14 @@ function storageDirectory() {
   );
 }
 
+export function isValidLocalStorageKey(storageKey: string) {
+  return /^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\.(?:jpg|png|webp)$/.test(
+    storageKey,
+  );
+}
+
 function safeLocalPath(storageKey: string) {
-  if (!/^[a-f0-9-]+\.(?:jpg|png|webp)$/.test(storageKey))
-    throw new ExternalServiceError();
+  if (!isValidLocalStorageKey(storageKey)) throw new ExternalServiceError();
   return path.join(storageDirectory(), storageKey);
 }
 

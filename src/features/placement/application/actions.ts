@@ -4,18 +4,20 @@ import { randomUUID } from "node:crypto";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 
-import { getEnvironment } from "@/config/env";
 import { requireAdminRoutePermission } from "@/features/authorization/application/guards";
 import type { CatalogActionState } from "@/features/catalog/application/actions";
 import { getPrisma } from "@/server/database/prisma";
+import { actionErrorMessage } from "@/server/errors/action-error";
+import { ConflictError, ValidationError } from "@/server/errors/app-error";
 import { resolveRequestId } from "@/server/security/request-id";
+import { assertSameOriginHeaders } from "@/server/security/same-origin";
 
 import {
   parseLevelRuleLines,
   placementQuestionInputSchema,
   placementTestInputSchema,
 } from "../domain/validation";
-import { PlacementPublicationError, publishPlacementTest } from "./publication";
+import { publishPlacementTest } from "./publication";
 
 const fail = (message: string): CatalogActionState => ({ ok: false, message });
 const checked = (form: FormData, key: string) => form.get(key) === "on";
@@ -25,9 +27,7 @@ async function context(
 ) {
   const actor = await requireAdminRoutePermission(permission);
   const incoming = await headers();
-  const origin = incoming.get("origin");
-  if (origin && new URL(origin).origin !== getEnvironment().appUrl.origin)
-    throw new Error("مبدأ درخواست معتبر نیست.");
+  assertSameOriginHeaders(incoming);
   return {
     actor,
     requestId: resolveRequestId(incoming.get("x-request-id")),
@@ -80,7 +80,7 @@ export async function savePlacementTestAction(
         where: { id: { in: allCourseIds } },
       });
       if (count !== allCourseIds.length)
-        throw new Error("یک دوره پیشنهادی معتبر نیست.");
+        throw new ValidationError("یک دوره پیشنهادی معتبر نیست.");
     }
     const saved = await prisma.$transaction(async (tx) => {
       const data = {
@@ -154,9 +154,7 @@ export async function savePlacementTestAction(
       redirectTo: `/admin/placement-tests/${saved.id}/edit`,
     };
   } catch (error) {
-    return fail(
-      error instanceof Error ? error.message : "ذخیره آزمون انجام نشد.",
-    );
+    return fail(actionErrorMessage(error, "ذخیره آزمون انجام نشد."));
   }
 }
 
@@ -180,7 +178,7 @@ export async function placementTestLifecycleAction(
       return { ok: true, message: `نسخه ${version.versionNumber} منتشر شد.` };
     }
     if (!new Set(["unpublish", "archive", "restore"]).has(intent))
-      throw new Error("عملیات معتبر نیست.");
+      throw new ValidationError("عملیات معتبر نیست.");
     const status =
       intent === "archive"
         ? "ARCHIVED"
@@ -210,11 +208,7 @@ export async function placementTestLifecycleAction(
     revalidatePath("/admin/placement-tests");
     return { ok: true, message: "وضعیت آزمون به‌روزرسانی شد." };
   } catch (error) {
-    return fail(
-      error instanceof PlacementPublicationError || error instanceof Error
-        ? error.message
-        : "عملیات انتشار انجام نشد.",
-    );
+    return fail(actionErrorMessage(error, "عملیات انتشار انجام نشد."));
   }
 }
 
@@ -326,9 +320,7 @@ export async function duplicatePlacementTestAction(
       redirectTo: `/admin/placement-tests/${copy.id}/edit`,
     };
   } catch (error) {
-    return fail(
-      error instanceof Error ? error.message : "کپی آزمون انجام نشد.",
-    );
+    return fail(actionErrorMessage(error, "کپی آزمون انجام نشد."));
   }
 }
 
@@ -355,7 +347,7 @@ export async function savePlacementQuestionAction(
         where: { id: testId },
       });
       if (test.status === "ARCHIVED")
-        throw new Error("آزمون آرشیوشده قابل ویرایش نیست.");
+        throw new ConflictError("آزمون آرشیوشده قابل ویرایش نیست.");
       const sortOrder = id
         ? (await tx.placementQuestion.findUniqueOrThrow({ where: { id } }))
             .sortOrder
@@ -421,9 +413,7 @@ export async function savePlacementQuestionAction(
       redirectTo: `/admin/placement-tests/${testId}/questions/${saved.id}/edit`,
     };
   } catch (error) {
-    return fail(
-      error instanceof Error ? error.message : "ذخیره سؤال انجام نشد.",
-    );
+    return fail(actionErrorMessage(error, "ذخیره سؤال انجام نشد."));
   }
 }
 
@@ -495,7 +485,7 @@ export async function placementQuestionCommandAction(form: FormData) {
           data: { sortOrder: neighbor.sortOrder },
         });
       }
-    } else throw new Error("دستور سؤال معتبر نیست.");
+    } else throw new ValidationError("دستور سؤال معتبر نیست.");
     await tx.auditLog.create({
       data: {
         actorUserId: actor.userId,
@@ -520,7 +510,8 @@ export async function updatePlacementReviewStatusAction(form: FormData) {
     "REVIEWED",
     "FOLLOW_UP_REQUIRED",
   ]);
-  if (!allowed.has(status)) throw new Error("وضعیت بررسی معتبر نیست.");
+  if (!allowed.has(status))
+    throw new ValidationError("وضعیت بررسی معتبر نیست.");
   const { actor, requestId } = await context("placement_attempts.review");
   await getPrisma().$transaction(async (tx) => {
     const attempt = await tx.placementAttempt.findUniqueOrThrow({
@@ -538,7 +529,7 @@ export async function updatePlacementReviewStatusAction(form: FormData) {
       status !== attempt.reviewStatus &&
       !transitions[attempt.reviewStatus]?.includes(status)
     )
-      throw new Error("گذار وضعیت بررسی مجاز نیست.");
+      throw new ConflictError("گذار وضعیت بررسی مجاز نیست.");
     await tx.placementAttempt.update({
       where: { id: attemptId },
       data: {
@@ -568,7 +559,7 @@ export async function addPlacementReviewNoteAction(form: FormData) {
   const attemptId = String(form.get("attemptId"));
   const content = String(form.get("content") ?? "").trim();
   if (content.length < 2 || content.length > 4_000)
-    throw new Error("یادداشت باید بین ۲ و ۴۰۰۰ نویسه باشد.");
+    throw new ValidationError("یادداشت باید بین ۲ و ۴۰۰۰ نویسه باشد.");
   const { actor, requestId } = await context("placement_attempts.note");
   await getPrisma().$transaction(async (tx) => {
     const note = await tx.placementAttemptReviewNote.create({

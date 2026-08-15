@@ -135,7 +135,7 @@ test("learner account is private, responsive, accessible, and owner-scoped", asy
     await expect(page.getByText("محتوای خصوصی کاربر دیگر")).toHaveCount(0);
 
     await page.goto("/account/profile");
-    await expect(page.getByLabel("نام نمایشی")).toHaveValue(
+    await expect(page.getByRole("textbox", { name: "نام نمایشی" })).toHaveValue(
       `یادگیرنده ${suffix}`,
     );
     await expect(

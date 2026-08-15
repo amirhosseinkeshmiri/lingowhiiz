@@ -5,9 +5,10 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { requireAdminRoutePermission } from "@/features/authorization/application/guards";
-import { getEnvironment } from "@/config/env";
 import { getPrisma } from "@/server/database/prisma";
+import { actionErrorMessage } from "@/server/errors/action-error";
 import { resolveRequestId } from "@/server/security/request-id";
+import { assertSameOriginHeaders } from "@/server/security/same-origin";
 import { slugSchema } from "../domain/validation";
 import type { CatalogActionState } from "./actions";
 
@@ -34,9 +35,7 @@ export async function saveCategoryAction(
   try {
     const actor = await requireAdminRoutePermission("courses.edit");
     const incoming = await headers();
-    const origin = incoming.get("origin");
-    if (origin && new URL(origin).origin !== getEnvironment().appUrl.origin)
-      throw new Error("مبدأ درخواست معتبر نیست.");
+    assertSameOriginHeaders(incoming);
     const input = categorySchema.parse({
       id: String(form.get("id") ?? ""),
       key: form.get("key"),
@@ -84,8 +83,7 @@ export async function saveCategoryAction(
   } catch (error) {
     return {
       ok: false,
-      message:
-        error instanceof Error ? error.message : "ذخیره دسته‌بندی انجام نشد.",
+      message: actionErrorMessage(error, "ذخیره دسته‌بندی انجام نشد."),
     };
   }
 }

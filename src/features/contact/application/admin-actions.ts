@@ -3,12 +3,12 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 
-import { getEnvironment } from "@/config/env";
 import { requirePermission } from "@/features/authorization/application/guards";
 import { getPrisma } from "@/server/database/prisma";
-import { ValidationError } from "@/server/errors/app-error";
 import { normalizeError } from "@/server/errors/normalize-error";
+import { ValidationError } from "@/server/errors/app-error";
 import { resolveRequestId } from "@/server/security/request-id";
+import { assertSameOriginHeaders } from "@/server/security/same-origin";
 
 import { contactActorLabel } from "../domain/privacy";
 import {
@@ -33,9 +33,7 @@ const initialFailure = (error: unknown): ContactActionState => ({
 async function actionContext() {
   const actor = await requirePermission("contacts.update");
   const incoming = await headers();
-  const origin = incoming.get("origin");
-  if (origin && new URL(origin).origin !== getEnvironment().appUrl.origin)
-    throw new ValidationError("مبدأ درخواست معتبر نیست.");
+  assertSameOriginHeaders(incoming);
   const actorUser = await getPrisma().user.findUniqueOrThrow({
     where: { id: actor.userId },
     select: { phoneNumber: true, profile: { select: { displayName: true } } },
@@ -192,7 +190,9 @@ export async function assignContactAction(
           })
         : null;
       if (input.assignedToUserId && !next)
-        throw new Error("کارشناس انتخاب‌شده برای این درخواست مجاز نیست.");
+        throw new ValidationError(
+          "کارشناس انتخاب‌شده برای این درخواست مجاز نیست.",
+        );
       const previousLabel = current.assignedToUser
         ? (current.assignedToUser.profile?.displayName ??
           contactActorLabel(current.assignedToUser.phoneNumber))

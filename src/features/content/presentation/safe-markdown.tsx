@@ -3,6 +3,12 @@ import type { ReactNode } from "react";
 const inlinePattern = /(\*\*[^*\n]+\*\*|\*[^*\n]+\*|\[[^\]\n]+\]\([^\s)]+\))/g;
 
 export function safeContentUrl(value: string) {
+  if (
+    value.startsWith("//") ||
+    value.includes("\\") ||
+    /[\u0000-\u001f\u007f]/.test(value)
+  )
+    return null;
   try {
     const url = new URL(value, "https://lingowhiiz.invalid");
     if (!["http:", "https:", "mailto:", "tel:"].includes(url.protocol))

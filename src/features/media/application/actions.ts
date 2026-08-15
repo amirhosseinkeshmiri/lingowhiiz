@@ -6,7 +6,14 @@ import { revalidatePath } from "next/cache";
 import { getEnvironment } from "@/config/env";
 import { requireAdminRoutePermission } from "@/features/authorization/application/guards";
 import { getPrisma } from "@/server/database/prisma";
+import { actionErrorMessage } from "@/server/errors/action-error";
+import {
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+} from "@/server/errors/app-error";
 import { resolveRequestId } from "@/server/security/request-id";
+import { assertSameOriginHeaders } from "@/server/security/same-origin";
 
 import { mediaMetadataSchema, validateImageFile } from "../domain/media-policy";
 import { getMediaStorage } from "../infrastructure/storage";
@@ -20,9 +27,7 @@ async function secureContext(
     permission === "media.edit" ? "media.upload" : permission,
   );
   const incoming = await headers();
-  const origin = incoming.get("origin");
-  if (origin && new URL(origin).origin !== getEnvironment().appUrl.origin)
-    throw new Error("مبدأ درخواست معتبر نیست.");
+  assertSameOriginHeaders(incoming);
   return { actor, requestId: resolveRequestId(incoming.get("x-request-id")) };
 }
 
@@ -36,7 +41,8 @@ export async function uploadMediaAction(
   try {
     const { actor, requestId } = await secureContext("media.upload");
     const file = form.get("file");
-    if (!(file instanceof File)) throw new Error("فایل تصویر لازم است.");
+    if (!(file instanceof File))
+      throw new ValidationError("فایل تصویر لازم است.");
     const metadata = mediaMetadataSchema.parse({
       altText: String(form.get("altText") ?? ""),
       caption: String(form.get("caption") ?? ""),
@@ -92,7 +98,7 @@ export async function uploadMediaAction(
     }
     return {
       ok: false,
-      message: error instanceof Error ? error.message : "بارگذاری انجام نشد.",
+      message: actionErrorMessage(error, "بارگذاری انجام نشد."),
     };
   }
 }
@@ -138,7 +144,7 @@ export async function updateMediaAction(
   } catch (error) {
     return {
       ok: false,
-      message: error instanceof Error ? error.message : "ویرایش انجام نشد.",
+      message: actionErrorMessage(error, "ویرایش انجام نشد."),
     };
   }
 }
@@ -163,9 +169,9 @@ export async function deleteMediaAction(
         },
       },
     });
-    if (!asset) throw new Error("رسانه پیدا نشد.");
+    if (!asset) throw new NotFoundError("رسانه پیدا نشد.");
     if (Object.values(asset._count).some((count) => count > 0))
-      throw new Error("رسانه در حال استفاده است و قابل حذف نیست.");
+      throw new ConflictError("رسانه در حال استفاده است و قابل حذف نیست.");
     await getMediaStorage().delete(asset.storageKey);
     await getPrisma().$transaction([
       getPrisma().mediaAsset.delete({ where: { id } }),
@@ -185,7 +191,7 @@ export async function deleteMediaAction(
   } catch (error) {
     return {
       ok: false,
-      message: error instanceof Error ? error.message : "حذف انجام نشد.",
+      message: actionErrorMessage(error, "حذف انجام نشد."),
     };
   }
 }

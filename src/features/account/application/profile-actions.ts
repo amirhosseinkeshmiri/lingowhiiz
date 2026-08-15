@@ -3,12 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 
-import { getEnvironment } from "@/config/env";
 import { requireAuthenticatedUser } from "@/features/auth/application/session";
 import { getPrisma } from "@/server/database/prisma";
-import { ValidationError } from "@/server/errors/app-error";
 import { normalizeError } from "@/server/errors/normalize-error";
 import { resolveRequestId } from "@/server/security/request-id";
+import { assertSameOriginHeaders } from "@/server/security/same-origin";
 
 import { learnerProfileSchema } from "../domain/profile";
 
@@ -30,9 +29,7 @@ export async function updateLearnerProfileAction(
   try {
     const user = await requireAuthenticatedUser("/account/profile");
     const incoming = await headers();
-    const origin = incoming.get("origin");
-    if (origin && new URL(origin).origin !== getEnvironment().appUrl.origin)
-      throw new ValidationError("مبدأ درخواست معتبر نیست.");
+    assertSameOriginHeaders(incoming);
     const parsed = learnerProfileSchema.safeParse({
       displayName: formData.get("displayName"),
     });
