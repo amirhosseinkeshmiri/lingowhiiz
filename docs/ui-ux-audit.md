@@ -87,3 +87,9 @@ Public phase/roadmap language was replaced with truthful production-facing descr
 The learner dashboard uses a calm content hierarchy rather than admin metrics or generic SaaS cards. A compact mobile tab row becomes a restrained desktop sidebar, while the overview limits itself to real account identity, the latest placement state, result-derived published recommendations, and recent owned contacts. Histories remain readable card lists on narrow screens, every state has Persian text, and empty states lead only to implemented actions.
 
 The account composition preserves the Phase 11.5 token, contrast, focus, action-size, error, RTL, reduced-motion, and responsive rules. It adds no decorative gradients, charts, fake analytics, gamification, remote assets, or unsupported student features. Private failure states do not expose technical details, and independent overview widgets can fail without erasing the rest of the account context.
+
+## Phase 15 accessibility and performance verification
+
+The release hardening pass preserves Server Components as the default and adds no client runtime, third-party script, font, or UI dependency. Public metadata and JSON-LD are server rendered. Published dynamic data retains bounded queries and the existing five-minute data cache; private and session-aware data remains uncached. Branch imagery now supplies a responsive source-size hint.
+
+Inactive and ellipsis pagination states are rendered as noninteractive text instead of links with no destination. The existing semantic landmarks, one-page-heading hierarchy, native FAQ disclosure and form controls, visible focus, 44px targets, status/error announcements, reduced motion, RTL/bidi handling, and 320–1440px reflow remain the baseline. Production Chromium inspection found no representative overflow, console error, hydration warning, or unnamed tested control. Automated evidence does not replace a Phase 16 manual screen-reader, contrast, and supported Lighthouse pass.

@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Breadcrumbs, StructuredData } from "@/components/public";
 import { getPublicEnvironment } from "@/config/env";
+import { createPublicMetadata } from "@/config/metadata";
 import { getPublishedInstructor } from "@/features/catalog/infrastructure/queries";
 import { cachePublicData } from "@/server/cache/public-data";
 import "../../catalog.css";
@@ -19,16 +21,14 @@ export async function generateMetadata({
   const { slug } = await params;
   const item = await getCachedPublishedInstructor(slug);
   if (!item) return { title: "مدرس پیدا نشد", robots: { index: false } };
-  return {
+  return createPublicMetadata({
     title: item.seoTitle ?? item.displayName,
-    description: item.seoDescription ?? item.shortBio ?? undefined,
-    alternates: {
-      canonical: new URL(
-        `/instructors/${item.slug}`,
-        getPublicEnvironment().appUrl,
-      ),
-    },
-  };
+    description:
+      item.seoDescription ??
+      item.shortBio ??
+      `پروفایل منتشرشدهٔ ${item.displayName} در لینگوویز.`,
+    path: `/instructors/${item.slug}`,
+  });
 }
 export default async function InstructorDetail({
   params,
@@ -38,12 +38,31 @@ export default async function InstructorDetail({
   const { slug } = await params;
   const item = await getCachedPublishedInstructor(slug);
   if (!item) notFound();
+  const canonical = new URL(
+    `/instructors/${item.slug}`,
+    getPublicEnvironment().appUrl,
+  ).href;
   return (
     <article className="catalog-detail ui-container">
-      <nav aria-label="مسیر صفحه">
-        <Link href="/">خانه</Link> / <Link href="/instructors">مدرس‌ها</Link> /{" "}
-        <span aria-current="page">{item.displayName}</span>
-      </nav>
+      <StructuredData
+        data={{
+          "@context": "https://schema.org",
+          "@type": "Person",
+          name: item.displayName,
+          description: item.shortBio ?? item.biography ?? undefined,
+          url: canonical,
+        }}
+      />
+      <Breadcrumbs
+        items={[
+          { label: "خانه", href: "/" },
+          { label: "مدرس‌ها", href: "/instructors" },
+          {
+            label: item.displayName,
+            href: `/instructors/${item.slug}`,
+          },
+        ]}
+      />
       <header className="catalog-detail__hero">
         <div>
           <p className="home-eyebrow">مدرس لینگوویز</p>

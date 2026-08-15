@@ -17,23 +17,19 @@ export function Pagination({
   };
   return (
     <nav className="catalog-pagination" aria-label="صفحه‌بندی">
-      <Link
-        aria-disabled={page <= 1}
-        tabIndex={page <= 1 ? -1 : undefined}
-        href={href(Math.max(1, page - 1))}
-      >
-        صفحه قبل
-      </Link>
-      <span>
+      {page <= 1 ? (
+        <span className="pagination-disabled">صفحه قبل</span>
+      ) : (
+        <Link href={href(page - 1)}>صفحه قبل</Link>
+      )}
+      <span aria-current="page">
         صفحه {page} از {pageCount}
       </span>
-      <Link
-        aria-disabled={page >= pageCount}
-        tabIndex={page >= pageCount ? -1 : undefined}
-        href={href(Math.min(pageCount, page + 1))}
-      >
-        صفحه بعد
-      </Link>
+      {page >= pageCount ? (
+        <span className="pagination-disabled">صفحه بعد</span>
+      ) : (
+        <Link href={href(page + 1)}>صفحه بعد</Link>
+      )}
     </nav>
   );
 }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
-import { Breadcrumbs } from "@/components/public";
-import { getPublicEnvironment } from "@/config/env";
+import { Breadcrumbs, StructuredData } from "@/components/public";
+import { createPublicMetadata } from "@/config/metadata";
 import { getPublishedFaqItems } from "@/features/content/infrastructure/queries";
 import { cachePublicData } from "@/server/cache/public-data";
 
@@ -12,11 +12,11 @@ const getCachedPublishedFaqItems = cachePublicData(
 export const dynamic = "force-dynamic";
 
 export function generateMetadata(): Metadata {
-  return {
+  return createPublicMetadata({
     title: "پرسش‌های متداول",
     description: "پاسخ‌های رسمی و منتشرشدهٔ لینگوویز به پرسش‌های متداول.",
-    alternates: { canonical: new URL("/faq", getPublicEnvironment().appUrl) },
-  };
+    path: "/faq",
+  });
 }
 
 export default async function FaqPage() {
@@ -24,8 +24,24 @@ export default async function FaqPage() {
   return (
     <div className="content-page ui-container">
       <Breadcrumbs
-        items={[{ label: "خانه", href: "/" }, { label: "پرسش‌های متداول" }]}
+        items={[
+          { label: "خانه", href: "/" },
+          { label: "پرسش‌های متداول", href: "/faq" },
+        ]}
       />
+      {items.length ? (
+        <StructuredData
+          data={{
+            "@context": "https://schema.org",
+            "@type": "FAQPage",
+            mainEntity: items.map((item) => ({
+              "@type": "Question",
+              name: item.question,
+              acceptedAnswer: { "@type": "Answer", text: item.answer },
+            })),
+          }}
+        />
+      ) : null}
       <header className="content-hero">
         <p className="home-eyebrow">راهنمای لینگوویز</p>
         <h1>پرسش‌های متداول</h1>

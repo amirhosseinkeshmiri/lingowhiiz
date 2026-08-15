@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { Breadcrumbs } from "@/components/public";
+import { Breadcrumbs, StructuredData } from "@/components/public";
 import { officialBrand } from "@/config/brand";
 import { getPublicEnvironment } from "@/config/env";
 import { deriveBlogMetadata } from "@/features/content/domain/validation";
@@ -45,6 +45,11 @@ export async function generateMetadata({
       publishedTime: post.publishedAt?.toISOString(),
       modifiedTime: post.updatedAt.toISOString(),
     },
+    twitter: {
+      card: "summary",
+      title: meta.title,
+      description: meta.description,
+    },
   };
 }
 
@@ -56,13 +61,32 @@ export default async function BlogPostPage({
   const { slug } = await params;
   const post = await getCachedPublishedBlogPost(slug);
   if (!post) notFound();
+  const canonical = new URL(`/blog/${post.slug}`, getPublicEnvironment().appUrl)
+    .href;
+  const metadata = deriveBlogMetadata(post);
   return (
     <article className="content-article ui-container">
+      <StructuredData
+        data={{
+          "@context": "https://schema.org",
+          "@type": "BlogPosting",
+          headline: post.title,
+          description: metadata.description,
+          datePublished: post.publishedAt?.toISOString(),
+          dateModified: post.updatedAt.toISOString(),
+          mainEntityOfPage: canonical,
+          publisher: {
+            "@type": "EducationalOrganization",
+            name: officialBrand.persianName,
+            alternateName: officialBrand.englishName,
+          },
+        }}
+      />
       <Breadcrumbs
         items={[
           { label: "خانه", href: "/" },
           { label: "مجله", href: "/blog" },
-          { label: post.title },
+          { label: post.title, href: `/blog/${post.slug}` },
         ]}
       />
       <header>

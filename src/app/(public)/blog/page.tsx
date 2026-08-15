@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Breadcrumbs } from "@/components/public";
-import { getPublicEnvironment } from "@/config/env";
+import { createPublicMetadata } from "@/config/metadata";
 import {
   publicBlogFilterSchema,
   parseContentSearchParams,
@@ -18,13 +18,29 @@ const getCachedPublishedBlogPosts = cachePublicData(
 );
 export const dynamic = "force-dynamic";
 
-export function generateMetadata(): Metadata {
-  return {
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const raw = parseContentSearchParams(await searchParams);
+  const filters = publicBlogFilterSchema.parse(raw);
+  const knownKeys = new Set(["category", "page"]);
+  const hasUnknownParameter = Object.keys(raw).some(
+    (key) => !knownKeys.has(key),
+  );
+  const filtered = Boolean(filters.category) || hasUnknownParameter;
+  const path =
+    filters.page > 1 && !filtered
+      ? (`/blog?page=${filters.page}` as const)
+      : "/blog";
+  return createPublicMetadata({
     title: "مجلهٔ آموزشی",
     description:
       "مقاله‌های آموزشی منتشرشدهٔ لینگوویز دربارهٔ یادگیری و کاربرد زبان.",
-    alternates: { canonical: new URL("/blog", getPublicEnvironment().appUrl) },
-  };
+    path,
+    ...(filtered ? { robots: { index: false, follow: true } } : {}),
+  });
 }
 
 export default async function BlogPage({
@@ -42,7 +58,12 @@ export default async function BlogPage({
   };
   return (
     <div className="content-page ui-container">
-      <Breadcrumbs items={[{ label: "خانه", href: "/" }, { label: "مجله" }]} />
+      <Breadcrumbs
+        items={[
+          { label: "خانه", href: "/" },
+          { label: "مجله", href: "/blog" },
+        ]}
+      />
       <header className="content-hero">
         <p className="home-eyebrow">مجلهٔ لینگوویز</p>
         <h1>مقاله‌های آموزشی</h1>
@@ -97,24 +118,20 @@ export default async function BlogPage({
       )}
       {result.pageCount > 1 ? (
         <nav className="content-pagination" aria-label="صفحه‌بندی مقاله‌ها">
-          <Link
-            href={pageHref(result.page - 1)}
-            aria-disabled={result.page <= 1}
-            tabIndex={result.page <= 1 ? -1 : undefined}
-          >
-            صفحه قبل
-          </Link>
-          <span>
+          {result.page <= 1 ? (
+            <span className="pagination-disabled">صفحه قبل</span>
+          ) : (
+            <Link href={pageHref(result.page - 1)}>صفحه قبل</Link>
+          )}
+          <span aria-current="page">
             صفحه {result.page.toLocaleString("fa-IR")} از{" "}
             {result.pageCount.toLocaleString("fa-IR")}
           </span>
-          <Link
-            href={pageHref(result.page + 1)}
-            aria-disabled={result.page >= result.pageCount}
-            tabIndex={result.page >= result.pageCount ? -1 : undefined}
-          >
-            صفحه بعد
-          </Link>
+          {result.page >= result.pageCount ? (
+            <span className="pagination-disabled">صفحه بعد</span>
+          ) : (
+            <Link href={pageHref(result.page + 1)}>صفحه بعد</Link>
+          )}
         </nav>
       ) : null}
     </div>

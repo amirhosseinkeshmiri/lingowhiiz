@@ -6,6 +6,7 @@ import { assertDisposableTestDatabase } from "@/server/database/database-url";
 import {
   getPublishedBlogPost,
   getPublishedBlogPosts,
+  getPublishedBlogSitemapRecords,
   getPublishedFaqItems,
   getPublishedTestimonials,
 } from "../infrastructure/queries";
@@ -115,6 +116,13 @@ describe("public content persistence", () => {
       getPublishedBlogPost("phase13-published"),
     ).resolves.toMatchObject({ slug: "phase13-published" });
     await expect(getPublishedBlogPost("phase13-draft")).resolves.toBeNull();
+    const sitemapRecords = await getPublishedBlogSitemapRecords();
+    expect(
+      sitemapRecords.some((item) => item.slug === "phase13-published"),
+    ).toBe(true);
+    expect(sitemapRecords.some((item) => item.slug === "phase13-draft")).toBe(
+      false,
+    );
   });
 
   it("orders FAQ and testimonials deterministically without draft leakage", async () => {

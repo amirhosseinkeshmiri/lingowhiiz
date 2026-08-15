@@ -1,6 +1,14 @@
+import type { Metadata } from "next";
+
 import { publicRoutes } from "@/config/public-site";
 import { LoginForm } from "@/features/auth/presentation/login-form";
-export const metadata = { title: publicRoutes.login.label };
+
+export const metadata: Metadata = {
+  title: publicRoutes.login.label,
+  description: publicRoutes.login.description,
+  robots: { index: false, follow: false, noarchive: true, nosnippet: true },
+};
+
 export default async function Page({
   searchParams,
 }: {

@@ -143,6 +143,12 @@ test("published content is safe and content management remains permission guarde
       page.locator("script").filter({ hasText: "alert(1)" }),
     ).toHaveCount(0);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    const blogSchemas = await page
+      .locator('script[type="application/ld+json"]')
+      .allTextContents();
+    expect(blogSchemas.map((value) => JSON.parse(value)["@type"])).toEqual(
+      expect.arrayContaining(["BlogPosting", "BreadcrumbList"]),
+    );
     if ((testInfo.project.use.viewport?.width ?? 0) === 1280) {
       await page.setViewportSize({ width: 640, height: 400 });
       const zoomMetrics = await page.evaluate(() => ({
@@ -159,6 +165,12 @@ test("published content is safe and content management remains permission guarde
       page.getByRole("heading", { name: "صفحه پیدا نشد" }),
     ).toBeVisible();
     await page.goto("/faq");
+    const faqSchemas = await page
+      .locator('script[type="application/ld+json"]')
+      .allTextContents();
+    expect(faqSchemas.map((value) => JSON.parse(value)["@type"])).toEqual(
+      expect.arrayContaining(["FAQPage", "BreadcrumbList"]),
+    );
     const summary = page
       .locator("summary")
       .filter({ hasText: /phase13-e2e-faq-20[1-9]/ })

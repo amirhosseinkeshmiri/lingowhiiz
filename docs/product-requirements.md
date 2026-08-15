@@ -76,3 +76,7 @@ Phase 12 delivers the first private learner dashboard using the existing owned p
 ## Phase 13 content delivery
 
 Phase 13 delivers persisted Blog, FAQ, and Testimonial management with draft/published/archive states, authorized admin workflows, audit events, public-only queries, deterministic pagination/ordering, safe limited-Markdown articles, canonical metadata, published blog sitemap records, native FAQ disclosure, and bounded homepage integration. No article, FAQ, or testimonial data is seeded because the canonical source supplies no approved records. Resources, Events, public author profiles, ratings/comments, advanced taxonomy, preview tokens, and production media remain deferred. See `docs/phase-13-content-management.md`.
+
+## Phase 15 release-quality contract
+
+Important public pages expose route-correct titles, descriptions, absolute canonicals, Open Graph/Twitter metadata, and only evidence-backed structured data. Filter/search combinations do not create indexable duplicates; private, administrative, authentication, API, design-system, and private placement routes are excluded from indexing and the sitemap. Published database reads may use the existing five-minute data cache, while private/session-aware reads remain uncached. Server Components remain the default, production client JavaScript must not grow without an interaction need, and accessible pagination, landmarks, forms, keyboard/focus behavior, RTL reflow, reduced motion, and responsive media remain release requirements. See `docs/phase-15-performance-seo-accessibility.md`.

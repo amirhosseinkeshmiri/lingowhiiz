@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Breadcrumbs } from "@/components/public";
+import { createPublicMetadata } from "@/config/metadata";
 import { getCurrentUser } from "@/features/auth/application/session";
 import { getPublishedContactCourses } from "@/features/contact/infrastructure/queries";
 import { ContactForm } from "@/features/contact/presentation/contact-form";
@@ -10,11 +11,14 @@ import { getPrisma } from "@/server/database/prisma";
 import "../catalog.css";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = {
-  title: "ارتباط با لینگوویز",
-  description: "ارسال امن درخواست درباره دوره‌ها، تعیین سطح و خدمات لینگوویز.",
-  alternates: { canonical: "/contact" },
-};
+export function generateMetadata(): Metadata {
+  return createPublicMetadata({
+    title: "ارتباط با لینگوویز",
+    description:
+      "ارسال امن درخواست درباره دوره‌ها، تعیین سطح و خدمات لینگوویز.",
+    path: "/contact",
+  });
+}
 
 export default async function Page({
   searchParams,
@@ -52,7 +56,10 @@ export default async function Page({
   return (
     <div className="contact-page ui-container">
       <Breadcrumbs
-        items={[{ label: "صفحه اصلی", href: "/" }, { label: "ارتباط با ما" }]}
+        items={[
+          { label: "صفحه اصلی", href: "/" },
+          { label: "ارتباط با ما", href: "/contact" },
+        ]}
       />
       <header className="contact-hero">
         <p className="home-eyebrow">ارتباط با لینگوویز</p>

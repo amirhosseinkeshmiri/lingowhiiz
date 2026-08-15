@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { Breadcrumbs } from "@/components/public";
 import { officialBrand } from "@/config/brand";
 import { getPublicEnvironment } from "@/config/env";
 import { getPublishedCourse } from "@/features/catalog/infrastructure/queries";
@@ -68,6 +69,12 @@ export async function generateMetadata({
           }
         : {}),
     },
+    twitter: {
+      card: "summary",
+      title: course.seoTitle ?? course.title,
+      description:
+        course.seoDescription ?? course.shortDescription ?? undefined,
+    },
   };
 }
 
@@ -105,10 +112,13 @@ export default async function CourseDetailPage({
           __html: JSON.stringify(schema).replace(/</g, "\\u003c"),
         }}
       />
-      <nav aria-label="مسیر صفحه">
-        <Link href="/">خانه</Link> / <Link href="/courses">دوره‌ها</Link> /{" "}
-        <span aria-current="page">{course.title}</span>
-      </nav>
+      <Breadcrumbs
+        items={[
+          { label: "خانه", href: "/" },
+          { label: "دوره‌ها", href: "/courses" },
+          { label: course.title, href: `/courses/${course.slug}` },
+        ]}
+      />
       <header className="catalog-detail__hero">
         <div>
           <p className="home-eyebrow">{course.category.title}</p>

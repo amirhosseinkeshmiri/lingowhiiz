@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { getPublicEnvironment } from "@/config/env";
+import { createPublicMetadata } from "@/config/metadata";
 import { getPublishedBranches } from "@/features/catalog/infrastructure/queries";
 import { cachePublicData } from "@/server/cache/public-data";
 import "../catalog.css";
@@ -11,13 +11,11 @@ const getCachedPublishedBranches = cachePublicData(
 );
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
-  return {
+  return createPublicMetadata({
     title: "شعب لینگوویز",
     description: "اطلاعات تأییدشده شعب منتشرشده لینگوویز.",
-    alternates: {
-      canonical: new URL("/branches", getPublicEnvironment().appUrl),
-    },
-  };
+    path: "/branches",
+  });
 }
 export default async function BranchesPage() {
   const branches = await getCachedPublishedBranches();
@@ -37,6 +35,7 @@ export default async function BranchesPage() {
                   src={branch.coverMedia.publicUrl}
                   width={branch.coverMedia.width}
                   height={branch.coverMedia.height}
+                  sizes="(max-width: 48rem) 100vw, 33vw"
                   alt={
                     branch.coverMedia.isDecorative
                       ? ""

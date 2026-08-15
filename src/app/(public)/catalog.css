@@ -171,8 +171,7 @@
   gap: var(--space-5);
   margin-block-start: var(--space-8);
 }
-.catalog-pagination a[aria-disabled="true"] {
-  pointer-events: none;
+.catalog-pagination .pagination-disabled {
   opacity: 0.5;
 }
 @media (min-width: 48rem) {

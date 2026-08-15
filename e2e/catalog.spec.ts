@@ -27,10 +27,13 @@ test("published catalog records are filterable while drafts stay private", async
 }, testInfo) => {
   const prisma = database();
   const suffix = testInfo.project.name.replace(/[^a-z0-9]/g, "-");
-  const categorySlug = `e2e-category-${suffix}`;
-  const instructorSlug = `e2e-instructor-${suffix}`;
-  const publishedSlug = `e2e-online-course-${suffix}`;
-  const draftSlug = `e2e-draft-course-${suffix}`;
+  const fixtureSuffix = `${suffix}-${testInfo.workerIndex}-${Date.now()}`;
+  const categorySlug = `e2e-category-${fixtureSuffix}`;
+  const instructorSlug = `e2e-instructor-${fixtureSuffix}`;
+  const publishedSlug = `e2e-online-course-${fixtureSuffix}`;
+  const draftSlug = `e2e-draft-course-${fixtureSuffix}`;
+  const publishedSearch = `آنلاین آزمون ${fixtureSuffix}`;
+  const draftSearch = `پیش‌نویس آزمون ${fixtureSuffix}`;
   const category = await prisma.courseCategory.create({
     data: {
       key: categorySlug,
@@ -54,7 +57,7 @@ test("published catalog records are filterable while drafts stay private", async
   const published = await prisma.course.create({
     data: {
       categoryId: category.id,
-      title: "دوره آنلاین آزمون ایزوله",
+      title: `دوره ${publishedSearch}`,
       slug: publishedSlug,
       shortDescription: "توضیح کوتاه آزمون",
       fullDescription: "توضیح کامل مخصوص آزمون مرورگر",
@@ -74,14 +77,18 @@ test("published catalog records are filterable while drafts stay private", async
   const draft = await prisma.course.create({
     data: {
       categoryId: category.id,
-      title: "دوره پیش‌نویس آزمون",
+      title: `دوره ${draftSearch}`,
       slug: draftSlug,
       modes: { create: { mode: "IN_PERSON" } },
     },
   });
   try {
     await page.goto(
-      `/courses?mode=ONLINE&q=${encodeURIComponent("آنلاین آزمون")}`,
+      `/courses?mode=ONLINE&q=${encodeURIComponent(publishedSearch)}`,
+    );
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+      "content",
+      /noindex/,
     );
     await expect(
       page.getByRole("link", { name: published.title }),
@@ -97,6 +104,12 @@ test("published catalog records are filterable while drafts stay private", async
       page.getByRole("link", { name: instructor.displayName }),
     ).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    const schemas = await page
+      .locator('script[type="application/ld+json"]')
+      .allTextContents();
+    expect(schemas.map((value) => JSON.parse(value)["@type"])).toEqual(
+      expect.arrayContaining(["Course", "BreadcrumbList"]),
+    );
     expect(
       await page.evaluate(
         () =>
@@ -105,11 +118,9 @@ test("published catalog records are filterable while drafts stay private", async
       ),
     ).toBe(false);
 
-    await page.goto(`/online-courses?q=${encodeURIComponent("آنلاین آزمون")}`);
+    await page.goto(`/online-courses?q=${encodeURIComponent(publishedSearch)}`);
     await expect(page.getByText(published.title)).toBeVisible();
-    await page.goto(
-      `/in-person-courses?q=${encodeURIComponent("پیش‌نویس آزمون")}`,
-    );
+    await page.goto(`/in-person-courses?q=${encodeURIComponent(draftSearch)}`);
     await expect(page.getByText(draft.title)).toHaveCount(0);
     await page.goto(`/courses/${draftSlug}`);
     await expect(page).toHaveTitle(/پیدا نشد/);

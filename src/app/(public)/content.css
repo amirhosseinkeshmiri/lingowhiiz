@@ -63,9 +63,12 @@
 .content-pagination {
   justify-content: center;
 }
-.content-pagination a[aria-disabled="true"] {
+.content-pagination .pagination-disabled {
+  display: inline-flex;
+  min-block-size: 2.75rem;
+  align-items: center;
+  padding-inline: var(--space-4);
   opacity: 0.45;
-  pointer-events: none;
 }
 .content-article {
   max-inline-size: 54rem;

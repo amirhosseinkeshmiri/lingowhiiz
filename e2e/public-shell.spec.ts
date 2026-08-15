@@ -84,6 +84,39 @@ test("renders only official brand names and metadata", async ({ page }) => {
   expect(visibleText).not.toMatch(/Lingowhiz|Lingowiz|لینگوهویز/);
 });
 
+test("publishes consistent crawl and social metadata", async ({
+  page,
+  request,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== "desktop-1280",
+    "Metadata semantics are viewport-independent.",
+  );
+  await page.goto("/about");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    "href",
+    "http://127.0.0.1:3000/about",
+  );
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+    "content",
+    "دربارهٔ ما",
+  );
+
+  await page.goto("/login?returnTo=%2Fadmin");
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+    "content",
+    /noindex/,
+  );
+
+  const robots = await (await request.get("/robots.txt")).text();
+  expect(robots).toContain("Disallow: /admin");
+  expect(robots).toContain("Sitemap: http://127.0.0.1:3000/sitemap.xml");
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  expect(sitemap).toContain("http://127.0.0.1:3000/placement-test");
+  expect(sitemap).not.toContain("/account");
+  expect(sitemap).not.toContain("/admin");
+});
+
 test("mobile menu traps focus, closes with Escape, and restores focus", async ({
   page,
 }) => {

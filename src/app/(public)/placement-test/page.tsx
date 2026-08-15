@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 
-import { getPublicEnvironment } from "@/config/env";
+import { createPublicMetadata } from "@/config/metadata";
 import { publicRoutes } from "@/config/public-site";
 import { getPublishedPlacementIntroductions } from "@/features/placement/infrastructure/learner-queries";
 import { cachePublicData } from "@/server/cache/public-data";
@@ -14,13 +14,11 @@ const getCachedPublishedPlacementIntroductions = cachePublicData(
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return {
+  return createPublicMetadata({
     title: publicRoutes.placementTest.label,
     description: publicRoutes.placementTest.description,
-    alternates: {
-      canonical: new URL("/placement-test", getPublicEnvironment().appUrl),
-    },
-  };
+    path: "/placement-test",
+  });
 }
 
 export default async function Page() {
