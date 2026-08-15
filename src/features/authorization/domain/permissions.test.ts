@@ -48,6 +48,11 @@ describe("authorization policy", () => {
     expect(roleRegistry.content_editor.permissions).not.toContain(
       "placement_attempts.view",
     );
+    expect(roleRegistry.content_editor.permissions).toContain("content.view");
+    expect(roleRegistry.content_editor.permissions).toContain("content.edit");
+    expect(roleRegistry.content_editor.permissions).not.toContain(
+      "roles.manage",
+    );
     expect(roleRegistry.support_agent.permissions).not.toContain(
       "placement_attempts.view",
     );

@@ -32,17 +32,18 @@ The latest brand decision overrides obsolete source/repository spelling: English
 
 ## Phase mapping
 
-| Requirement                                                                           | Placement                                                                      |
-| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Homepage and final About narrative                                                    | Phase 7; managed later in Phase 13 where appropriate                           |
-| Courses/categories/details/filtering, teachers, corporate training discoverability    | Phase 8                                                                        |
-| Placement authoring                                                                   | Phase 9                                                                        |
-| Online placement, speaking booking, writing test, results                             | Phase 10, with booking/writing treated as explicit sub-surfaces                |
-| Contact form and verified channels                                                    | Phase 11                                                                       |
-| Student portal                                                                        | Phase 12                                                                       |
-| Blog, FAQ, resources, events, structured service pages, optional newsletter/Instagram | Phase 13, gated by content/privacy/provider decisions                          |
-| Legal pages                                                                           | Phase 13 drafting and Phase 15 release/SEO/accessibility review                |
-| Payment, teacher portal, online classroom, online chat                                | Dedicated later phase or post-MVP after product/security architecture approval |
+| Requirement                                                                        | Placement                                                                      |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Homepage and final About narrative                                                 | Phase 7; managed later in Phase 13 where appropriate                           |
+| Courses/categories/details/filtering, teachers, corporate training discoverability | Phase 8                                                                        |
+| Placement authoring                                                                | Phase 9                                                                        |
+| Online placement, speaking booking, writing test, results                          | Phase 10, with booking/writing treated as explicit sub-surfaces                |
+| Contact form and verified channels                                                 | Phase 11                                                                       |
+| Student portal                                                                     | Phase 12                                                                       |
+| Blog, FAQ, testimonials                                                            | Phase 13, with publication/privacy controls                                    |
+| Resources, events, structured service pages, optional newsletter/Instagram         | Deferred after Phase 13 pending specific content/provider requirements         |
+| Legal pages                                                                        | Phase 13 drafting and Phase 15 release/SEO/accessibility review                |
+| Payment, teacher portal, online classroom, online chat                             | Dedicated later phase or post-MVP after product/security architecture approval |
 
 The phase order is unchanged. Source items absent from the original roadmap are now recorded rather than prematurely implemented.
 
@@ -71,3 +72,7 @@ Phase 10 delivers authenticated start/resume, immutable-version delivery, persis
 Phase 11 delivers a truthful Persian contact page and a persisted guest/authenticated support workflow with canonical mobile normalization, optional email/published course, source/UTM capture, layered rate-limit/honeypot/deduplication controls, explicit status/priority/assignment, append-only notes and histories, permission-filtered administration/dashboard metrics, and bounded audited CSV export. Direct phone/address/map/Bale/Telegram/Instagram/email/hours remain omitted because no verified values exist. Marketing/newsletter consent, messaging providers, attachments, generic CRM, and student-visible contact history remain deferred.
 
 Phase 12 delivers the first private learner dashboard using the existing owned profile, placement results and authenticated contact relationships. It provides a real-data overview, paginated placement and contact history, canonical secure result links, published result-derived recommendations, a strictly bounded display-name edit, read-only phone identity, responsive account navigation, and session logout. Course enrollment/My Courses, saved courses, payments, grades, attendance, certificates, notifications, and messaging remain deferred until approved domains and policies exist.
+
+## Phase 13 content delivery
+
+Phase 13 delivers persisted Blog, FAQ, and Testimonial management with draft/published/archive states, authorized admin workflows, audit events, public-only queries, deterministic pagination/ordering, safe limited-Markdown articles, canonical metadata, published blog sitemap records, native FAQ disclosure, and bounded homepage integration. No article, FAQ, or testimonial data is seeded because the canonical source supplies no approved records. Resources, Events, public author profiles, ratings/comments, advanced taxonomy, preview tokens, and production media remain deferred. See `docs/phase-13-content-management.md`.

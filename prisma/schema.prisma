@@ -1104,3 +1104,50 @@ model CourseGalleryItem {
   @@index([courseId, sortOrder], map: "course_gallery_course_sort_order_idx")
   @@map("course_gallery_items")
 }
+
+model BlogPost {
+  id             String            @id @default(uuid()) @db.Uuid
+  slug           String            @unique @db.VarChar(120)
+  title          String            @db.VarChar(180)
+  excerpt        String            @db.VarChar(420)
+  body           String
+  category       String?           @db.VarChar(40)
+  status         PublicationStatus @default(DRAFT)
+  publishedAt    DateTime?         @db.Timestamptz(3)
+  seoTitle       String?           @db.VarChar(70)
+  seoDescription String?           @db.VarChar(170)
+  createdAt      DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime          @updatedAt @db.Timestamptz(3)
+
+  @@index([status, publishedAt, id], map: "blog_posts_status_published_at_idx")
+  @@index([category, status, publishedAt], map: "blog_posts_category_status_published_idx")
+  @@map("blog_posts")
+}
+
+model FaqItem {
+  id        String            @id @default(uuid()) @db.Uuid
+  question  String            @db.VarChar(240)
+  answer    String            @db.VarChar(4000)
+  status    PublicationStatus @default(DRAFT)
+  sortOrder Int               @default(0)
+  createdAt DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime          @updatedAt @db.Timestamptz(3)
+
+  @@index([status, sortOrder, id], map: "faq_items_status_sort_order_idx")
+  @@map("faq_items")
+}
+
+model Testimonial {
+  id          String            @id @default(uuid()) @db.Uuid
+  quote       String            @db.VarChar(1200)
+  displayName String?           @db.VarChar(120)
+  context     String?           @db.VarChar(180)
+  status      PublicationStatus @default(DRAFT)
+  sortOrder   Int               @default(0)
+  occurredAt  DateTime?         @db.Date
+  createdAt   DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime          @updatedAt @db.Timestamptz(3)
+
+  @@index([status, sortOrder, id], map: "testimonials_status_sort_order_idx")
+  @@map("testimonials")
+}

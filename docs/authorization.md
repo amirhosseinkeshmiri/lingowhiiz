@@ -55,6 +55,10 @@ The synchronized registry contains 34 permissions. Placement managers receive te
 
 Phase 10 learner access uses object ownership rather than RBAC: attempt, result, and history queries derive the user from the session and hide other users’ opaque IDs. Administrative access retains the separate Phase 9 permissions.
 
+## Phase 13 content permissions
+
+Phase 13 reuses `content.view` and `content.edit`; no new permission keys or seed grants are introduced. `content.view` protects the Content landing page and all Blog/FAQ/Testimonial lists. `content.edit` protects every create/edit route and server mutation, including publish, unpublish, archive, and numeric reorder operations. The existing `content_editor` role has both permissions and `dashboard.view`, so it can manage these domains without receiving role management, audit-log access, contact workflow, placement management, settings, or super-administrator capabilities. Students have neither content permission. Administrators and super administrators retain their established full-registry behavior.
+
 ## Phase 11 contact permissions
 
 Phase 11 reuses the existing `contacts.view`, `contacts.update`, and `contacts.export` permissions. Support agents can list/detail, change workflow/priority/assignment, and add append-only notes, but cannot export. Content editors and placement-test managers receive no contact access. Staff retains view/update compatibility; administrators and super administrators inherit all three. Assignment targets must be active users who currently resolve `contacts.update`. Navigation and dashboard contact metrics are filtered by `contacts.view`; list/detail routes and every mutation/export repeat server authorization even when links are hidden.

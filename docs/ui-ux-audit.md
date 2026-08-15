@@ -66,6 +66,10 @@ The canonical Word source now defines the future homepage hierarchy, About narra
 
 The homepage uses a Persian-first conversion hierarchy, restrained navy/yellow surfaces, fluid grids, and a CSS-only language motif because approved production media is unavailable. Numeric social proof, testimonials, people cards, article cards, video controls, and social feeds are omitted rather than simulated. The existing header/footer remain the navigation frame, and the homepage adds no client runtime.
 
+## Phase 13 public content composition
+
+The Magazine placeholder is replaced by a server-rendered published-only grid with category chips, truthful empty state, and bounded pagination. Article detail uses a comfortable reading measure, Persian line height, breadcrumb, semantic article heading hierarchy, logical spacing, and no content client JavaScript. FAQ uses native keyboard-operable disclosure with a 52px minimum summary target and visible focus. Published testimonials use `blockquote`/`cite`, no ratings or carousel, and the homepage section is absent when empty. Admin content lists/editors reuse the Phase 11.5 card, status, field, sticky-action, loading, error, and responsive navigation language.
+
 ## Phase 11.5 product-wide refinement
 
 The implementation was re-audited after the Runflare compatibility work, using the canonical product source, official brand decisions, this audit, the design-system documents, and the implemented public, learner, and administrative routes. Security, privacy, data integrity, and accessibility remained higher precedence than visual preference.

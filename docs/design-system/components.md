@@ -59,3 +59,7 @@ The documented z-index scale is base 0, sticky 10, dropdown 20, drawer 30, backd
 ## Learner-account composition
 
 Phase 12 composes existing buttons, inputs, alerts, badges, empty/error states, and skeletons into a private learner shell. On mobile, account links form a labelled horizontally scrollable tab row with 44px targets and `aria-current`; from 1024px the same semantic list becomes a restrained sidebar. Private histories use responsive list cards instead of data tables, text accompanies every status, and mixed phone/level content is directionally isolated. This is a route-level composition pattern, not a new domain-neutral primitive.
+
+## Content composition
+
+Phase 13 composes existing container, breadcrumb, button, input, textarea, select, status-chip, card, empty-state, pagination, loading, and error patterns. Article typography uses a 54rem maximum reading measure and logical RTL spacing. Category and pagination links retain 44px targets. FAQ disclosure uses native `details`/`summary`, visible focus, and no animation dependency. Testimonials use semantic quotation markup without decorative ratings, carousel controls, or invented identity fields. These are domain compositions rather than new global primitives.

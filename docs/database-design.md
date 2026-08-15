@@ -260,3 +260,9 @@ There is no normal hard-delete UI. Archive preserves the complete record. A fina
 ## Migration and rollback
 
 The focused Phase 11 migration is additive: four enums, four tables, explicit foreign keys, indexes, and lifecycle checks. It changes no authentication, catalog, placement, media, or historical migration. It has no backfill and seeds no contact data. Before real writes, rollback can remove the new objects; after submissions exist, back up/export as approved and forward-fix rather than dropping personal records. Production migration remains an explicit owner-run operation and was not performed during development.
+
+# Phase 13 public content management
+
+Migration `20260815090000_add_public_content_management` adds `BlogPost`, `FaqItem`, and `Testimonial` while reusing `PublicationStatus`. Blog slug uniqueness and a database format check protect the public route; category values are limited to the seven canonical source keys. A publication check requires `publishedAt` exactly for published blog records. Length checks bound stored editorial text, while FAQ/testimonial order checks constrain values to 0–10,000.
+
+Indexes match public queries: Blog status/publication date/ID and category/status/publication date; FAQ and Testimonial status/order/ID. Stable ID tie-breakers prevent nondeterministic equal-date/order results. The migration adds no relation to staff users because audit logs already retain internal actors and the product has no approved public author model. No content is seeded. Production migration remains a manual owner operation after review and backup; build/start never migrate.

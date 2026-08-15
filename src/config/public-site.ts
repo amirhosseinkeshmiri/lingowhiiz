@@ -67,13 +67,13 @@ export const publicRoutes = {
   faq: {
     href: "/faq",
     label: "پرسش‌های متداول",
-    description: "پرسش‌ها پس از آماده‌شدن محتوای تأییدشده منتشر می‌شوند.",
+    description: "پاسخ‌های رسمی و منتشرشده به پرسش‌های متداول.",
     navigation: "footer",
   },
   blog: {
     href: "/blog",
     label: "مجله",
-    description: "مطالب آموزشی پس از تأیید محتوا در این بخش منتشر می‌شوند.",
+    description: "مقاله‌های آموزشی بازبینی‌شده و منتشرشدهٔ لینگوویز.",
     navigation: "primary",
   },
   login: {

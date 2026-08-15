@@ -39,6 +39,10 @@ DATABASE_URL="postgresql://<local-role>@127.0.0.1:5432/lingowhiz_test" npm run t
 
 Never use Runflare or developer data. Readiness tests cover success, unavailable, timeout, and safe responses.
 
+## Phase 13 content coverage
+
+Content unit tests cover slug normalization, publication timestamps, field/order bounds, derived metadata, safe headings/lists/emphasis/links, raw script/HTML escaping, unsafe URL schemes, iframe/object/embed/SVG/event payloads, and role boundaries. `content.integration.test.ts` requires a guarded disposable PostgreSQL database and verifies public draft exclusion, guessed draft slugs, deterministic FAQ/testimonial ordering, and unique slug enforcement. `e2e/content.spec.ts` requires the same disposable database plus seeded RBAC reference rows; it covers the published Blog/FAQ/homepage testimonial surfaces, native keyboard disclosure, draft 404, Axe, overflow, authorized content-editor editing, and student denial at all configured viewports. A skipped or infrastructure-blocked database suite is not counted as passed.
+
 Brand-alignment tests assert official English/Persian names, metadata, accessible brand links, announcement/footer rendering, and absence of obsolete visible spellings. The existing 320–1440px Playwright matrix validates that the longer brand fits without reducing type size, including RTL, mobile navigation, reduced motion, 200% zoom, and overflow checks. DOCX integrity is verified separately by SHA-256, Word metadata, structural extraction, and rendering every page.
 
 Phase 5 unit tests cover Iranian/Persian/Arabic number normalization, OTP/session cryptography, safe return paths, cookie policy, provider selection, environment fail-closed behavior, errors, and recursive redaction. Database integration injects an in-process SMS provider and verifies hash-only challenge/session persistence, committed failed attempts, one-time consumption, student-role assignment, and safe delivery data. Real SMS and production databases are forbidden.

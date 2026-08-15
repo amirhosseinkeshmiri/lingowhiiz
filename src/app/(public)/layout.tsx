@@ -6,6 +6,7 @@ import {
 
 import "./public-shell.css";
 import "./auth.css";
+import "./content.css";
 
 export default function PublicLayout({
   children,

@@ -15,8 +15,24 @@ import {
   learningFormats,
 } from "@/features/homepage/content/homepage-content";
 import type { HomepageCard } from "@/features/homepage/types";
+import { formatContentDate } from "@/features/content/domain/presentation";
+import {
+  getLatestPublishedBlogPosts,
+  getPublishedTestimonials,
+} from "@/features/content/infrastructure/queries";
+import { cachePublicData } from "@/server/cache/public-data";
 
 import "./homepage.css";
+
+const getCachedHomepageArticles = cachePublicData(
+  getLatestPublishedBlogPosts,
+  "homepage-latest-blog-posts",
+);
+const getCachedHomepageTestimonials = cachePublicData(
+  getPublishedTestimonials,
+  "homepage-testimonials",
+);
+export const dynamic = "force-dynamic";
 
 const title = "آکادمی زبان لینگوویز | آموزش حضوری و آنلاین";
 const description =
@@ -104,7 +120,11 @@ function JsonLd() {
   );
 }
 
-export default function Home() {
+export default async function Home() {
+  const [articles, testimonials] = await Promise.all([
+    getCachedHomepageArticles(3),
+    getCachedHomepageTestimonials(6),
+  ]);
   return (
     <>
       <JsonLd />
@@ -412,25 +432,82 @@ export default function Home() {
         id="editorial"
         aria-labelledby="editorial-title"
       >
-        <div className="ui-container home-callout">
-          <div>
-            <p className="home-eyebrow">مجلهٔ لینگوویز</p>
-            <h2 id="editorial-title">
-              مطالب آموزشی، پس از انتشار محتوای تأییدشده
-            </h2>
-            <p>
-              هنوز مقالهٔ واقعی برای نمایش در صفحهٔ اصلی منتشر نشده است؛ صفحهٔ
-              مجله برای اتصال آینده به سامانهٔ محتوا آماده است.
-            </p>
+        <div className="ui-container">
+          <SectionHeading
+            eyebrow="مجلهٔ لینگوویز"
+            title={
+              articles.length
+                ? "تازه‌ترین مقاله‌ها"
+                : "مطالب آموزشی پس از انتشار محتوای تأییدشده"
+            }
+            description={
+              articles.length
+                ? "سه مطلب تازه‌ای که بازبینی و منتشر شده‌اند."
+                : "هنوز مقالهٔ واقعی برای نمایش منتشر نشده است."
+            }
+          />
+          {articles.length ? (
+            <div className="home-card-grid home-card-grid--three">
+              {articles.map((article) => (
+                <article className="home-card" key={article.slug}>
+                  <p className="content-card__meta">
+                    {article.publishedAt
+                      ? formatContentDate(article.publishedAt)
+                      : null}
+                  </p>
+                  <h3>{article.title}</h3>
+                  <p>{article.excerpt}</p>
+                  <Link
+                    className="home-text-link"
+                    href={`/blog/${article.slug}`}
+                  >
+                    خواندن مقاله <span aria-hidden="true">←</span>
+                  </Link>
+                </article>
+              ))}
+            </div>
+          ) : null}
+          <div className="home-section__action">
+            <Link
+              className="ui-button ui-button--outline ui-button--large"
+              href={publicRoutes.blog.href}
+            >
+              رفتن به مجله
+            </Link>
           </div>
-          <Link
-            className="ui-button ui-button--outline ui-button--large"
-            href={publicRoutes.blog.href}
-          >
-            رفتن به مجله
-          </Link>
         </div>
       </section>
+
+      {testimonials.length ? (
+        <section
+          className="home-section home-section--alternate"
+          aria-labelledby="testimonials-title"
+        >
+          <div className="ui-container">
+            <SectionHeading
+              eyebrow="تجربه‌های منتشرشده"
+              title="آنچه دربارهٔ تجربهٔ یادگیری گفته‌اند"
+              description="فقط نقل‌قول‌هایی نمایش داده می‌شوند که انتشارشان توسط تیم محتوا تأیید شده است."
+            />
+            <div className="testimonial-grid">
+              {testimonials.map((item) => (
+                <article className="testimonial-card" key={item.id}>
+                  <blockquote>
+                    <p>{item.quote}</p>
+                  </blockquote>
+                  {item.displayName || item.context ? (
+                    <cite>
+                      {[item.displayName, item.context]
+                        .filter(Boolean)
+                        .join("، ")}
+                    </cite>
+                  ) : null}
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       <section
         className="home-section home-section--alternate"
