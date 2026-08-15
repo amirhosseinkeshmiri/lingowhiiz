@@ -55,3 +55,7 @@ The documented z-index scale is base 0, sticky 10, dropdown 20, drawer 30, backd
 - Retryable domain errors stay inside their task context and do not replace usable form, progress, or navigation state.
 - Status chips use paired semantic foreground/background colors, visible text, and a boundary. Raw status colors and undefined aliases are prohibited.
 - A locally selected placement answer is not described as saved until the server confirms it. Failed saves expose one assertive alert and a retry action while retaining the selected radio state.
+
+## Learner-account composition
+
+Phase 12 composes existing buttons, inputs, alerts, badges, empty/error states, and skeletons into a private learner shell. On mobile, account links form a labelled horizontally scrollable tab row with 44px targets and `aria-current`; from 1024px the same semantic list becomes a restrained sidebar. Private histories use responsive list cards instead of data tables, text accompanies every status, and mixed phone/level content is directionally isolated. This is a route-level composition pattern, not a new domain-neutral primitive.

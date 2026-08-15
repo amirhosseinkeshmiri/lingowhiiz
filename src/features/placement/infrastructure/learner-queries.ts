@@ -120,26 +120,26 @@ export async function getLearnerResult(attemptId: string, userId: string) {
 export async function getLearnerPlacementHistory(userId: string, page: number) {
   const take = 10;
   const where = { userId };
-  const [items, count] = await Promise.all([
-    getPrisma().placementAttempt.findMany({
-      where,
-      orderBy: { startedAt: "desc" },
-      skip: (page - 1) * take,
-      take,
-      select: {
-        id: true,
-        status: true,
-        reviewStatus: true,
-        startedAt: true,
-        completedAt: true,
-        expiresAt: true,
-        score: true,
-        maximumScore: true,
-        calculatedLevelTitle: true,
-        test: { select: { title: true, slug: true } },
-      },
-    }),
-    getPrisma().placementAttempt.count({ where }),
-  ]);
-  return { items, page, pageCount: Math.max(1, Math.ceil(count / take)) };
+  const count = await getPrisma().placementAttempt.count({ where });
+  const pageCount = Math.max(1, Math.ceil(count / take));
+  const safePage = Math.min(page, pageCount);
+  const items = await getPrisma().placementAttempt.findMany({
+    where,
+    orderBy: { startedAt: "desc" },
+    skip: (safePage - 1) * take,
+    take,
+    select: {
+      id: true,
+      status: true,
+      reviewStatus: true,
+      startedAt: true,
+      completedAt: true,
+      expiresAt: true,
+      score: true,
+      maximumScore: true,
+      calculatedLevelTitle: true,
+      test: { select: { title: true, slug: true } },
+    },
+  });
+  return { items, page: safePage, pageCount };
 }

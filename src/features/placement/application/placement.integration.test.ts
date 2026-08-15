@@ -12,6 +12,7 @@ import {
   startOrResumeAttempt,
   submitAttempt,
 } from "./attempt-service";
+import { getLearnerResult } from "../infrastructure/learner-queries";
 
 describe("placement version and review persistence", () => {
   let prisma: PrismaClient;
@@ -360,5 +361,6 @@ describe("placement version and review persistence", () => {
     expect(await prisma.placementResult.count({ where: { attemptId } })).toBe(
       1,
     );
+    await expect(getLearnerResult(attemptId, secondUserId)).rejects.toThrow();
   });
 });

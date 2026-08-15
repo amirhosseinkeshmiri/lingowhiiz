@@ -105,7 +105,7 @@ test("protected account redirects, while a database session can log out", async 
     ]);
     await page.goto("/account");
     await expect(
-      page.getByRole("heading", { name: "شما وارد شده‌اید" }),
+      page.getByRole("heading", { name: "به حساب خود خوش آمدید" }),
     ).toBeVisible();
     await page.getByRole("button", { name: "خروج امن" }).click();
     await expect(page).toHaveURL(/\/login$/);

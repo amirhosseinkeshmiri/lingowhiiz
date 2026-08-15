@@ -1,6 +1,6 @@
 # Mobile OTP Authentication — Phase 5
 
-Authentication is project-owned. Route handlers validate HTTP input; `src/features/auth/application` owns workflows and transactions; `domain` owns Iranian-phone, OTP/session cryptography, and safe return paths; `infrastructure` owns cookies, network identity, rate limits, and SMS adapters; React owns presentation state only. `/account` is a noindex technical shell, not a dashboard. Phase 6 owns authorization.
+Authentication is project-owned. Route handlers validate HTTP input; `src/features/auth/application` owns workflows and transactions; `domain` owns Iranian-phone, OTP/session cryptography, and safe return paths; `infrastructure` owns cookies, network identity, rate limits, and SMS adapters; React owns presentation state only. `/account` is the dynamic, noindex learner dashboard; Phase 12 account queries remain owner-scoped while Phase 6 owns administrative authorization.
 
 The routes are `POST /api/auth/otp/request`, `POST /api/auth/otp/verify`, `POST /api/auth/logout`, and `GET /api/auth/session`. Responses are private/no-store and carry request IDs. Protected pages resolve database sessions server-side. Return paths accept only internal same-origin paths.
 

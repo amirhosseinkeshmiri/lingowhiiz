@@ -77,3 +77,9 @@ Undefined aliases were not added; consumers now use established semantic names. 
 Recoverable placement save failures now preserve the current question, optimistic selection, progress, navigation context, and a retry action. Status text explicitly distinguishes a local selection from a server-confirmed save. Invalid/inaccessible attempts, completed redirects, and expired attempts remain terminal. Scoring, answer disclosure, expiration, submission, and state-machine rules are unchanged.
 
 Public phase/roadmap language was replaced with truthful production-facing descriptions. Surfaces without approved content state that limitation without presenting unavailable capabilities as active. Missing verified contacts, teachers, editorial records, and other source data remain intentionally absent.
+
+## Phase 12 learner-account interpretation
+
+The learner dashboard uses a calm content hierarchy rather than admin metrics or generic SaaS cards. A compact mobile tab row becomes a restrained desktop sidebar, while the overview limits itself to real account identity, the latest placement state, result-derived published recommendations, and recent owned contacts. Histories remain readable card lists on narrow screens, every state has Persian text, and empty states lead only to implemented actions.
+
+The account composition preserves the Phase 11.5 token, contrast, focus, action-size, error, RTL, reduced-motion, and responsive rules. It adds no decorative gradients, charts, fake analytics, gamification, remote assets, or unsupported student features. Private failure states do not expose technical details, and independent overview widgets can fail without erasing the rest of the account context.
