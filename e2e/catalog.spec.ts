@@ -107,9 +107,14 @@ test("published catalog records are filterable while drafts stay private", async
     const schemas = await page
       .locator('script[type="application/ld+json"]')
       .allTextContents();
-    expect(schemas.map((value) => JSON.parse(value)["@type"])).toEqual(
+    const parsedSchemas = schemas.map((value) => JSON.parse(value));
+    expect(parsedSchemas.map((value) => value["@type"])).toEqual(
       expect.arrayContaining(["Course", "BreadcrumbList"]),
     );
+    expect(
+      parsedSchemas.find((value) => value["@type"] === "Course")?.provider
+        ?.logo,
+    ).toBe("http://127.0.0.1:3000/logo.png");
     expect(
       await page.evaluate(
         () =>

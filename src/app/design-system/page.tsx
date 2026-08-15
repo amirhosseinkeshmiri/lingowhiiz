@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 
 import {
   Alert,
@@ -21,6 +22,7 @@ import {
   Stack,
   Textarea,
 } from "@/components/ui";
+import { officialBrand } from "@/config/brand";
 
 import "./showcase.css";
 
@@ -58,6 +60,34 @@ export default function DesignSystemPage() {
             </p>
             <p className="technical-value">Reference: DS-RTL / v0.2</p>
           </header>
+
+          <ShowcaseSection
+            title="نشان رسمی"
+            description="فایل تأییدشدهٔ مالک بدون بازطراحی، تغییر رنگ یا برش استفاده می‌شود. قاب ۶۴ در ۶۴ پیکسل کوچک‌ترین اندازهٔ عملی فعلی با توجه به حاشیهٔ شفاف خود فایل است."
+          >
+            <div className="brand-surface-grid">
+              <div className="brand-surface brand-surface--light">
+                <Image
+                  src={officialBrand.logoPath}
+                  width={500}
+                  height={500}
+                  sizes="112px"
+                  alt={`نشان ${officialBrand.englishName}`}
+                />
+                <span>سطح روشن</span>
+              </div>
+              <div className="brand-surface brand-surface--dark">
+                <Image
+                  src={officialBrand.logoPath}
+                  width={500}
+                  height={500}
+                  sizes="112px"
+                  alt=""
+                />
+                <span>سطح سرمه‌ای</span>
+              </div>
+            </div>
+          </ShowcaseSection>
 
           <ShowcaseSection
             title="رنگ‌های معنایی"

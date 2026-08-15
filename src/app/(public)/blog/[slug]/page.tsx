@@ -79,6 +79,8 @@ export default async function BlogPostPage({
             "@type": "EducationalOrganization",
             name: officialBrand.persianName,
             alternateName: officialBrand.englishName,
+            logo: new URL(officialBrand.logoPath, getPublicEnvironment().appUrl)
+              .href,
           },
         }}
       />

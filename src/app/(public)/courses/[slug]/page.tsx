@@ -101,6 +101,7 @@ export default async function CourseDetailPage({
       "@type": "EducationalOrganization",
       name: officialBrand.persianName,
       alternateName: officialBrand.englishName,
+      logo: new URL(officialBrand.logoPath, getPublicEnvironment().appUrl).href,
     },
     url: new URL(`/courses/${course.slug}`, getPublicEnvironment().appUrl).href,
   };

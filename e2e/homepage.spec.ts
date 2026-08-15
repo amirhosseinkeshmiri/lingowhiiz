@@ -52,11 +52,11 @@ test("uses valid metadata and conservative structured data", async ({
     "@type": "EducationalOrganization",
     name: "لینگوویز",
     alternateName: "Lingowhiiz",
+    logo: "http://127.0.0.1:3000/logo.png",
   });
   expect(structured).not.toHaveProperty("address");
   expect(structured).not.toHaveProperty("telephone");
   expect(structured).not.toHaveProperty("aggregateRating");
-  expect(structured).not.toHaveProperty("logo");
 });
 
 test("contains no fabricated homepage records or broken internal links", async ({

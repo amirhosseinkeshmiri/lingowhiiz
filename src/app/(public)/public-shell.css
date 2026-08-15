@@ -48,34 +48,16 @@
   min-block-size: 2.75rem;
   flex: 0 0 auto;
   align-items: center;
-  gap: var(--space-2);
-  color: var(--color-primary);
-  font-size: 1.15rem;
-  font-weight: 800;
   text-decoration: none;
 }
 .public-brand:hover {
-  color: var(--color-primary-hover);
   text-decoration: none;
 }
-.public-brand__symbol {
-  display: grid;
-  inline-size: 2.25rem;
-  block-size: 2.25rem;
-  place-items: center;
-  border-radius: var(--radius-control);
-  background: var(--color-primary);
-  color: var(--color-primary-foreground);
-}
-.public-brand--dark {
-  color: var(--color-primary-foreground);
-}
-.public-brand--dark:hover {
-  color: var(--color-secondary);
-}
-.public-brand--dark .public-brand__symbol {
-  background: var(--color-secondary);
-  color: var(--color-secondary-foreground);
+.public-brand__logo {
+  inline-size: 4.25rem;
+  block-size: 4.25rem;
+  flex: 0 0 auto;
+  object-fit: contain;
 }
 
 .desktop-navigation {
@@ -368,9 +350,6 @@
   .announcement__content {
     flex-direction: column;
     gap: 0;
-  }
-  .public-brand__name {
-    font-size: 1rem;
   }
 }
 

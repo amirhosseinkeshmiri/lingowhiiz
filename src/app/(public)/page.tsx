@@ -101,13 +101,15 @@ function CardGrid({
 }
 
 function JsonLd() {
-  const url = new URL("/", getPublicEnvironment().appUrl).href;
+  const appUrl = getPublicEnvironment().appUrl;
+  const url = new URL("/", appUrl).href;
   const data = {
     "@context": "https://schema.org",
     "@type": "EducationalOrganization",
     name: officialBrand.persianName,
     alternateName: officialBrand.englishName,
     url,
+    logo: new URL(officialBrand.logoPath, appUrl).href,
     description,
   };
   return (

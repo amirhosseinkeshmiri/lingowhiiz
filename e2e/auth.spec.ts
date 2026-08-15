@@ -35,6 +35,11 @@ test("login is RTL, accessible, and reaches the OTP step", async ({
   });
   await prisma.$disconnect();
   await page.goto("/login");
+  await expect(
+    page.getByRole("banner").getByRole("link", {
+      name: "Lingowhiiz — لینگوویز — صفحهٔ اصلی",
+    }),
+  ).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   const phone = page.getByRole("textbox", { name: /شماره موبایل/ });
   await expect(phone).toHaveAttribute("inputmode", "tel");

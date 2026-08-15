@@ -1,5 +1,7 @@
 "use client";
+import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
+import { officialBrand } from "@/config/brand";
 import type { AdminNavigationItem } from "../application/navigation";
 import { AdminNavigation } from "./admin-navigation";
 const focusable =
@@ -76,7 +78,16 @@ export function AdminMobileDrawer({
             aria-label="فهرست مدیریت"
           >
             <div className="admin-drawer-heading">
-              <strong>مدیریت لینگوویز</strong>
+              <span className="admin-drawer-brand">
+                <Image
+                  src={officialBrand.logoPath}
+                  width={500}
+                  height={500}
+                  sizes="64px"
+                  alt=""
+                />
+                <strong>مدیریت لینگوویز</strong>
+              </span>
               <button
                 ref={close}
                 type="button"

@@ -17,6 +17,10 @@ test("renders an RTL, non-indexed showcase without overflow", async ({
     "content",
     /noindex/,
   );
+  await expect(
+    page.getByRole("img", { name: "نشان Lingowhiiz" }),
+  ).toBeVisible();
+  await expect(page.locator('.brand-surface--dark img[alt=""]')).toBeVisible();
   expect(
     await page.evaluate(
       () =>

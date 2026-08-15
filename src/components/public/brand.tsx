@@ -1,18 +1,24 @@
+import Image from "next/image";
 import Link from "next/link";
 
-import { publicSite } from "@/config/public-site";
+import { officialBrand } from "@/config/brand";
 
 export function Brand({ surface = "light" }: { surface?: "light" | "dark" }) {
   return (
     <Link
       className={`public-brand public-brand--${surface}`}
       href="/"
-      aria-label={`${publicSite.brandName} — صفحهٔ اصلی`}
+      aria-label={`${officialBrand.englishName} — ${officialBrand.persianName} — صفحهٔ اصلی`}
     >
-      <span className="public-brand__symbol" aria-hidden="true">
-        ل
-      </span>
-      <span className="public-brand__name">{publicSite.brandName}</span>
+      <Image
+        className="public-brand__logo"
+        src={officialBrand.logoPath}
+        width={500}
+        height={500}
+        sizes="68px"
+        loading={surface === "light" ? "eager" : "lazy"}
+        alt=""
+      />
     </Link>
   );
 }

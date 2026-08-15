@@ -45,7 +45,7 @@ The documented z-index scale is base 0, sticky 10, dropdown 20, drawer 30, backd
 
 ## Public-shell components
 
-`src/components/public` adds a text Brand slot, optional configured AnnouncementBar, server PublicHeader shell, client Navigation, semantic Breadcrumbs, server PublicFooter, and a truthful incomplete-content PublicPage. The Brand slot is isolated so a future verified `public/logo.png` can replace its visual content without changing header/footer APIs. The mobile drawer uses native buttons, a dialog role, focus containment, Escape close, focus return, inert background, body scroll locking, safe-area padding, RTL entrance, and reduced motion.
+`src/components/public` adds a linked Brand slot using the approved `public/logo.png`, optional configured AnnouncementBar, server PublicHeader shell, client Navigation, semantic Breadcrumbs, server PublicFooter, and a truthful incomplete-content PublicPage. Linked header/footer images are decorative within one explicitly named home link, so assistive technology announces the brand once. Intrinsic and CSS dimensions preserve aspect ratio and layout stability. The source's transparent padding is retained; 64 by 64 pixels is the practical minimum display box for this asset. The approved unchanged asset works on light and navy surfaces, with naturally lower contrast in its black details on navy; do not recolor, crop, or invent variants. The mobile drawer uses native buttons, a dialog role, focus containment, Escape close, focus return, inert background, body scroll locking, safe-area padding, RTL entrance, and reduced motion.
 
 ## Phase 11.5 usage clarifications
 

@@ -111,11 +111,20 @@
   padding: var(--space-6) var(--space-4);
 }
 .admin-brand {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   color: inherit;
   font-weight: 800;
-  font-size: 1.2rem;
+  font-size: 1rem;
   margin-block-end: var(--space-6);
+  text-decoration: none;
+}
+.admin-brand__logo {
+  inline-size: 4.5rem;
+  block-size: 4.5rem;
+  flex: 0 0 auto;
+  object-fit: contain;
 }
 .admin-nav-list {
   display: grid;
@@ -291,6 +300,18 @@
   justify-content: space-between;
   gap: var(--space-3);
   margin-block-end: var(--space-5);
+}
+.admin-drawer-brand {
+  display: flex;
+  min-inline-size: 0;
+  align-items: center;
+  gap: var(--space-2);
+}
+.admin-drawer-brand img {
+  inline-size: 4rem;
+  block-size: 4rem;
+  flex: 0 0 auto;
+  object-fit: contain;
 }
 .admin-drawer-heading button {
   background: transparent;

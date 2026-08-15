@@ -1,5 +1,7 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { officialBrand } from "@/config/brand";
 import { LogoutButton } from "@/features/auth/presentation/logout-button";
 import type { AdminNavigationItem } from "../application/navigation";
 import { AdminMobileDrawer } from "./admin-mobile-drawer";
@@ -18,8 +20,21 @@ export function AdminShell({
         رفتن به محتوای اصلی
       </a>
       <aside className="admin-sidebar">
-        <Link className="admin-brand" href="/admin">
-          لینگوویز · مدیریت
+        <Link
+          className="admin-brand"
+          href="/admin"
+          aria-label={`${officialBrand.englishName} — مدیریت`}
+        >
+          <Image
+            className="admin-brand__logo"
+            src={officialBrand.logoPath}
+            width={500}
+            height={500}
+            sizes="72px"
+            loading="eager"
+            alt=""
+          />
+          <span>لینگوویز · مدیریت</span>
         </Link>
         <AdminNavigation items={items} />
       </aside>

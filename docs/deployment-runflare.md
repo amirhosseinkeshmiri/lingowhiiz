@@ -62,7 +62,7 @@ The application sends an enforced CSP and modern isolation headers on every rout
 
 ## Public shell note
 
-Phase 3 added statically rendered public routes and one small navigation Client Component. Phase 4 adds the server-only PostgreSQL dependency without changing the public UI. `public/logo.png` is not present; add and verify it before configuring image-specific caching.
+Phase 3 added public routes and one small navigation Client Component. Database-backed public routes now render at request time without requiring PostgreSQL during compilation. The approved unchanged logo is publicly available at `/logo.png`; linked presentations use Next Image with stable dimensions, and evidence-backed structured data derives its absolute URL from `APP_URL`. Purpose-built favicon, touch-icon, and Open Graph artwork remain deployment inputs rather than crops of the padded wordmark.
 
 ## PostgreSQL and migrations
 

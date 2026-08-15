@@ -42,9 +42,24 @@ test("offers accessible recovery actions on the public 404", async ({
 test("renders an accessible RTL shell without overflow", async ({ page }) => {
   await page.goto("/blog");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-  await expect(
-    page.getByRole("link", { name: /لینگوویز — صفحهٔ اصلی/ }).first(),
-  ).toBeVisible();
+  const brand = page
+    .getByRole("link", {
+      name: /Lingowhiiz — لینگوویز — صفحهٔ اصلی/,
+    })
+    .first();
+  await expect(brand).toBeVisible();
+  const logo = brand.locator("img");
+  await expect(logo).toHaveAttribute("alt", "");
+  await expect(logo).toHaveAttribute("src", /logo\.png/);
+  expect(
+    await logo.evaluate((image) => (image as HTMLImageElement).naturalWidth),
+  ).toBeGreaterThan(0);
+  const logoBox = await logo.boundingBox();
+  expect(logoBox?.width).toBe(68);
+  expect(logoBox?.height).toBe(68);
+  expect((await page.getByRole("banner").boundingBox())?.height).toBeLessThan(
+    100,
+  );
   await expect(
     page.getByRole("navigation", { name: "مسیر صفحه" }),
   ).toContainText("مجله");
@@ -77,7 +92,11 @@ test("renders only official brand names and metadata", async ({ page }) => {
     "content",
     /لینگوویز/,
   );
-  await expect(page.getByRole("banner")).toContainText("لینگوویز");
+  await expect(
+    page.getByRole("banner").getByRole("link", {
+      name: "Lingowhiiz — لینگوویز — صفحهٔ اصلی",
+    }),
+  ).toBeVisible();
   await expect(page.getByRole("contentinfo")).toContainText("لینگوویز");
   await expect(page.getByLabel("اطلاعیه")).toContainText("لینگوویز");
   const visibleText = await page.locator("body").innerText();
@@ -115,6 +134,11 @@ test("publishes consistent crawl and social metadata", async ({
   expect(sitemap).toContain("http://127.0.0.1:3000/placement-test");
   expect(sitemap).not.toContain("/account");
   expect(sitemap).not.toContain("/admin");
+
+  const logo = await request.get("/logo.png");
+  expect(logo.status()).toBe(200);
+  expect(logo.headers()["content-type"]).toBe("image/png");
+  expect((await logo.body()).byteLength).toBe(98_163);
 });
 
 test("mobile menu traps focus, closes with Escape, and restores focus", async ({

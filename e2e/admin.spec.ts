@@ -158,6 +158,7 @@ test("super administrator uses the full responsive shell and logout revokes acce
         page.getByRole("dialog", { name: "فهرست مدیریت" }),
       ).toBeVisible();
       const dialog = page.getByRole("dialog", { name: "فهرست مدیریت" });
+      await expect(dialog.locator('img[alt=""]')).toBeVisible();
       await expect(
         dialog.getByRole("link", { name: "گزارش فعالیت‌ها" }),
       ).toBeVisible();
@@ -170,6 +171,11 @@ test("super administrator uses the full responsive shell and logout revokes acce
       ).toHaveCount(0);
       await expect(trigger).toBeFocused();
     } else {
+      const brand = page.getByRole("link", {
+        name: "Lingowhiiz — مدیریت",
+      });
+      await expect(brand).toBeVisible();
+      await expect(brand.locator('img[alt=""]')).toBeVisible();
       await expect(
         page.getByRole("link", { name: "گزارش فعالیت‌ها" }).first(),
       ).toBeVisible();

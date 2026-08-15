@@ -11,6 +11,7 @@ describe("official brand configuration", () => {
     expect(officialBrand).toMatchObject({
       englishName: "Lingowhiiz",
       persianName: "لینگوویز",
+      logoPath: "/logo.png",
       slogan: "Beyond Borders, Beyond Languages",
     });
     expect(publicSite.brandName).toBe(officialBrand.persianName);

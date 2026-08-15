@@ -146,9 +146,14 @@ test("published content is safe and content management remains permission guarde
     const blogSchemas = await page
       .locator('script[type="application/ld+json"]')
       .allTextContents();
-    expect(blogSchemas.map((value) => JSON.parse(value)["@type"])).toEqual(
+    const parsedBlogSchemas = blogSchemas.map((value) => JSON.parse(value));
+    expect(parsedBlogSchemas.map((value) => value["@type"])).toEqual(
       expect.arrayContaining(["BlogPosting", "BreadcrumbList"]),
     );
+    expect(
+      parsedBlogSchemas.find((value) => value["@type"] === "BlogPosting")
+        ?.publisher?.logo,
+    ).toBe("http://127.0.0.1:3000/logo.png");
     if ((testInfo.project.use.viewport?.width ?? 0) === 1280) {
       await page.setViewportSize({ width: 640, height: 400 });
       const zoomMetrics = await page.evaluate(() => ({
