@@ -26,6 +26,7 @@ describe("PostgreSQL foundation", () => {
   });
 
   it("queries the migrated schema and enforces unique phone numbers", async () => {
+    expect(getPrisma()).toBe(getPrisma());
     await getPrisma().user.create({ data: { phoneNumber: testPhone } });
     await expect(
       getPrisma().user.create({ data: { phoneNumber: testPhone } }),

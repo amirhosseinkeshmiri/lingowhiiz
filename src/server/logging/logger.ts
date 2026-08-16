@@ -1,6 +1,9 @@
 import "server-only";
 
-import { getEnvironment } from "../../config/env";
+import {
+  getOperationalEnvironment,
+  type OperationalEnvironment,
+} from "../../config/env";
 
 export type LogLevel = "debug" | "info" | "warn" | "error";
 export type LogMetadata = Readonly<Record<string, unknown>>;
@@ -50,8 +53,9 @@ export type LogTransport = (entry: Readonly<Record<string, unknown>>) => void;
 
 export function createLogger(
   transport: LogTransport = defaultTransport,
+  environment: OperationalEnvironment = getOperationalEnvironment(),
 ): Logger {
-  const configuredLevel = getEnvironment().logLevel;
+  const configuredLevel = environment.logLevel;
 
   const write = (
     level: LogLevel,
@@ -64,6 +68,10 @@ export function createLogger(
       timestamp: new Date().toISOString(),
       level,
       message,
+      environment: environment.nodeEnv,
+      ...(environment.appVersion === undefined
+        ? {}
+        : { version: environment.appVersion }),
       metadata: redactMetadata(metadata),
     });
   };

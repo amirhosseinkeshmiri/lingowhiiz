@@ -1,100 +1,235 @@
-# Runflare Deployment — Phase 1 Assumptions
+# Runflare Production Deployment
 
-This document records configuration needed by the application. Runflare-specific behavior remains an assumption until verified against the selected service and production account.
+This is the authoritative operator guide for the current Lingowhiiz repository. It records verified repository behavior and deliberately does not guess Runflare panel labels, PostgreSQL provider features, DNS records, or external-provider credentials.
 
-## Runtime contract
+## Verified managed Node.js builder
 
-- Node.js: 24 LTS (`.nvmrc`, `package.json#engines`)
-- Package manager: npm 11 (`packageManager`)
-- Install: `npm ci`
-- Build: `npm run build`
-- Start: `npm run start`
-- Health: `GET /api/health`
-- Readiness: `GET /api/health/ready`
+The real Runflare service uses a managed Node.js builder with behavior observed in deployment logs:
 
-Next.js reads the `PORT` environment variable when supplied by the hosting platform; otherwise it defaults to 3000. Confirm Runflare's port injection, Node 24 availability, working directory, install command, start command, and health-check configuration before the first deployment.
+```text
+FROM registry-pishgaman.runflare.com/public/nodejs24:2025-10-05
+WORKDIR /app
+COPY package*.json prism[a] yarn.loc[k] /app/
+RUN npm install --force
+COPY . /app
+RUN rm -rf /app/Dockerfile
+RUN npm run --if-present build
+```
 
-## Managed-builder production dependency installation
+Consequences:
 
-The production build log verifies that Runflare installs packages while `NODE_ENV=production` and uses an npm install equivalent to `npm install --force`. npm consequently omits root `devDependencies` before Runflare invokes `npm run build`. A clean local reproduction with `NODE_ENV=production npm ci` produced the same dependency boundary: the Next.js-owned PostCSS package remained installed, while the project-configured `@tailwindcss/postcss` plugin and the `tailwindcss` package imported by `src/app/globals.css` were absent. Next.js then failed while evaluating `postcss.config.mjs`.
+- The repository `Dockerfile` is not used by this service and Runflare removes it from `/app`.
+- The first copy flattens `prisma/` contents into `/app`. `next.config.ts` therefore selects `tsconfig.build.json`, which excludes only the unintended root seed/test copies and production-irrelevant tests. The real `prisma/*` files remain included.
+- Runflare installs with `NODE_ENV=production`; direct CSS build dependencies (`tailwindcss` and `@tailwindcss/postcss`) must remain in `dependencies`.
+- The accepted build is the unchanged default `npm run build` (`next build`, Turbopack). It must not connect to PostgreSQL or require runtime secrets.
+- `postinstall` generates Prisma Client. Install/build/start never migrate or seed.
+- Node 24 and npm 11 are the repository contract. The exact managed image date is platform-controlled.
 
-Packages directly required by the production CSS build therefore belong in `dependencies`, even though they are not application runtime libraries. Test, lint, format, Playwright, and Vitest packages remain in `devDependencies`; they are not required by `npm run build`. The `postinstall` lifecycle continues to generate Prisma Client only. Neither install nor build runs migrations or seed, and production migration remains the manual owner operation `npx prisma migrate deploy`.
+The project-owned Dockerfile preserves `prisma/` and remains useful for a future Docker service, but it is not authoritative for the current managed service, including runtime user behavior.
 
-## Managed-builder TypeScript compatibility
+## Environment contract
 
-The supplied Runflare build log verifies that its managed Node.js builder performs `COPY package*.json prism[a] yarn.loc[k] /app/` before dependency installation. Docker directory-copy semantics place the contents selected from `prisma/` directly in `/app`, temporarily creating unintended root files such as `seed.ts`, `seed-data.ts`, and `seed-data.test.ts`. The later `COPY . /app` preserves those root copies alongside the correctly located `prisma/*` files. A root `seed-data.ts` cannot resolve imports that are valid from `prisma/seed-data.ts`, so including the stray copy in Next.js type checking breaks the managed build.
+In the Runflare environment editor, the name and value are separate fields. For example:
 
-Next.js production builds use `tsconfig.build.json` through the existing `next.config.ts`. That build configuration extends the canonical `tsconfig.json`; it excludes the three unintended root-level TypeScript copies plus test files, test setup, E2E files, and their runner configuration because production-only npm installs omit those testing packages. It does not exclude the real files under `prisma/` or application source. `npm run typecheck` continues to use the unchanged canonical `tsconfig.json` and validates tests during development and CI. Next.js continues to block production builds on genuine application TypeScript errors; build-error suppression is not enabled.
+```text
+Name: NODE_ENV
+Value: production
 
-The project-owned `Dockerfile` preserves the `prisma/` directory and remains available for a future Docker-service deployment. The verified managed Node.js builder behavior above does not consume that Dockerfile. Neither deployment path runs migrations or seed automatically. After backup and review, production migrations remain an explicit owner operation:
+Name: APP_URL
+Value: https://lingowhiiz.com
+```
+
+Never enter `NODE_ENV=production` or `APP_URL=https://...` in a value field. Never put secrets in Git, documentation, build arguments, or logs.
+
+### Required before the production build
+
+| Variable   | Requirement                               | Secret | Accepted production value                                                                                  |
+| ---------- | ----------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV` | Required platform mode                    | No     | `production`                                                                                               |
+| `APP_URL`  | Required when building in production mode | No     | Public HTTP(S) origin; a non-loopback production host must use HTTPS, for example `https://lingowhiiz.com` |
+
+No database, OTP, SMS, media, rate-limit, or session secret is required merely to compile. Route-local runtime rendering preserves this boundary.
+
+### Required before production runtime
+
+| Variable                 | Requirement                                                            | Secret | Accepted/recommended value                                                 |
+| ------------------------ | ---------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------- |
+| `NODE_ENV`               | Required platform mode                                                 | No     | `production`                                                               |
+| `APP_URL`                | Required                                                               | No     | Confirmed public HTTPS origin                                              |
+| `DATABASE_URL`           | Required by full production validation and database-backed domains     | Yes    | Provider-issued `postgresql://...`; preserve required TLS/query parameters |
+| `OTP_HASH_SECRET`        | Required, 32–512 characters with at least 32 non-whitespace characters | Yes    | Generate outside the repository with `openssl rand -base64 48`             |
+| `SMS_PROVIDER`           | Required production-safe selection                                     | No     | Exactly `production`; the current adapter still fails closed               |
+| `MEDIA_STORAGE_PROVIDER` | Required production-safe selection                                     | No     | Exactly `disabled` until durable storage exists                            |
+
+The complete application environment is validated lazily when a runtime domain is used. Liveness deliberately reads only non-secret operational logging/version settings, while readiness and database-backed routes exercise database/domain validation. Configure the complete production-safe core set before exposing traffic.
+
+### Optional/defaulted runtime settings
+
+| Variable                      | Default / accepted values                                       | Secret | Purpose                                                                  |
+| ----------------------------- | --------------------------------------------------------------- | ------ | ------------------------------------------------------------------------ |
+| `DIRECT_URL`                  | Empty or provider-issued `postgresql://...`                     | Yes    | Prisma CLI/migration endpoint; runtime application queries do not use it |
+| `LOG_LEVEL`                   | Production default `info`; `debug`, `info`, `warn`, `error`     | No     | Structured-log threshold; `info` is recommended                          |
+| `APP_VERSION`                 | Absent or trimmed 1–100 characters                              | No     | Git short SHA/release tag in health and structured logs                  |
+| `AUTH_COOKIE_NAME`            | `lingowhiiz_session`; valid cookie-token characters, 1–100      | No     | Session cookie name                                                      |
+| `SESSION_TTL_SECONDS`         | `604800`; integer 900–2592000                                   | No     | Session validity                                                         |
+| `OTP_LENGTH`                  | `6`; integer 6–8                                                | No     | OTP length                                                               |
+| `OTP_EXPIRATION_SECONDS`      | `300`; integer 60–600                                           | No     | Challenge expiry                                                         |
+| `OTP_RESEND_COOLDOWN_SECONDS` | `60`; integer 30–300                                            | No     | Resend cooldown                                                          |
+| `OTP_MAX_ATTEMPTS`            | `5`; integer 3–10                                               | No     | Verification attempt limit                                               |
+| `SMS_API_KEY`                 | Optional non-empty string                                       | Yes    | Reserved for an approved SMS adapter; currently unused                   |
+| `SMS_TEMPLATE_ID`             | Optional non-empty string                                       | No     | Reserved; currently unused; follow provider handling requirements        |
+| `SMS_SENDER`                  | Optional non-empty string                                       | No     | Reserved; currently unused; follow provider handling requirements        |
+| `SMS_TIMEOUT_MS`              | `5000`; integer 500–15000                                       | No     | SMS timeout boundary                                                     |
+| `SMS_DEVELOPMENT_EXPOSE_OTP`  | `false`; `true` is rejected in production                       | No     | Development-only diagnostic                                              |
+| `RATE_LIMIT_PROVIDER`         | `memory`; `shared` is rejected because no adapter exists        | No     | Limiter selection                                                        |
+| `RATE_LIMIT_URL`              | Optional valid URL                                              | No     | Reserved; does not enable shared limiting                                |
+| `RATE_LIMIT_TOKEN`            | Optional non-empty string                                       | Yes    | Reserved; does not enable shared limiting                                |
+| `TRUST_PROXY`                 | `false` or `loopback`; keep `false` for Runflare until verified | No     | Forwarded client-address trust                                           |
+| `MEDIA_LOCAL_DIRECTORY`       | `.media-development`; safe relative path only                   | No     | Development-only local media directory; unused when disabled             |
+| `MEDIA_MAX_FILE_SIZE_BYTES`   | `5000000`; integer 1024–20000000                                | No     | Upload validation ceiling                                                |
+
+`.env.example` is synchronized with these fields but contains development examples only; never upload it as production configuration verbatim.
+
+## Application URL, canonical host and TLS
+
+`APP_URL` must be an absolute HTTP(S) origin with no credentials, path, query, or fragment. Non-loopback production URLs must use HTTPS. The application does not hardcode the production domain and has no explicit www/non-www redirect. If `APP_URL=https://lingowhiiz.com`, canonicals, robots host/sitemap, sitemap entries and JSON-LD logo URLs use that non-www origin. The owner/platform may converge alternate hostnames after choosing a policy.
+
+Set the same final value before both build and runtime. `/robots.txt` is statically generated and retains the build-time origin; changing only the runtime environment does not rewrite that artifact. A deployment must be rebuilt after changing `APP_URL`.
+
+Runflare or its upstream proxy may terminate TLS; the Node process need not own the TLS socket. Before enabling traffic, verify domain routing, the certificate, HTTP-to-HTTPS behavior, the chosen canonical hostname, and every public generated URL. Production responses emit `Strict-Transport-Security: max-age=31536000`; verify stable HTTPS before assigning the production hostname. `includeSubDomains` and preload are intentionally not asserted.
+
+## PostgreSQL runtime and Prisma tooling
+
+- The production target remains PostgreSQL 17; local Phase 16/17 verification may use PostgreSQL 18. No exact patch version is imposed.
+- Application queries use only `DATABASE_URL` through one lazy process-wide Prisma Client and adapter pool.
+- Prisma CLI tooling uses `DIRECT_URL` when non-empty, otherwise `DATABASE_URL` (`prisma.config.ts`).
+- Seed and super-administrator bootstrap use `DATABASE_URL` directly. If the provider requires a direct endpoint for those operator tasks, supply that endpoint as `DATABASE_URL` for that explicit command only.
+- A provider pooler may be used for application runtime if Prisma/adapter compatibility is confirmed. A direct endpoint may be required for migrations. Do not invent pool sizes or remove provider-required TLS parameters.
+- The owner/provider controls credentials, TLS, allowlisting, least-privilege roles, connection limits, pooling, monitoring, backup encryption/retention, and restore testing.
+
+### Manual migration pre-flight
+
+- Confirm the deployed Git commit and green default build.
+- Confirm the exact database hostname/database name and production environment.
+- Confirm a current usable backup and record the owner-decided RPO/RTO.
+- Confirm all migration files are tracked, historical migrations are unedited, and the expected current count is six.
+- Run `npx prisma migrate status` with the intended production CLI URLs and review pending migration names.
+- Stop if the target, backup, history, or pending set is unexpected.
+
+### Manual migration procedure
+
+After pre-flight and explicit owner approval:
 
 ```bash
+npx prisma migrate status
 npx prisma migrate deploy
+npx prisma migrate status
 ```
 
-## Environment
+Never use `prisma db push` or `prisma migrate dev` in production. Never place migration in install, build, start, postinstall, or a deployment hook. After deployment, verify readiness and smoke tests. Production migration was not run during repository verification.
 
-Set `NODE_ENV=production`, a public absolute `APP_URL`, and optionally `LOG_LEVEL` and a non-secret `APP_VERSION`. Do not copy development environment files or secrets into the image or repository.
+### Seed policy
 
-Phase 5 also requires a unique `OTP_HASH_SECRET`, cookie/session/OTP policy values, and `SMS_PROVIDER=production`. `APP_URL` must be an origin-only HTTP(S) URL and non-loopback production values must use HTTPS. The current production SMS provider is a fail-closed boundary; deploy authentication only after implementing an approved vendor. The development provider and OTP exposure switch are rejected in production. HTTPS is mandatory for the Secure `__Host-` cookie. Memory rate limiting is bounded but unsuitable for multiple replicas; selecting `shared` fails validation until a real adapter exists. Do not trust forwarded IP headers until Runflare's proxy chain is verified. Expired rows are invalid immediately; retention cleanup can be scheduled later.
-
-Phase 6 adds dynamic private `/admin` routes and no environment variable. After manually verifying migration status and backing up reference data, run the additive seed explicitly. The owner may then bootstrap an existing OTP-authenticated identity with placeholders only:
+Seed is idempotent but manual and optional in production:
 
 ```bash
-npm run db:migrate:status
 npm run db:seed
-npm run admin:bootstrap -- --phone="+989xxxxxxxxx" --confirm --environment=production --confirm-host=<database-host>
 ```
 
-Never automate bootstrap or target assignment in Runflare settings. It creates no user and writes a bounded audit event. Production SMS remains deferred; no vendor call or SDK is present. HTTPS, proxy verification, and the single-process rate-limit limitation remain unchanged.
+It synchronizes seven roles, 34 permissions, role-permission mappings, seven course categories, seven placement skill categories, and one intentionally incomplete/unpublished branch. It creates no users, courses, instructors, media, placement tests, attempts, contacts, Blog posts, FAQs, or Testimonials. Run it only after explicit owner review; never automate it.
 
-## Reverse proxy
+### Super-administrator bootstrap
 
-The application may echo a syntactically valid `x-request-id`, but no security decision relies on proxy IP headers. Confirm which proxy headers Runflare overwrites, trusted-hop behavior, HTTPS termination, request size/time limits, and graceful shutdown before using client IPs for abuse controls.
-
-The application sends an enforced CSP and modern isolation headers on every route. Production also sends `Strict-Transport-Security: max-age=31536000`; do not deploy a hostname until HTTPS is consistently available. `includeSubDomains` and preload are intentionally not asserted without owner verification of the full domain. Auth/admin/account/learner-result and API boundaries are explicitly private/no-store.
-
-## Pending
-
-- Runflare database hostname, SSL, pooler, roles, allowlisting, backup, and restore behavior require owner-panel confirmation.
-- Durable object storage and media migration: pending the media/storage phase; local disk is not assumed persistent.
-- Production hostname, TLS behavior, scaling, rollback, log retention, deploy hooks, and monitoring: verify in Phases 17–18.
-
-## Public shell note
-
-Phase 3 added public routes and one small navigation Client Component. Database-backed public routes now render at request time without requiring PostgreSQL during compilation. The approved unchanged logo is publicly available at `/logo.png`; linked presentations use Next Image with stable dimensions, and evidence-backed structured data derives its absolute URL from `APP_URL`. Purpose-built favicon, touch-icon, and Open Graph artwork remain deployment inputs rather than crops of the padded wordmark.
-
-## PostgreSQL and migrations
-
-Target a separate PostgreSQL 17 service, preferably in the same region. Configure secret `DATABASE_URL` for the pooled application connection and `DIRECT_URL` for administration if supplied. Preserve required SSL parameters and confirm pooler compatibility, replica connection limits, public access/allowlisting, least-privilege roles, backups, and restore procedures.
-
-`postinstall` generates Prisma Client but does not connect to PostgreSQL. Build, start, and Git push never migrate. After verifying a backup, the owner manually runs:
+Bootstrap assigns the role only to an existing OTP-created user. It exposes no browser endpoint, creates no default user, contains no hardcoded credential, masks the phone in output, and requires explicit confirmation plus an exact production database hostname:
 
 ```bash
-DATABASE_URL="<runflare-application-or-direct-url>" DIRECT_URL="<runflare-direct-url-if-required>" npx prisma migrate status
-DATABASE_URL="<runflare-application-or-direct-url>" DIRECT_URL="<runflare-direct-url-if-required>" npx prisma migrate deploy
+npm run admin:bootstrap -- --phone="+989xxxxxxxxx" --confirm --environment=production --confirm-host=<exact-database-hostname>
 ```
 
-The initial migration creates new tables and has no backfill. Verify readiness afterward. On failure, stop rollout and restore or forward-fix; never rewrite an applied migration. Readiness performs a two-second `SELECT 1`, returns 503 without connection detail when unavailable, and liveness stays database-independent.
+Use the intended `DATABASE_URL`, review the masked target, and run only after authentication and reference roles exist. Never automate bootstrap.
 
-Phase 8 adds migration `20260803075156_add_courses_instructors_branches_media`. Review a backup and migration SQL, run `prisma migrate status`, manually deploy, run the idempotent seed twice if desired, and verify exactly one incomplete `main-branch` draft plus the seven draft reference categories. The seed does not overwrite owner edits or create users, instructors, media, schedules, prices, contacts, or published courses.
+## Startup and process model
 
-Set `MEDIA_STORAGE_PROVIDER=disabled` in production until durable object storage is selected and implemented. `local` and `MEDIA_LOCAL_DIRECTORY` are development-only; Runflare filesystem durability is not assumed. `MEDIA_MAX_FILE_SIZE_BYTES` bounds validated uploads. There are no storage secrets, SDK, automatic migration, production SMS change, or provider-specific hostname claim. Public cache revalidation is path-based after successful mutations; public catalog pages also use a five-minute revalidation interval.
+Runflare starts the current application with:
 
-## Brand and source alignment
+```bash
+npm run start
+```
 
-Public metadata uses Lingowhiiz and visible Persian UI uses لینگوویز. Legacy infrastructure identifiers are not renamed automatically. The canonical DOCX is repository documentation only and must not be copied to `public`, served as a static asset, or included in a public download route. This maintenance task adds no environment variable, deployment service, database migration, or startup behavior.
+This is plain `next start`: it runs no migration, seed, bootstrap, or destructive hook. Next reads `PORT` before application initialization and defaults to port 3000. `next start` defaults to `0.0.0.0`; the repository does not require or rely on a `HOSTNAME` environment variable for the managed service. If Runflare supplies `PORT`, preserve it.
 
-## Phase 9 migration
+Runflare controls the runtime user/privileges and process count; the repository Dockerfile's non-root user is not evidence about the managed service. The application writes no normal log file or temporary file. Development local-media mode can create `.media-development`; production media is disabled and must not rely on container filesystem persistence.
 
-Deploy `20260803092402_add_placement_test_authoring_and_review_foundation` before application rollout. It is additive and has no production backfill. The seed adds permissions, role mappings, and seven skill categories only; it creates no tests, questions, attempts, results, or users. No production migration was executed during implementation.
+## Health and readiness
 
-## Phase 10 private execution
+- `GET /api/health`: liveness. Returns `200`, `status: "ok"`, timestamp and optional safe `APP_VERSION`; it performs no database query.
+- `GET /api/health/ready`: readiness. Executes a two-second `SELECT 1`; returns `200`/`ready` when healthy and `503`/`unavailable` on missing/unavailable/timed-out database access.
+- Both responses are `no-store`, include a safe request ID, and expose no host, credential, SQL, stack or provider detail.
 
-Manually deploy `20260803133000_complete_placement_attempt_execution` only after backup and confirmation that no Phase 9 production answer rows exist. Attempt/result/history routes require PostgreSQL and correct server time and must never use shared caches. Memory rate limiting remains single-process; proxy trust, production SMS, production storage, and automated expiration cleanup remain deferred.
+Configure Runflare health checks to target the verified application paths above using the platform's supported health-check settings. Liveness shows that the process can serve requests; readiness must fail when the required database is unavailable. Do not invent `/api/health/live`.
 
-## Phase 11 contact workflow
+## Proxy and rate limiting
 
-Manually review and deploy `20260808124803_add_contact_support_management` after backup; it is additive, has no backfill, and creates no contact/user/content data. Run the existing seed twice to synchronize permissions and verify all contact tables remain empty. Contact messages, phone/email, notes, attribution, and histories are private personal data: include them in encrypted backup/restore and access-retention planning, never shared caching or broad logs.
+Keep `TRUST_PROXY=false` until Runflare documents or the owner verifies whether it overwrites `X-Forwarded-For`, the trusted hop count/immediate upstream, forwarded protocol behavior, and the authoritative original-client-IP header. No IP range or proxy chain is assumed. With trust disabled, abuse controls use an intentionally generic network identity.
 
-The public form uses no CAPTCHA, email provider, SMS confirmation, file attachment, or object storage. Verified phone/address/map/Bale/Telegram/Instagram/public email/hours remain absent. Memory rate limiting is inadequate across replicas; implement the existing shared-limiter boundary before scaling. Confirm Runflare body limits and proxy overwrite/trust before using client-network differentiation. CSV export is permission-protected, bounded, generated on demand, formula-neutralized, audited, and never written to local or object storage. Build/start do not migrate; no automatic or production operation was performed in Phase 11 development.
+The current limiter is bounded to 10,000 process-local entries, prunes expired entries, and fails closed at capacity. It is suitable only for a single application process/instance. Multiple workers or replicas each enforce independent limits. Horizontal scaling requires a real shared adapter or explicit risk acceptance; `RATE_LIMIT_PROVIDER=shared` currently fails validation.
+
+## Logging and monitoring
+
+Structured JSON logs go to stdout, obey `LOG_LEVEL`, recursively redact credentials and personal/content key families, and include timestamp, severity, safe environment, optional `APP_VERSION`, message, and supplied request-ID metadata. Database/readiness errors remain generic. Use `LOG_LEVEL=info`; log collection and retention are platform/operator responsibilities. Avoid indefinite retention of sensitive operational logs.
+
+Without adding a vendor SDK, monitor at minimum process uptime/restarts, deploy state, both health endpoints, HTTP 5xx rate, latency, database readiness failures, and initial post-deploy logs. Add SMS delivery and durable-storage failure monitoring only when those providers exist.
+
+## Authentication, storage and design-system boundaries
+
+- Production must select `SMS_PROVIDER=production`, but the current production implementation is a fail-closed placeholder. OTP challenges are invalidated when delivery fails; public production login cannot work until an approved adapter and credentials are implemented. Never use development OTP exposure in production.
+- Use `MEDIA_STORAGE_PROVIDER=disabled`. Upload/delete and local asset resolution fail closed. Existing pages work without uploads, but production upload is not ready. Never use local container storage for durable media.
+- `/design-system` contains no secrets or privileged operational action, has `noindex,nofollow`, and is excluded by robots. It may remain publicly reachable under the current product decision; reassess if internal/sensitive material is added.
+- `/admin` is server-authenticated/RBAC-protected, `noindex`, private/no-store, and has no default administrator, public bootstrap route, or seeded credential.
+
+## Caching and static assets
+
+Published public database data uses the existing 300-second application cache with targeted route revalidation after successful mutations. Account, admin, auth, contacts and private placement data remain uncached/private. Deployments do not turn private data into shared cache entries.
+
+`/logo.png` uses Next's public-file response policy and optimized `/_next/image` requests use framework caching. Fingerprinted `/_next/static` assets are immutable. Do not add a blanket cache header that could capture private responses.
+
+## Deployment order and smoke checks
+
+Recommended order:
+
+1. Verify the intended repository commit and green validation/build.
+2. Verify environment names and values separately in Runflare.
+3. Verify current database backup and target.
+4. Review migration status; if nothing is pending, skip migration.
+5. Manually deploy reviewed migrations.
+6. Deploy/restart the application.
+7. Verify liveness and readiness.
+8. Run read-only public/private-guard smoke checks.
+9. Review structured logs and monitor the initial period.
+
+Read-only smoke paths:
+
+```text
+Public: / /about /courses /instructors /branches /placement-test /contact /blog /faq
+Static/SEO: /robots.txt /sitemap.xml /logo.png
+Health: /api/health /api/health/ready
+Auth: /login
+Guards: /account /admin
+```
+
+Expect public/SEO/assets to resolve, liveness/readiness to reflect process/database health, and unauthenticated account/admin requests to follow their safe login/denial behavior. Check canonical, robots host/sitemap, sitemap records and JSON-LD logo URLs against the configured production origin. Do not mutate data in a smoke check.
+
+## Failure and rollback
+
+If build fails, do not migrate; retain the prior successful deployment where platform behavior supports it and inspect the build log. If migration succeeds but application deployment fails, do not edit migration history or blindly reverse SQL. Assess backward compatibility and redeploy a compatible known-good/new application or apply a reviewed forward corrective migration. Restore a verified backup only by deliberate operator decision with understood data-loss implications.
+
+Application rollback means redeploying a known-good Git commit. Prisma production migrations are treated as forward-only operationally. Database recovery is a provider/owner procedure using a reviewed forward fix or verified backup. Maintain periodic restore drills and owner-approved RPO/RTO; repository code cannot verify provider backups.
+
+## Known launch limitations
+
+- Launch blocker: real OTP login is unavailable until the production SMS adapter is implemented and verified.
+- Launch blocker until owner completes it: production database/service, required environment, backup, manual migration, domain and TLS must exist and pass smoke checks.
+- High operational: uploads are unavailable without durable storage.
+- High operational: horizontal scaling is unsafe without a shared limiter or explicit risk acceptance.
+- High operational: Runflare proxy behavior and database backup/restore are not yet owner-verified.
+- Medium operational: external monitoring/log-retention policy and purpose-built favicon/touch/OG assets remain unresolved.

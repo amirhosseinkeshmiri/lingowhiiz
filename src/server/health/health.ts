@@ -1,4 +1,4 @@
-import type { AppEnvironment } from "@/config/env";
+import type { OperationalEnvironment } from "@/config/env";
 
 type HealthStatus = {
   status: "ok" | "ready" | "unavailable";
@@ -8,7 +8,7 @@ type HealthStatus = {
 
 function createStatus(
   status: HealthStatus["status"],
-  environment: AppEnvironment,
+  environment: Pick<OperationalEnvironment, "appVersion">,
 ): HealthStatus {
   return {
     status,
@@ -19,12 +19,14 @@ function createStatus(
   };
 }
 
-export function getLiveness(environment: AppEnvironment): HealthStatus {
+export function getLiveness(
+  environment: Pick<OperationalEnvironment, "appVersion">,
+): HealthStatus {
   return createStatus("ok", environment);
 }
 
 export async function getReadiness(
-  environment: AppEnvironment,
+  environment: Pick<OperationalEnvironment, "appVersion">,
   checkDatabase: () => Promise<void>,
   timeoutMs = 2_000,
 ): Promise<{ body: HealthStatus; statusCode: 200 | 503 }> {

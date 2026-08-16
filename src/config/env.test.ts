@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { parseEnvironment, parsePublicEnvironment } from "./env";
+import {
+  parseEnvironment,
+  parseOperationalEnvironment,
+  parsePublicEnvironment,
+} from "./env";
 
 describe("parseEnvironment", () => {
   it("provides safe development defaults", () => {
@@ -67,6 +71,19 @@ describe("parseEnvironment", () => {
 
     expect(environment.appUrl.href).toBe("https://lingowhiiz.example/");
     expect(environment.nodeEnv).toBe("production");
+  });
+
+  it("validates health and logging configuration without domain secrets", () => {
+    expect(
+      parseOperationalEnvironment({
+        NODE_ENV: "production",
+        APP_VERSION: "phase17-test",
+      }),
+    ).toEqual({
+      nodeEnv: "production",
+      logLevel: "info",
+      appVersion: "phase17-test",
+    });
   });
 
   it("rejects unsafe application origins, cookie names, and whitespace secrets", () => {

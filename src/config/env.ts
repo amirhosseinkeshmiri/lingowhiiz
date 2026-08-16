@@ -79,6 +79,12 @@ const publicEnvironmentSchema = z
     validateProductionAppUrl(value, context);
   });
 
+const operationalEnvironmentSchema = z.object({
+  NODE_ENV: nodeEnvironmentSchema,
+  LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).optional(),
+  APP_VERSION: z.string().trim().min(1).max(100).optional(),
+});
+
 const environmentSchema = z
   .object({
     NODE_ENV: nodeEnvironmentSchema,
@@ -243,6 +249,12 @@ export type PublicEnvironment = {
   appUrl: URL;
 };
 
+export type OperationalEnvironment = {
+  nodeEnv: "development" | "test" | "production";
+  logLevel: "debug" | "info" | "warn" | "error";
+  appVersion?: string;
+};
+
 function invalidEnvironmentError(error: z.ZodError) {
   const fields = error.issues.map(
     (issue) => issue.path.join(".") || "environment",
@@ -260,6 +272,22 @@ export function parsePublicEnvironment(
   return {
     nodeEnv: result.data.NODE_ENV,
     appUrl: new URL(result.data.APP_URL ?? "http://localhost:3000"),
+  };
+}
+
+export function parseOperationalEnvironment(
+  input: NodeJS.ProcessEnv,
+): OperationalEnvironment {
+  const result = operationalEnvironmentSchema.safeParse(input);
+  if (!result.success) throw invalidEnvironmentError(result.error);
+  return {
+    nodeEnv: result.data.NODE_ENV,
+    logLevel:
+      result.data.LOG_LEVEL ??
+      (result.data.NODE_ENV === "production" ? "info" : "debug"),
+    ...(result.data.APP_VERSION === undefined
+      ? {}
+      : { appVersion: result.data.APP_VERSION }),
   };
 }
 
@@ -340,10 +368,16 @@ export function parseEnvironment(input: NodeJS.ProcessEnv): AppEnvironment {
 
 let cachedEnvironment: AppEnvironment | undefined;
 let cachedPublicEnvironment: PublicEnvironment | undefined;
+let cachedOperationalEnvironment: OperationalEnvironment | undefined;
 
 export function getPublicEnvironment(): PublicEnvironment {
   cachedPublicEnvironment ??= parsePublicEnvironment(process.env);
   return cachedPublicEnvironment;
+}
+
+export function getOperationalEnvironment(): OperationalEnvironment {
+  cachedOperationalEnvironment ??= parseOperationalEnvironment(process.env);
+  return cachedOperationalEnvironment;
 }
 
 export function getEnvironment(): AppEnvironment {

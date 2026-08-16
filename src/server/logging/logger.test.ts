@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { redactMetadata } from "./logger";
+import { parseOperationalEnvironment } from "../../config/env";
+import { createLogger, redactMetadata } from "./logger";
 
 describe("redactMetadata", () => {
   it("redacts sensitive fields recursively", () => {
@@ -48,5 +49,28 @@ describe("redactMetadata", () => {
         Object.keys(sensitive).map((key) => [key, "[REDACTED]"]),
       ),
     );
+  });
+
+  it("adds non-secret deployment context to structured entries", () => {
+    const entries: Readonly<Record<string, unknown>>[] = [];
+    const logger = createLogger(
+      (entry) => entries.push(entry),
+      parseOperationalEnvironment({
+        NODE_ENV: "test",
+        APP_VERSION: "phase17-test",
+      }),
+    );
+
+    logger.info("deployment_check", { requestId: "request-123" });
+
+    expect(entries).toEqual([
+      expect.objectContaining({
+        level: "info",
+        message: "deployment_check",
+        environment: "test",
+        version: "phase17-test",
+        metadata: { requestId: "request-123" },
+      }),
+    ]);
   });
 });

@@ -16,9 +16,8 @@ function createPrismaClient(): PrismaClient {
 }
 
 export function getPrisma(): PrismaClient {
-  const client = globalDatabase.prisma ?? createPrismaClient();
-  if (getEnvironment().nodeEnv !== "production") globalDatabase.prisma = client;
-  return client;
+  globalDatabase.prisma ??= createPrismaClient();
+  return globalDatabase.prisma;
 }
 
 export type DatabaseClient = PrismaClient;
