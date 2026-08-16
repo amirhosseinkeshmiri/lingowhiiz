@@ -27,7 +27,7 @@ curl -i http://127.0.0.1:3000/api/health/ready
 
 Testing Library and jsdom validate button activation/disabled/loading behavior, label-description-error association, native checkbox/radio behavior, variants, and alert roles without snapshots. `@axe-core/playwright` is test-only and checks the rendered showcase against WCAG A/AA rules; it does not replace manual keyboard review.
 
-E2E artifacts, coverage, and reports are ignored. CI orchestration, database integration fixtures, authentication journeys, visual regression, assistive-technology testing, load testing, and business-domain coverage are deferred.
+E2E artifacts, coverage, and reports are ignored. Disposable-database integration fixtures and authentication journeys are implemented. CI orchestration, screenshot-based visual regression, manual assistive-technology testing, and load testing remain deferred.
 
 Database integration requires a loopback URL with a distinct `test` database name; the safety guard rejects remote or ambiguous targets:
 
@@ -53,7 +53,7 @@ Phase 15 unit tests cover absolute route metadata, social fields, paginated/filt
 
 Brand-alignment tests assert official English/Persian names, metadata, accessible brand links, announcement/footer rendering, and absence of obsolete visible spellings. The existing 320–1440px Playwright matrix validates that the longer brand fits without reducing type size, including RTL, mobile navigation, reduced motion, 200% zoom, and overflow checks. DOCX integrity is verified separately by SHA-256, Word metadata, structural extraction, and rendering every page.
 
-Phase 5 unit tests cover Iranian/Persian/Arabic number normalization, OTP/session cryptography, safe return paths, cookie policy, provider selection, environment fail-closed behavior, errors, and recursive redaction. Database integration injects an in-process SMS provider and verifies hash-only challenge/session persistence, committed failed attempts, one-time consumption, student-role assignment, and safe delivery data. Real SMS and production databases are forbidden.
+Phase 5 and production-SMS unit tests cover Iranian/Persian/Arabic number normalization, OTP/session cryptography, safe return paths, cookie policy, provider selection, MeliPayamak phone/request/endpoint/response/timeout behavior, environment fail-closed behavior, errors, and recursive redaction. Database integration injects an in-process provider-generated ten-digit OTP and verifies exact HMAC-only challenge/session persistence, committed failed attempts, expiry/attempt limits, one-time consumption, student-role assignment, invalid-provider challenge invalidation, and safe delivery/audit data. Real SMS and production databases are forbidden.
 
 Phase 6 unit tests cover registry/seed synchronization, explicit role matrices, permission predicates, navigation filtering, route matching, phone masking, and bootstrap safeguards. Integration tests resolve changing and merged role assignments, verify bounded/redacted admin queries, and exercise idempotent audited bootstrap. Browser fixtures create only disposable test identities/sessions and verify student denial, API 403, limited navigation, hidden-route protection, role-removal invalidation, full super-admin navigation, drawer focus, logout, zoom, RTL, and Axe across the viewport matrix.
 

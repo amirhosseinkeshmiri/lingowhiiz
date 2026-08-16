@@ -19,7 +19,9 @@ The enforced project-wide policy defaults to same-origin resources, forbids obje
 
 ## Phase 5 authentication controls
 
-Mobile identity is normalized to Iranian E.164 form. Six-digit codes use cryptographic randomness and challenge-bound, secret-backed HMAC storage; plaintext OTPs never enter PostgreSQL, logs, audits, or HTTP responses. Attempts, expiry, replacement, cooldown, single-use consumption, advisory locks, serializable transactions, and layered rate limits resist replay and concurrency. Responses do not disclose account existence.
+Mobile identity is normalized to Iranian E.164 form. Development codes use configured cryptographic generation; production MeliPayamak codes are accepted only as 6–12 ASCII digits and immediately converted to a challenge-bound, secret-backed HMAC. Plaintext OTPs never enter PostgreSQL, logs, audits, or HTTP responses. Attempts, expiry, replacement, cooldown, single-use consumption, advisory locks, serializable transactions, and layered rate limits resist replay and concurrency. Responses do not disclose account existence.
+
+`SMS_OTP_ENDPOINT` is a server-only secret because its path contains the MeliPayamak credential. Runtime validation requires HTTPS, the exact `console.melipayamak.com` hostname, no URL credentials/query/fragment/nonstandard port, and redirects disabled. Native TLS verification remains enabled. Requests have an abortable timeout; response bodies are capped at 4 KiB and must be JSON objects containing a 6–12 digit string code. Provider bodies, status text, endpoint, code, and full phone are never logged. Operational logs contain only provider name, operation, outcome, safe category/status/duration, and request ID. Every provider/configuration/persistence failure invalidates or avoids a usable challenge and returns the existing non-exposing public error contract.
 
 Opaque 256-bit session tokens are cookie-only; only hashes are stored. Cookies are HttpOnly, SameSite=Lax, path-scoped, bounded, and Secure with a `__Host-` prefix in production. Login rotates sessions. Logout is POST-only with same-origin validation, revocation, and idempotent cookie clearing. Authentication responses/pages are private and no-store/noindex. See `docs/authentication.md`.
 
@@ -41,7 +43,7 @@ The Phase 7 homepage adds project-owned structured static content and conservati
 
 Database URLs are server-only, fail closed in production, and are never returned publicly. Runtime and migration credentials should be separate least-privilege roles with SSL and allowlisting where Runflare supports them. Prisma query logging is disabled; error logs use safe stable events.
 
-Only hashes are stored for session tokens, OTP codes, and SMS recipients. SMS bodies, raw provider payloads, credentials, and authentication secrets are prohibited. Audit JSON is bounded safe metadata, not a personal-data dump. Historical OTP, SMS, and audit references use `SetNull` instead of accidental cascades. Seeds contain reference data only; migrations are manual and never run at boot. Encryption at rest is not claimed until provider configuration is verified.
+Only hashes are stored for session tokens, OTP codes, and SMS recipients. SMS bodies, raw provider payloads, provider-generated plaintext codes, credentials, and authentication secrets are prohibited. Audit JSON is bounded safe metadata, not a personal-data dump. Historical OTP, SMS, and audit references use `SetNull` instead of accidental cascades. Seeds contain reference data only; migrations are manual and never run at boot. Encryption at rest is not claimed until provider configuration is verified.
 
 ## Canonical document and source content
 

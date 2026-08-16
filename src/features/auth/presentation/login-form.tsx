@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/forms";
+import { OTP_CODE_MAX_LENGTH } from "../domain/otp-policy";
 import { safeReturnPath } from "../domain/return-path";
 
 type Step = "phone" | "otp";
@@ -122,10 +123,14 @@ export function LoginForm({ returnTo }: { returnTo?: string }) {
           <Input
             id="otp"
             className="auth-otp"
-            label="کد شش‌رقمی"
+            label="کد تأیید پیامک‌شده"
             value={code}
             onChange={(event) =>
-              setCode(event.target.value.replace(/\D/g, "").slice(0, 6))
+              setCode(
+                event.target.value
+                  .replace(/\D/g, "")
+                  .slice(0, OTP_CODE_MAX_LENGTH),
+              )
             }
             inputMode="numeric"
             autoComplete="one-time-code"

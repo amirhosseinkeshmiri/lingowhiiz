@@ -25,7 +25,7 @@ test("authenticated learner completes a private trusted placement journey", asyn
       -5,
     );
   const phoneNumber = `+9891700${suffix}`;
-  const slug = `phase10-e2e-${testInfo.project.name}`;
+  const slug = `phase10-e2e-${suffix}`;
   await prisma.user.deleteMany({ where: { phoneNumber } });
   await prisma.placementTest.deleteMany({ where: { slug } });
   const skill = await prisma.placementSkillCategory.findUniqueOrThrow({

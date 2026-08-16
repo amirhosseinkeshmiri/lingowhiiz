@@ -48,7 +48,7 @@ test("login is RTL, accessible, and reaches the OTP step", async ({
   await expect(
     page.getByRole("heading", { name: "کد یک‌بارمصرف" }),
   ).toBeVisible();
-  await expect(page.getByLabel("کد شش‌رقمی")).toHaveAttribute(
+  await expect(page.getByLabel("کد تأیید پیامک‌شده")).toHaveAttribute(
     "autocomplete",
     "one-time-code",
   );

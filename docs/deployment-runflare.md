@@ -58,7 +58,8 @@ No database, OTP, SMS, media, rate-limit, or session secret is required merely t
 | `APP_URL`                | Required                                                               | No     | Confirmed public HTTPS origin                                              |
 | `DATABASE_URL`           | Required by full production validation and database-backed domains     | Yes    | Provider-issued `postgresql://...`; preserve required TLS/query parameters |
 | `OTP_HASH_SECRET`        | Required, 32–512 characters with at least 32 non-whitespace characters | Yes    | Generate outside the repository with `openssl rand -base64 48`             |
-| `SMS_PROVIDER`           | Required production-safe selection                                     | No     | Exactly `production`; the current adapter still fails closed               |
+| `SMS_PROVIDER`           | Required production-safe selection                                     | No     | Exactly `production`; selects MeliPayamak                                  |
+| `SMS_OTP_ENDPOINT`       | Required when the production SMS domain is exercised                   | Yes    | Newly rotated full MeliPayamak OTP API URL; never commit or log            |
 | `MEDIA_STORAGE_PROVIDER` | Required production-safe selection                                     | No     | Exactly `disabled` until durable storage exists                            |
 
 The complete application environment is validated lazily when a runtime domain is used. Liveness deliberately reads only non-secret operational logging/version settings, while readiness and database-backed routes exercise database/domain validation. Configure the complete production-safe core set before exposing traffic.
@@ -72,13 +73,13 @@ The complete application environment is validated lazily when a runtime domain i
 | `APP_VERSION`                 | Absent or trimmed 1–100 characters                              | No     | Git short SHA/release tag in health and structured logs                  |
 | `AUTH_COOKIE_NAME`            | `lingowhiiz_session`; valid cookie-token characters, 1–100      | No     | Session cookie name                                                      |
 | `SESSION_TTL_SECONDS`         | `604800`; integer 900–2592000                                   | No     | Session validity                                                         |
-| `OTP_LENGTH`                  | `6`; integer 6–8                                                | No     | OTP length                                                               |
+| `OTP_LENGTH`                  | `6`; integer 6–8                                                | No     | Development-generated OTP length; verification accepts 6–12 digits       |
 | `OTP_EXPIRATION_SECONDS`      | `300`; integer 60–600                                           | No     | Challenge expiry                                                         |
 | `OTP_RESEND_COOLDOWN_SECONDS` | `60`; integer 30–300                                            | No     | Resend cooldown                                                          |
 | `OTP_MAX_ATTEMPTS`            | `5`; integer 3–10                                               | No     | Verification attempt limit                                               |
-| `SMS_API_KEY`                 | Optional non-empty string                                       | Yes    | Reserved for an approved SMS adapter; currently unused                   |
-| `SMS_TEMPLATE_ID`             | Optional non-empty string                                       | No     | Reserved; currently unused; follow provider handling requirements        |
-| `SMS_SENDER`                  | Optional non-empty string                                       | No     | Reserved; currently unused; follow provider handling requirements        |
+| `SMS_API_KEY`                 | Optional non-empty string                                       | Yes    | Legacy reserved field; unused by the MeliPayamak adapter                 |
+| `SMS_TEMPLATE_ID`             | Optional non-empty string                                       | No     | Legacy reserved field; unused by the MeliPayamak adapter                 |
+| `SMS_SENDER`                  | Optional non-empty string                                       | No     | Legacy reserved field; unused by the MeliPayamak adapter                 |
 | `SMS_TIMEOUT_MS`              | `5000`; integer 500–15000                                       | No     | SMS timeout boundary                                                     |
 | `SMS_DEVELOPMENT_EXPOSE_OTP`  | `false`; `true` is rejected in production                       | No     | Development-only diagnostic                                              |
 | `RATE_LIMIT_PROVIDER`         | `memory`; `shared` is rejected because no adapter exists        | No     | Limiter selection                                                        |
@@ -89,6 +90,20 @@ The complete application environment is validated lazily when a runtime domain i
 | `MEDIA_MAX_FILE_SIZE_BYTES`   | `5000000`; integer 1024–20000000                                | No     | Upload validation ceiling                                                |
 
 `.env.example` is synchronized with these fields but contains development examples only; never upload it as production configuration verbatim.
+
+### MeliPayamak secret entry
+
+The endpoint path contains a credential and is a secret. The endpoint originally shared during development communication must be rotated/regenerated before public launch. Revoke the old endpoint if MeliPayamak supports revocation, and enter only the new endpoint in Runflare:
+
+```text
+Name:
+SMS_OTP_ENDPOINT
+
+Value:
+<the newly rotated full MeliPayamak OTP API URL>
+```
+
+The value field contains only the URL; do not enter `SMS_OTP_ENDPOINT=https://...`. The application requires the secret lazily when `SMS_PROVIDER=production` actually exercises SMS, not during `npm run build`, liveness, or unrelated routes. See `docs/production-sms-melipayamak.md` for the non-production test contract and owner-only smoke procedure.
 
 ## Application URL, canonical host and TLS
 
@@ -178,11 +193,11 @@ The current limiter is bounded to 10,000 process-local entries, prunes expired e
 
 Structured JSON logs go to stdout, obey `LOG_LEVEL`, recursively redact credentials and personal/content key families, and include timestamp, severity, safe environment, optional `APP_VERSION`, message, and supplied request-ID metadata. Database/readiness errors remain generic. Use `LOG_LEVEL=info`; log collection and retention are platform/operator responsibilities. Avoid indefinite retention of sensitive operational logs.
 
-Without adding a vendor SDK, monitor at minimum process uptime/restarts, deploy state, both health endpoints, HTTP 5xx rate, latency, database readiness failures, and initial post-deploy logs. Add SMS delivery and durable-storage failure monitoring only when those providers exist.
+Without adding a vendor SDK, monitor at minimum process uptime/restarts, deploy state, both health endpoints, HTTP 5xx rate, latency, database readiness failures, redacted `sms_provider_request` outcomes, and initial post-deploy logs. Durable-storage monitoring remains deferred until that provider exists.
 
 ## Authentication, storage and design-system boundaries
 
-- Production must select `SMS_PROVIDER=production`, but the current production implementation is a fail-closed placeholder. OTP challenges are invalidated when delivery fails; public production login cannot work until an approved adapter and credentials are implemented. Never use development OTP exposure in production.
+- Production must select `SMS_PROVIDER=production` and configure the newly rotated secret `SMS_OTP_ENDPOINT`. This selects MeliPayamak; provider/configuration/response/finalization failures invalidate or avoid a usable challenge and do not fall back to development. Never use development OTP exposure in production, and do not claim production login operational until the owner completes the manual SMS smoke test.
 - Use `MEDIA_STORAGE_PROVIDER=disabled`. Upload/delete and local asset resolution fail closed. Existing pages work without uploads, but production upload is not ready. Never use local container storage for durable media.
 - `/design-system` contains no secrets or privileged operational action, has `noindex,nofollow`, and is excluded by robots. It may remain publicly reachable under the current product decision; reassess if internal/sensitive material is added.
 - `/admin` is server-authenticated/RBAC-protected, `noindex`, private/no-store, and has no default administrator, public bootstrap route, or seeded credential.
@@ -227,7 +242,7 @@ Application rollback means redeploying a known-good Git commit. Prisma productio
 
 ## Known launch limitations
 
-- Launch blocker: real OTP login is unavailable until the production SMS adapter is implemented and verified.
+- Launch blocker until owner verification: the production SMS adapter is implemented, but the originally shared endpoint credential must be rotated, entered as a Runflare secret, and verified with one owner-controlled manual OTP smoke test.
 - Launch blocker until owner completes it: production database/service, required environment, backup, manual migration, domain and TLS must exist and pass smoke checks.
 - High operational: uploads are unavailable without durable storage.
 - High operational: horizontal scaling is unsafe without a shared limiter or explicit risk acceptance.

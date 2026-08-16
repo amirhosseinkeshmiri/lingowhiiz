@@ -4,11 +4,13 @@ import { Prisma } from "@prisma/client";
 import { getEnvironment } from "@/config/env";
 import {
   ConflictError,
+  ExternalServiceError,
   UnauthorizedError,
   ValidationError,
 } from "@/server/errors/app-error";
 import { getPrisma } from "@/server/database/prisma";
 import { normalizeIranianMobile } from "../domain/phone";
+import { isValidOtpCode } from "../domain/otp-policy";
 import {
   deriveOtpHash,
   derivePrivateIdentifier,
@@ -84,10 +86,14 @@ export async function requestOtp(input: {
   await applyLimits("request", phoneKey, networkKey);
   const now = new Date();
   const challengeId = randomUUID();
-  const code = generateOtp(environment.auth.otpLength);
-  const codeHash = deriveOtpHash({
+  const provider = input.smsProvider ?? createSmsProvider(environment);
+  const applicationCode =
+    provider.otpOrigin === "application"
+      ? generateOtp(environment.auth.otpLength)
+      : undefined;
+  const pendingCodeHash = deriveOtpHash({
     challengeId,
-    code,
+    code: `pending:${randomUUID()}`,
     secret: environment.auth.otpHashSecret,
   });
   const expiresAt = new Date(
@@ -131,16 +137,16 @@ export async function requestOtp(input: {
           id: challengeId,
           phoneNumber,
           purpose: "SIGN_IN",
-          codeHash,
+          codeHash: pendingCodeHash,
           maxAttempts: environment.auth.otpMaxAttempts,
-          expiresAt,
+          expiresAt: now,
           resendAfter,
         },
       });
       await tx.smsDelivery.create({
         data: {
           otpChallengeId: challengeId,
-          provider: (input.smsProvider ?? createSmsProvider(environment)).name,
+          provider: provider.name,
           type: "OTP",
           recipientHash,
           status: "PENDING",
@@ -162,42 +168,64 @@ export async function requestOtp(input: {
     },
   );
 
-  const provider = input.smsProvider ?? createSmsProvider(environment);
   try {
     const result = await sendWithTimeout(
       provider,
       {
         phoneNumber,
-        code,
+        ...(applicationCode === undefined ? {} : { code: applicationCode }),
         expiresInSeconds: environment.auth.otpExpirationSeconds,
         requestId: input.requestId,
       },
       environment.sms.timeoutMs,
     );
-    await prisma.smsDelivery.updateMany({
-      where: { otpChallengeId: challengeId },
-      data: {
-        status: "SENT",
-        attemptCount: result.attempts,
-        ...(result.providerMessageId
-          ? { providerMessageId: result.providerMessageId }
-          : {}),
-        sentAt: new Date(),
-      },
+    const readyCodeHash = deriveOtpHash({
+      challengeId,
+      code: result.code,
+      secret: environment.auth.otpHashSecret,
     });
-    await prisma.auditLog.create({
-      data: {
-        action: "auth.sms_attempted",
-        entityType: "OtpChallenge",
-        entityId: challengeId,
-        requestId: input.requestId,
-        metadata: { provider: provider.name, attempts: result.attempts },
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${phoneNumber}, 0))::text AS lock`;
+        const finalized = await tx.otpChallenge.updateMany({
+          where: {
+            id: challengeId,
+            consumedAt: null,
+            invalidatedAt: null,
+          },
+          data: { codeHash: readyCodeHash, expiresAt },
+        });
+        if (finalized.count !== 1) throw new ExternalServiceError();
+        await tx.smsDelivery.updateMany({
+          where: { otpChallengeId: challengeId },
+          data: {
+            status: "SENT",
+            attemptCount: result.attempts,
+            ...(result.providerMessageId
+              ? { providerMessageId: result.providerMessageId }
+              : {}),
+            sentAt: new Date(),
+          },
+        });
+        await tx.auditLog.create({
+          data: {
+            action: "auth.sms_attempted",
+            entityType: "OtpChallenge",
+            entityId: challengeId,
+            requestId: input.requestId,
+            metadata: { provider: provider.name, attempts: result.attempts },
+          },
+        });
       },
-    });
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        timeout: 5_000,
+      },
+    );
   } catch (error) {
     await prisma.$transaction([
-      prisma.otpChallenge.update({
-        where: { id: challengeId },
+      prisma.otpChallenge.updateMany({
+        where: { id: challengeId, consumedAt: null },
         data: { invalidatedAt: new Date() },
       }),
       prisma.smsDelivery.updateMany({
@@ -231,8 +259,7 @@ export async function verifyOtp(input: {
 }) {
   const environment = getEnvironment();
   const phoneNumber = phoneOrThrow(input.phoneNumber);
-  if (!new RegExp(`^\\d{${environment.auth.otpLength}}$`).test(input.code))
-    throw new UnauthorizedError(genericOtpError);
+  if (!isValidOtpCode(input.code)) throw new UnauthorizedError(genericOtpError);
   const phoneKey = derivePrivateIdentifier(
     phoneNumber,
     environment.auth.otpHashSecret,

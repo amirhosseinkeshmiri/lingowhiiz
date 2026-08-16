@@ -118,6 +118,7 @@ const environmentSchema = z
       .default(60),
     OTP_MAX_ATTEMPTS: z.coerce.number().int().min(3).max(10).default(5),
     SMS_PROVIDER: z.enum(["development", "production"]).default("development"),
+    SMS_OTP_ENDPOINT: z.string().trim().min(1).optional(),
     SMS_API_KEY: z.string().min(1).optional(),
     SMS_TEMPLATE_ID: z.string().min(1).optional(),
     SMS_SENDER: z.string().min(1).optional(),
@@ -229,6 +230,7 @@ export type AppEnvironment = {
   };
   sms: {
     provider: "development" | "production";
+    otpEndpoint?: string;
     apiKey?: string;
     templateId?: string;
     sender?: string;
@@ -310,6 +312,7 @@ export function parseEnvironment(input: NodeJS.ProcessEnv): AppEnvironment {
     OTP_RESEND_COOLDOWN_SECONDS,
     OTP_MAX_ATTEMPTS,
     SMS_PROVIDER,
+    SMS_OTP_ENDPOINT,
     SMS_API_KEY,
     SMS_TEMPLATE_ID,
     SMS_SENDER,
@@ -346,6 +349,7 @@ export function parseEnvironment(input: NodeJS.ProcessEnv): AppEnvironment {
     },
     sms: {
       provider: SMS_PROVIDER,
+      ...(SMS_OTP_ENDPOINT ? { otpEndpoint: SMS_OTP_ENDPOINT } : {}),
       ...(SMS_API_KEY ? { apiKey: SMS_API_KEY } : {}),
       ...(SMS_TEMPLATE_ID ? { templateId: SMS_TEMPLATE_ID } : {}),
       ...(SMS_SENDER ? { sender: SMS_SENDER } : {}),

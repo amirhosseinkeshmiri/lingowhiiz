@@ -86,6 +86,18 @@ describe("parseEnvironment", () => {
     });
   });
 
+  it("keeps the SMS OTP endpoint server-only and deferred to SMS runtime", () => {
+    const endpoint =
+      "https://console.melipayamak.com/api/send/otp/test-placeholder-token";
+    expect(
+      parseEnvironment({ NODE_ENV: "test" }).sms.otpEndpoint,
+    ).toBeUndefined();
+    expect(
+      parseEnvironment({ NODE_ENV: "test", SMS_OTP_ENDPOINT: endpoint }).sms
+        .otpEndpoint,
+    ).toBe(endpoint);
+  });
+
   it("rejects unsafe application origins, cookie names, and whitespace secrets", () => {
     expect(() =>
       parsePublicEnvironment({

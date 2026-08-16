@@ -35,6 +35,8 @@ describe("redactMetadata", () => {
       DATABASE_URL: "postgresql://user:secret@host/db",
       DIRECT_URL: "postgresql://user:secret@host/db",
       smsApiKey: "raw-sms-key",
+      SMS_OTP_ENDPOINT:
+        "https://console.melipayamak.com/api/send/otp/test-placeholder-token",
       rateLimitToken: "raw-rate-token",
       phoneNumber: "+989121234567",
       emailAddress: "private@example.com",

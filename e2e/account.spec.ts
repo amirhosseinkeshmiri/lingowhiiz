@@ -114,6 +114,7 @@ test("learner account is private, responsive, accessible, and owner-scoped", asy
     await expect(page.getByText("هنوز آزمونی ندارید")).toBeVisible();
     await expect(page.getByText(`phase12-e2e-own-${suffix}`)).toBeVisible();
     await expect(page.getByText(`phase12-e2e-other-${suffix}`)).toHaveCount(0);
+    await expect(page).toHaveTitle(/\S/);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
     await page.getByRole("link", { name: "درخواست‌های تماس" }).click();
@@ -126,6 +127,7 @@ test("learner account is private, responsive, accessible, and owner-scoped", asy
     ).toBeVisible();
     await expect(page.getByText("یادداشت داخلی نباید")).toHaveCount(0);
     await expect(page.getByText("کارشناس محرمانه")).toHaveCount(0);
+    await expect(page).toHaveTitle(/\S/);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
     await page.goto(`/account/contacts/${foreignContact.id}`);

@@ -67,7 +67,7 @@ docs/             architecture, security, testing, and deployment notes
 docs/sources/     canonical, non-public product source documents
 ```
 
-Future business code will be grouped under `src/features/<domain>` when each domain is introduced. Empty speculative folders are intentionally absent.
+Business code is grouped under `src/features/<domain>` as each domain is introduced. Empty speculative folders are intentionally absent.
 
 ## Git workflow
 
@@ -75,9 +75,9 @@ Codex does not commit or push. At the end of each phase, review `git diff`, run 
 
 ## Current limitations
 
-The internal, non-indexed component reference is available at `/design-system`. The public shell provides typed navigation, a keyboard-accessible mobile drawer, announcement, breadcrumbs, homepage, placeholder routes, and footer. Homepage decisions are documented in [homepage](docs/homepage.md).
+The internal, non-indexed component reference is available at `/design-system`. The public shell provides typed navigation, a keyboard-accessible mobile drawer, announcement, breadcrumbs, homepage, database-backed catalog/content routes, learner account surfaces, and footer. Homepage decisions are documented in [homepage](docs/homepage.md).
 
-The system font stack remains provisional. Production object storage is deliberately unconfigured and uploads fail closed when local storage is disabled. Verified contacts, production hostname/Runflare details, production SMS, distributed rate limiting, real catalog content, and later product features remain deferred. See [course management](docs/course-management.md), [authorization](docs/authorization.md), and [database design](docs/database-design.md).
+The system font stack remains provisional. Production object storage is deliberately unconfigured and uploads fail closed when local storage is disabled. The MeliPayamak production OTP adapter is implemented but remains launch-blocked until the owner rotates/configures its secret endpoint and completes manual production verification. Verified contacts, production hostname/Runflare details, distributed rate limiting, real catalog content, and later product features remain deferred. See [production SMS](docs/production-sms-melipayamak.md), [authorization](docs/authorization.md), and [database design](docs/database-design.md).
 
 See [architecture](docs/architecture.md), [security](docs/security.md), [testing](docs/testing.md), and [Runflare deployment assumptions](docs/deployment-runflare.md).
 
@@ -85,7 +85,7 @@ See [architecture](docs/architecture.md), [security](docs/security.md), [testing
 
 `docs/sources/lingowhiiz-site-structure.docx` is authoritative for initial public information architecture and content, subject to engineering safety and approved phase boundaries. The structured extraction and missing-data register are in [product source](docs/product-source-lingowhiiz.md), with precedence and phase mapping in [product requirements](docs/product-requirements.md). Official names are **Lingowhiiz** and **لینگوویز**; legacy technical identifiers are documented rather than renamed automatically.
 
-Phase 9 placement-test authoring, immutable publication versioning, and private review foundations are documented in [placement-test management](docs/placement-test-management.md). Learner attempts remain deferred to Phase 10.
+Phase 9 placement-test authoring, immutable publication versioning, and private review foundations are documented in [placement-test management](docs/placement-test-management.md).
 
 Phase 10 execution, scoring, results, and history are documented in [placement-test attempts](docs/placement-test-attempts.md).
 

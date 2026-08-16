@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getEnvironment } from "@/config/env";
 import { verifyOtp } from "@/features/auth/application/service";
+import { OTP_CODE_MAX_LENGTH } from "@/features/auth/domain/otp-policy";
 import { resolveClientIdentity } from "@/features/auth/infrastructure/client-network";
 import {
   sessionCookieName,
@@ -18,7 +19,7 @@ import {
 const schema = z
   .object({
     phoneNumber: z.string().min(1).max(32),
-    code: z.string().min(1).max(8),
+    code: z.string().min(1).max(OTP_CODE_MAX_LENGTH),
   })
   .strict();
 export async function POST(request: NextRequest) {

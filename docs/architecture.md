@@ -9,14 +9,14 @@ Business domains live in `src/features/<domain>` as introduced. Phase 5 adds `au
 ## Boundaries
 
 - `src/app`: routing, layouts, and HTTP presentation only.
-- `src/features`: future domain-owned presentation, application, domain, and data-access code.
+- `src/features`: domain-owned presentation, application, domain, and data-access code.
 - `src/config`: validated configuration and no client-secret exposure.
 - `src/server`: server-only cross-cutting infrastructure.
 - `src/i18n`: locale-independent content contracts and catalogs.
 - `src/styles`: primitive and semantic tokens plus shared primitive styling.
 - `src/components/ui`: project-owned, domain-neutral primitives. Components remain server-compatible unless interactive state genuinely requires a Client Component.
 
-External SMS, storage, analytics, error reporting, and rate limiting will be accessed through replaceable interfaces when their owning phase begins. No vendor adapter is selected in Phase 1.
+External SMS, storage, analytics, error reporting, and shared rate limiting remain behind replaceable boundaries. Production OTP SMS uses the approved MeliPayamak JSON adapter; durable storage remains unselected and fails closed. MeliPayamak generates/delivers only the code, while the auth application service retains challenge HMAC, replay, session, and authorization ownership.
 
 Database runtime uses `DATABASE_URL`; owner-operated Prisma administration prefers `DIRECT_URL`. Readiness performs a bounded read-only database check while liveness remains independent. Migrations and seeds are explicit commands and never execute during build or start.
 
@@ -32,17 +32,17 @@ One application and lockfile simplify local and Runflare deployment. Domain boun
 
 ## Localization and rendering
 
-Persian is the default locale. The root document declares `lang="fa"` and `dir="rtl"`; logical CSS properties avoid directional patches. Public content will prefer server rendering. Authenticated content will be dynamic and private when introduced.
+Persian is the default locale. The root document declares `lang="fa"` and `dir="rtl"`; logical CSS properties avoid directional patches. Public content prefers server rendering. Authenticated account and admin content is dynamic, private, noindex, and excluded from shared caches.
 
 ## Design-system boundary
 
-Tokens form three layers: centralized primitive references, semantic aliases consumed by reusable components, and rare component selectors in `ui.css`. The `/design-system` route is an internal, non-indexed server-rendered reference and contains no operational data. It may remain temporarily deployed in Phase 2; protection or production removal is deferred until an authorization or deployment policy exists.
+Tokens form three layers: centralized primitive references, semantic aliases consumed by reusable components, and rare component selectors in `ui.css`. The `/design-system` route is an intentionally public, non-indexed server-rendered reference with no operational or sensitive data; robots excludes it from crawling.
 
 No headless UI, CSS-in-JS, icon library, motion runtime, or form library was added. Native controls cover the Phase 2 accessibility needs with less client JavaScript.
 
 ## Public route and shell strategy
 
-`src/app/(public)` owns the shared announcement/header/main/footer layout without changing public URLs. `/` is the Phase 7 server-rendered homepage; remaining public routes are stable contracts with neutral placeholder content until their owning phases. Homepage content is typed outside JSX and uses no database, CMS, page builder, third-party media, or homepage Client Component.
+`src/app/(public)` owns the shared announcement/header/main/footer layout without changing public URLs. `/` is the server-rendered homepage; implemented catalog, placement, contact, Blog, FAQ, authentication, and account routes retain their domain boundaries. Static homepage content is typed outside JSX, while published Blog/testimonial sections use bounded database queries and the shared public-data cache. No CMS, page builder, third-party media, or homepage Client Component is used.
 
 `src/config/public-site.ts` is the single source for route strings, Persian navigation labels, announcement content, footer groups, and brand summary. The server-rendered layout composes server Announcement, Header, Brand, Breadcrumb, and Footer components. Only `Navigation` is a Client Component because pathname state, focus management, Escape handling, inert background, and scroll locking require the browser.
 
@@ -52,23 +52,23 @@ The header is sticky with CSS and never hides; no scroll listener or layout jump
 
 `docs/sources/lingowhiiz-site-structure.docx` is canonical for public structure, subject to safety and approved phases.
 
-| Route/surface                                                                | Status                                        | Placement                                                 |
-| ---------------------------------------------------------------------------- | --------------------------------------------- | --------------------------------------------------------- |
-| `/`, `/about`                                                                | Implemented shell                             | Final content Phase 7; managed sections Phase 13          |
-| `/courses`, `/online-courses`, `/in-person-courses`                          | Implemented shell                             | Phase 8                                                   |
-| Kids, Teens, Adults, Business, IELTS, Private, Online category/detail routes | Planned                                       | Phase 8; URL convention requires catalog decision         |
-| `/instructors`                                                               | Implemented shell                             | Teacher profiles Phase 8                                  |
-| `/placement-test`                                                            | Implemented shell                             | Authoring Phase 9; experience/results Phase 10            |
-| Speaking booking, writing test, result                                       | Planned                                       | Phase 10 sub-surfaces; URL/product decision required      |
-| `/branches`                                                                  | Implemented shell; absent from source sitemap | Phase 8; retained from approved roadmap                   |
-| `/contact`                                                                   | Implemented shell                             | Phase 11                                                  |
-| `/blog`, `/faq`                                                              | Implemented shell                             | Phase 13                                                  |
-| `/resources`, `/events`                                                      | Planned                                       | Phase 13                                                  |
-| Legal pages                                                                  | Planned                                       | Phase 13 drafting; Phase 15 release review                |
-| `/login`                                                                     | Implemented shell; absent from sitemap        | Phase 5 entry; source requires registration/portal access |
-| Student portal                                                               | Future                                        | Phase 12                                                  |
-| Teacher portal, classroom, payment                                           | Post-MVP/dedicated later phase                | Product/security/storage decisions required               |
-| Newsletter, chat, Instagram                                                  | Future/product decision                       | Phase 13 or later after privacy/provider review           |
+| Route/surface                                                                | Status                                                  | Placement                                                 |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------- |
+| `/`, `/about`                                                                | Implemented                                             | Static foundation Phase 7; managed sections Phase 13      |
+| `/courses`, `/online-courses`, `/in-person-courses`                          | Implemented managed catalog                             | Phase 8                                                   |
+| Kids, Teens, Adults, Business, IELTS, Private, Online category/detail routes | Planned                                                 | Phase 8; URL convention requires catalog decision         |
+| `/instructors`                                                               | Implemented managed profiles                            | Teacher profiles Phase 8                                  |
+| `/placement-test`                                                            | Implemented authoring, attempts, and results            | Authoring Phase 9; experience/results Phase 10            |
+| Speaking booking, writing test, result                                       | Planned                                                 | Phase 10 sub-surfaces; URL/product decision required      |
+| `/branches`                                                                  | Implemented managed listing; absent from source sitemap | Phase 8; retained from approved roadmap                   |
+| `/contact`                                                                   | Implemented submission and support workflow             | Phase 11                                                  |
+| `/blog`, `/faq`                                                              | Implemented managed public content                      | Phase 13                                                  |
+| `/resources`, `/events`                                                      | Planned                                                 | Phase 13                                                  |
+| Legal pages                                                                  | Planned                                                 | Phase 13 drafting; Phase 15 release review                |
+| `/login`                                                                     | Implemented OTP entry; absent from sitemap              | Phase 5 entry; source requires registration/portal access |
+| `/account`                                                                   | Implemented private learner account                     | Phase 12                                                  |
+| Teacher portal, classroom, payment                                           | Post-MVP/dedicated later phase                          | Product/security/storage decisions required               |
+| Newsletter, chat, Instagram                                                  | Future/product decision                                 | Phase 13 or later after privacy/provider review           |
 
 No route is added during source alignment. The source supplements the roadmap without changing phase order.
 
@@ -80,7 +80,7 @@ The `media` feature separates metadata and references in PostgreSQL from image b
 
 ## Phase 9 placement architecture
 
-The `placement` feature separates editable definitions from immutable publication snapshots. Learner-safe DTOs are explicit allowlists; administrative attempt review uses a separately authorized private query shape. Phase 10 will consume published version IDs rather than mutable draft rows.
+The `placement` feature separates editable definitions from immutable publication snapshots. Learner-safe DTOs are explicit allowlists; administrative attempt review uses a separately authorized private query shape. Phase 10 execution consumes published version IDs rather than mutable draft rows.
 
 ## Phase 10 placement execution
 
