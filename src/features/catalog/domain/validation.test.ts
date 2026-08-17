@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { instructorValidationFailure } from "./instructor-errors";
 import {
   branchInputSchema,
+  categorySlugSchema,
   courseInputSchema,
   instructorInputSchema,
   slugSchema,
@@ -53,6 +55,18 @@ describe("catalog validation", () => {
         .success,
     ).toBe(false);
   });
+  it("matches category slug and syllabus lengths to their database columns", () => {
+    expect(categorySlugSchema.safeParse("a".repeat(120)).success).toBe(true);
+    expect(categorySlugSchema.safeParse("a".repeat(121)).success).toBe(false);
+    expect(
+      courseInputSchema.safeParse({ ...course, syllabus: ["س".repeat(200)] })
+        .success,
+    ).toBe(true);
+    expect(
+      courseInputSchema.safeParse({ ...course, syllabus: ["س".repeat(201)] })
+        .success,
+    ).toBe(false);
+  });
   it("reports actionable publication gaps", () => {
     const parsed = courseInputSchema.parse({
       ...course,
@@ -97,5 +111,32 @@ describe("catalog validation", () => {
     expect(validateBranchPublication(branch)).toEqual(
       expect.arrayContaining(["نشانی", "حداقل یک راه ارتباطی"]),
     );
+  });
+  it("maps instructor validation failures to bounded Persian field errors", () => {
+    const parsed = instructorInputSchema.safeParse({
+      firstName: "",
+      lastName: "",
+      displayName: "م",
+      slug: "Invalid Slug",
+      shortBio: "",
+      biography: "",
+      experienceSummary: "",
+      yearsOfExperience: "0",
+      seoTitle: "",
+      seoDescription: "",
+      expertise: [],
+      certificates: [],
+      profileMediaId: "",
+    });
+    expect(parsed.success).toBe(false);
+    if (parsed.success) return;
+    expect(instructorValidationFailure(parsed.error)).toMatchObject({
+      message: "فیلدهای مشخص‌شده را اصلاح کنید.",
+      fieldErrors: {
+        displayName: "نام نمایشی باید بین ۲ تا ۱۸۰ نویسه باشد.",
+        slug: expect.stringContaining("حروف کوچک انگلیسی"),
+        yearsOfExperience: expect.stringContaining("بزرگ‌تر از صفر"),
+      },
+    });
   });
 });

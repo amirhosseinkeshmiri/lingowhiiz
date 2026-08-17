@@ -2,6 +2,8 @@
 
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { Prisma } from "@prisma/client";
+import { z } from "zod";
 
 import { requireAdminRoutePermission } from "@/features/authorization/application/guards";
 import { getPrisma } from "@/server/database/prisma";
@@ -20,16 +22,32 @@ import {
   validateCoursePublication,
   validateInstructorPublication,
 } from "../domain/validation";
+import { instructorValidationFailure } from "../domain/instructor-errors";
 
 export type CatalogActionState = {
   ok: boolean;
   message: string;
   redirectTo?: string;
+  fieldErrors?: Record<string, string>;
 };
 const initialFailure = (message: string): CatalogActionState => ({
   ok: false,
   message,
 });
+
+function instructorFailure(error: unknown): CatalogActionState {
+  if (error instanceof z.ZodError) return instructorValidationFailure(error);
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2002"
+  )
+    return {
+      ok: false,
+      message: "فیلدهای مشخص‌شده را اصلاح کنید.",
+      fieldErrors: { slug: "این نامک قبلاً استفاده شده است." },
+    };
+  return initialFailure(actionErrorMessage(error, "ذخیره مدرس انجام نشد."));
+}
 
 async function requestContext() {
   const incoming = await headers();
@@ -431,7 +449,7 @@ export async function saveInstructorAction(
       redirectTo: `/admin/instructors/${saved.id}/edit`,
     };
   } catch (error) {
-    return initialFailure(actionErrorMessage(error, "ذخیره مدرس انجام نشد."));
+    return instructorFailure(error);
   }
 }
 

@@ -7,6 +7,11 @@ export const slugSchema = z
   .max(140)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "نامک باید انگلیسی و خط‌تیره‌دار باشد.");
 
+export const categorySlugSchema = slugSchema.max(
+  120,
+  "نامک دسته‌بندی حداکثر ۱۲۰ نویسه است.",
+);
+
 const optionalText = (max: number) =>
   z
     .string()
@@ -58,7 +63,7 @@ export const courseInputSchema = z
     books: z.array(z.string().trim().min(1).max(200)).max(50),
     prerequisites: z.array(z.string().trim().min(1).max(500)).max(50),
     outcomes: z.array(z.string().trim().min(1).max(500)).max(50),
-    syllabus: z.array(z.string().trim().min(1).max(500)).max(100),
+    syllabus: z.array(z.string().trim().min(1).max(200)).max(100),
     instructorIds: z.array(z.string().uuid()).max(20),
     coverMediaId: z.union([z.literal(""), z.string().uuid()]),
     galleryMediaIds: z.array(z.string().uuid()).max(30),

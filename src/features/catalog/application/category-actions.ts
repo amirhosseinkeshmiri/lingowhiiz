@@ -9,7 +9,7 @@ import { getPrisma } from "@/server/database/prisma";
 import { actionErrorMessage } from "@/server/errors/action-error";
 import { resolveRequestId } from "@/server/security/request-id";
 import { assertSameOriginHeaders } from "@/server/security/same-origin";
-import { slugSchema } from "../domain/validation";
+import { categorySlugSchema } from "../domain/validation";
 import type { CatalogActionState } from "./actions";
 
 const categorySchema = z.object({
@@ -21,7 +21,7 @@ const categorySchema = z.object({
     .max(80)
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   title: z.string().trim().min(2).max(160),
-  slug: slugSchema,
+  slug: categorySlugSchema,
   shortDescription: z.string().trim().max(320),
   description: z.string().trim().max(10_000),
   sortOrder: z.coerce.number().int().min(0).max(10_000),

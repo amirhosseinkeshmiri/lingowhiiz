@@ -136,6 +136,38 @@ test("limited administrator sees only allowed navigation and loses access after 
   }
 });
 
+test("instructor validation identifies and focuses the exact invalid field", async ({
+  context,
+  page,
+}, testInfo) => {
+  const fixture = await createAuthorizedFixture(
+    context,
+    testInfo.project.name,
+    "administrator",
+  );
+  try {
+    await page.goto("/admin/instructors/new");
+    await page.getByLabel("نام نمایشی الزامی").fill("مدرس آزمایشی");
+    const slug = page.getByLabel("نامک انگلیسی الزامی");
+    await slug.fill("Invalid Slug");
+    await page.getByRole("button", { name: "ذخیره پیش‌نویس" }).click();
+    await expect(
+      page.getByText("فیلدهای مشخص‌شده را اصلاح کنید."),
+    ).toBeVisible();
+    await expect(slug).toHaveAttribute("aria-invalid", "true");
+    await expect(slug).toHaveAttribute("aria-describedby", /-error/);
+    await expect(slug).toHaveValue("Invalid Slug");
+    await expect(slug).toBeFocused();
+    await expect(
+      page.getByText(
+        "نامک باید بین ۲ تا ۱۴۰ نویسه و فقط شامل حروف کوچک انگلیسی، عدد و خط تیره باشد.",
+      ),
+    ).toBeVisible();
+  } finally {
+    await fixture.cleanup();
+  }
+});
+
 test("super administrator uses the full responsive shell and logout revokes access", async ({
   context,
   page,
