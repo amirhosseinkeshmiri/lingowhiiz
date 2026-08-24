@@ -109,7 +109,7 @@ export function Navigation() {
           className="ui-button ui-button--secondary ui-button--medium header-placement"
           href={publicRoutes.placementTest.href}
         >
-          {publicRoutes.placementTest.label}
+          شروع تعیین سطح
         </Link>
       </div>
       <button
@@ -170,7 +170,7 @@ export function Navigation() {
               <ActiveLink
                 className="ui-button ui-button--secondary ui-button--medium"
                 href={publicRoutes.placementTest.href}
-                label={publicRoutes.placementTest.label}
+                label="شروع تعیین سطح"
                 onClick={() => setOpen(false)}
               />
               <ActiveLink

@@ -184,6 +184,18 @@ export async function getPublicCourses(filters: PublicCourseFilters) {
   };
 }
 
+export function getPublishedCourseCategories(limit = 6) {
+  return getPrisma().courseCategory.findMany({
+    where: {
+      status: "PUBLISHED",
+      courses: { some: { status: "PUBLISHED" } },
+    },
+    orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+    select: { title: true, slug: true },
+    take: Math.min(Math.max(limit, 1), 12),
+  });
+}
+
 export async function getPublishedCourse(slug: string) {
   return getPrisma().course.findFirst({
     where: { slug, status: "PUBLISHED" },

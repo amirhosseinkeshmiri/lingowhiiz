@@ -1,219 +1,243 @@
-import { officialBrand } from "@/config/brand";
 import { publicRoutes } from "@/config/public-site";
 
-import type { HomepageCard, HomepageLink, HomepageSectionId } from "../types";
+import type {
+  HomepageCard,
+  HomepageExperiencePanel,
+  HomepageLink,
+  HomepageSectionId,
+} from "../types";
 
 export const homepageSections = [
-  "audiences",
-  "courses",
-  "formats",
+  "hero",
+  "quick-actions",
   "why",
-  "corporate",
-  "placement",
-  "journey",
-  "instructors",
+  "learning-paths",
+  "experience",
   "trust",
-  "contact",
-  "editorial",
+  "placement",
   "faq",
   "final-cta",
 ] as const satisfies readonly HomepageSectionId[];
 
 export const hero = {
-  eyebrow: "آکادمی چندزبانهٔ لینگوویز",
-  title: "زبان، پلی برای ارتباط با جهان",
-  slogan: officialBrand.slogan,
+  eyebrow: "آکادمی زبان لینگوویز",
+  titleLead: "یادگیری هوشمند زبان،",
+  titleAccent: "با روشی که واقعاً جواب می‌دهد.",
   description:
-    "مسیرهای یادگیری حضوری، آنلاین و خصوصی برای کودکان، نوجوانان، بزرگسالان و سازمان‌ها؛ با تمرکز بر ارتباط واقعی و نیازهای هر زبان‌آموز.",
+    "یک مسیر روشن و متناسب با هدف شما؛ همراه با مدرس‌های حرفه‌ای و امکان یادگیری آنلاین، حضوری یا خصوصی.",
   primary: {
-    label: "شروع مسیر تعیین سطح",
+    label: "شروع تعیین سطح",
     href: publicRoutes.placementTest.href,
   },
   secondary: {
-    label: "آشنایی با دوره‌ها",
+    label: "مشاهدهٔ دوره‌ها",
     href: publicRoutes.courses.href,
+  },
+  proofPoints: [
+    "مسیر متناسب با هدف",
+    "کلاس آنلاین و حضوری",
+    "بازخورد در طول مسیر",
+  ],
+} as const;
+
+export const quickActions: readonly HomepageCard[] = [
+  {
+    id: "personal-plan",
+    symbol: "مسیر",
+    title: "برنامهٔ یادگیری شخصی",
+    description: "انتخاب مسیر با توجه به هدف، سطح و زمان شما.",
+    link: { label: "دریافت راهنمای مسیر", href: publicRoutes.contact.href },
+  },
+  {
+    id: "learning-formats",
+    symbol: "کلاس",
+    title: "کلاس‌های آنلاین و حضوری",
+    description: "انتخاب شیوهٔ برگزاری متناسب با شرایط یادگیری.",
+    link: { label: "دیدن دوره‌ها", href: publicRoutes.courses.href },
+  },
+  {
+    id: "support",
+    symbol: "همراه",
+    title: "مشاوره و پشتیبانی",
+    description: "کمک برای انتخاب آگاهانهٔ دوره و مسیر آموزشی.",
+    link: { label: "ارتباط با ما", href: publicRoutes.contact.href },
+  },
+  {
+    id: "placement",
+    symbol: "سطح",
+    title: "تعیین سطح آنلاین",
+    description: "ارزیابی سطح فعلی و روشن‌ترشدن گام بعدی.",
+    link: { label: "شروع ارزیابی", href: publicRoutes.placementTest.href },
+  },
+];
+
+export const whyLingowhiz = {
+  eyebrow: "چرا لینگوویز؟",
+  title: "یادگیری وقتی ماندگار می‌شود که برای شما معنا داشته باشد",
+  description:
+    "در لینگوویز، زبان فقط مجموعه‌ای از درس‌ها نیست. هدف، ساختن مسیری است که با زندگی، برنامه و دلیل واقعی شما برای یادگیری هماهنگ باشد.",
+  link: {
+    label: "آشنایی بیشتر با رویکرد ما",
+    href: publicRoutes.about.href,
   },
 } as const;
 
-export const audiences: readonly HomepageCard[] = [
+export const differentiators: readonly HomepageCard[] = [
   {
-    id: "children",
-    title: "کودکان",
-    description: "یادگیری متناسب با سن، با مشارکت و ارتباط در مرکز تجربه.",
+    id: "personalized",
+    symbol: "01",
+    title: "مسیر متناسب با فرد",
+    description: "انتخاب مسیر با توجه به هدف، سطح و ریتم یادگیری.",
   },
   {
-    id: "teens",
-    title: "نوجوانان",
-    description:
-      "تقویت مهارت‌های زبانی برای مدرسه، زندگی و ارتباطات گسترده‌تر.",
+    id: "communication",
+    symbol: "02",
+    title: "کاربرد واقعی زبان",
+    description: "تمرکز بر توان گفت‌وگو و استفاده از زبان در موقعیت‌های واقعی.",
   },
   {
-    id: "adults",
-    title: "بزرگسالان",
-    description: "مسیرهای منعطف برای اهداف عمومی، تحصیلی و حرفه‌ای.",
+    id: "professional",
+    symbol: "03",
+    title: "همراهی مدرس حرفه‌ای",
+    description: "هدایت آموزشی، بازخورد و توجه به نیازهای زبان‌آموز.",
   },
   {
-    id: "organizations",
-    title: "سازمان‌ها",
-    description: "راهکارهای زبانی و ارتباطی متناسب با تیم‌ها و مدیران.",
+    id: "flexible",
+    symbol: "04",
+    title: "یادگیری منعطف",
+    description: "گزینه‌های آنلاین، حضوری و خصوصی برای شرایط متفاوت.",
+  },
+  {
+    id: "progress",
+    symbol: "05",
+    title: "پیشرفت قابل پیگیری",
+    description: "بازخورد پیوسته برای تصمیم‌گیری بهتر دربارهٔ گام بعد.",
   },
 ];
 
 export const courseCategories: readonly HomepageCard[] = [
   {
-    id: "kids",
-    title: "کودکان",
-    description: "پایه‌گذاری تجربه‌ای هدفمند و متناسب با سن.",
-    link: { label: "مشاهده مسیر دوره‌ها", href: publicRoutes.courses.href },
+    id: "intensive",
+    symbol: "01",
+    title: "دوره‌های فشرده",
+    description: "مسیر متمرکز برای زبان‌آموزانی با برنامهٔ زمانی فشرده.",
+    link: { label: "بررسی دوره‌ها", href: publicRoutes.courses.href },
   },
   {
-    id: "teens",
-    title: "نوجوانان",
-    description: "توسعهٔ زبان برای یادگیری و ارتباط روزمره.",
-    link: { label: "مشاهده مسیر دوره‌ها", href: publicRoutes.courses.href },
+    id: "private",
+    symbol: "02",
+    title: "کلاس خصوصی",
+    description: "تمرکز نزدیک‌تر بر هدف و سرعت یادگیری فردی.",
+    link: { label: "درخواست مشاوره", href: publicRoutes.contact.href },
   },
   {
-    id: "adults",
-    title: "بزرگسالان",
-    description: "یادگیری برای زندگی، تحصیل و محیط حرفه‌ای.",
-    link: { label: "مشاهده مسیر دوره‌ها", href: publicRoutes.courses.href },
-  },
-  {
-    id: "business",
-    title: "انگلیسی تجاری",
-    description: "ارتباط حرفه‌ای برای فضای کسب‌وکار و همکاری بین‌المللی.",
+    id: "children",
+    symbol: "03",
+    title: "کودکان و نوجوانان",
+    description: "یادگیری متناسب با سن و تجربهٔ ارتباطی زبان‌آموز.",
     link: { label: "بررسی دوره‌ها", href: publicRoutes.courses.href },
   },
   {
     id: "ielts",
-    title: "IELTS",
+    symbol: "04",
+    title: "آیلتس و آزمون‌ها",
     description: "مسیر آموزشی متمرکز بر مهارت‌های مورد نیاز آزمون.",
     link: { label: "بررسی دوره‌ها", href: publicRoutes.courses.href },
   },
   {
-    id: "private",
-    title: "کلاس خصوصی",
-    description: "تمرکز بیشتر بر هدف و سرعت یادگیری فردی.",
-    link: { label: "درخواست مشاوره", href: publicRoutes.contact.href },
+    id: "conversation",
+    symbol: "05",
+    title: "مکالمه",
+    description: "تقویت توان گفت‌وگو برای موقعیت‌های روزمره و حرفه‌ای.",
+    link: { label: "بررسی دوره‌ها", href: publicRoutes.courses.href },
   },
   {
-    id: "online",
-    title: "کلاس آنلاین",
-    description: "دسترسی منعطف به یادگیری از موقعیت‌های مختلف.",
-    link: {
-      label: "آشنایی با یادگیری آنلاین",
-      href: publicRoutes.onlineCourses.href,
-    },
+    id: "general",
+    symbol: "06",
+    title: "انگلیسی عمومی",
+    description: "ساختن پایه‌ای منسجم برای ادامهٔ مسیر یادگیری.",
+    link: { label: "بررسی دوره‌ها", href: publicRoutes.courses.href },
   },
 ];
 
-export const learningFormats: readonly HomepageCard[] = [
+export const experiencePanels: readonly HomepageExperiencePanel[] = [
   {
-    id: "online",
-    title: "آنلاین",
-    description: "برای افرادی که دسترسی و انعطاف مکانی برایشان اولویت دارد.",
-    link: { label: "دوره‌های آنلاین", href: publicRoutes.onlineCourses.href },
-  },
-  {
-    id: "in-person",
-    title: "حضوری",
-    description: "برای تجربهٔ مستقیم کلاس و تعامل چهره‌به‌چهره.",
-    link: { label: "دوره‌های حضوری", href: publicRoutes.inPersonCourses.href },
-  },
-  {
-    id: "private",
-    title: "خصوصی",
-    description: "برای تمرکز نزدیک‌تر بر نیاز، هدف و ریتم فردی.",
+    id: "personalized-learning",
+    eyebrow: "برنامهٔ شخصی",
+    title: "یادگیری با برنامه‌ای که برای تو ساخته شده",
+    description:
+      "هدف، سطح و زمانت را در نظر می‌گیریم تا انتخاب مسیر آموزشی روشن‌تر و منعطف‌تر باشد.",
     link: {
-      label: "گفت‌وگو دربارهٔ کلاس خصوصی",
+      label: "دریافت راهنمای مسیر",
       href: publicRoutes.contact.href,
     },
   },
-];
-
-export const differentiators: readonly HomepageCard[] = [
   {
-    id: "multi-language",
-    title: "نگاه چندزبانه",
-    description: "یادگیری زبان به‌عنوان بخشی از ارتباط گسترده‌تر با جهان.",
-  },
-  {
-    id: "personalized",
-    title: "مسیر متناسب با فرد",
-    description: "انتخاب مسیر با توجه به هدف، سطح و شیوهٔ یادگیری.",
-  },
-  {
-    id: "communication",
-    title: "ارتباط در اولویت",
+    id: "course-discovery",
+    eyebrow: "کشف مسیرها",
+    title: "دانش را کشف کن، دنیا را بزرگ‌تر ببین",
     description:
-      "تمرکز بر کاربرد زبان و ساختن توان گفت‌وگو در موقعیت‌های واقعی.",
-  },
-  {
-    id: "international",
-    title: "نگاه بین‌المللی",
-    description: "توجه به چارچوب‌های آموزشی و نیازهای ارتباطی فرامرزی.",
-  },
-  {
-    id: "flexible",
-    title: "یادگیری منعطف",
-    description: "گزینه‌های حضوری، آنلاین و خصوصی برای شرایط متفاوت.",
-  },
-  {
-    id: "progress",
-    title: "بازخورد پیوسته",
-    description: "مسیر یادگیری با توجه به پیشرفت و نیازهای در حال تغییر.",
-  },
-  {
-    id: "beyond",
-    title: "فراتر از زبان",
-    description:
-      "رشد اعتماد در ارتباط، درک فرهنگی و آمادگی برای موقعیت‌های تازه.",
-  },
-];
-
-export const corporateServices: readonly HomepageCard[] = [
-  {
-    id: "learning",
-    title: "راهکارهای آموزشی سازمانی",
-    description:
-      "دوره‌های متناسب با صنعت برای کارکنان، تیم‌ها و مدیران؛ همراه با امکان ارزیابی اولیه و گزارش پیشرفت.",
-  },
-  {
-    id: "translation",
-    title: "ترجمه و تفسیر",
-    description: "خدمات ترجمه، تفسیر هم‌زمان و پشتیبانی زبانی جلسات و مذاکرات.",
-  },
-  {
-    id: "hospitality",
-    title: "مهمان‌داری و ارتباطات بین‌المللی",
-    description:
-      "پشتیبانی از مهمانان بین‌المللی و تسهیل ارتباط در تعاملات سازمانی.",
-  },
-];
-
-export const journey = [
-  {
-    title: "شناخت هدف و سطح",
-    description: "آغاز با گفت‌وگو یا ارزیابی اولیه برای روشن‌شدن نیاز.",
-  },
-  {
-    title: "انتخاب مسیر یادگیری",
-    description: "هماهنگ‌کردن قالب و جهت آموزشی با هدف زبان‌آموز.",
-  },
-  {
-    title: "مشارکت در دوره",
-    description: "تمرین و تعامل در قالب حضوری، آنلاین یا خصوصی.",
-  },
-  {
-    title: "بازخورد و ادامهٔ مسیر",
-    description: "مرور پیشرفت و تصمیم‌گیری آگاهانه برای گام بعد.",
+      "دوره‌های ساختاریافته را بر اساس هدف، شیوهٔ برگزاری و سطح مورد نیاز خود بررسی کن.",
+    link: {
+      label: "مشاهدهٔ دوره‌ها",
+      href: publicRoutes.courses.href,
+    },
   },
 ] as const;
 
-export const finalActions: readonly HomepageLink[] = [
-  { label: "شروع تعیین سطح", href: publicRoutes.placementTest.href },
-  { label: "ارتباط با لینگوویز", href: publicRoutes.contact.href },
-];
+export const trustCommitments = [
+  { title: "انتخاب آگاهانه", description: "پیشنهاد مسیر بر پایهٔ نیاز شما" },
+  { title: "همراهی پیوسته", description: "بازخورد و پشتیبانی در طول مسیر" },
+  { title: "یادگیری منعطف", description: "انتخاب میان شیوه‌های برگزاری واقعی" },
+] as const;
+
+export const placement = {
+  eyebrow: "تعیین سطح لینگوویز",
+  title: "سطح خودت را بشناس؛ مسیر درست را انتخاب کن",
+  description:
+    "ارزیابی اولیه کمک می‌کند تصویر روشن‌تری از سطح فعلی خود داشته باشید و دوره‌های منتشرشدهٔ متناسب‌تری را بررسی کنید.",
+  benefits: [
+    "تجربهٔ آنلاین",
+    "نتیجه در حساب کاربری",
+    "پیشنهاد مسیرهای منتشرشده",
+  ],
+  link: {
+    label: "شروع تعیین سطح",
+    href: publicRoutes.placementTest.href,
+  },
+} as const;
+
+export const faqPreview = {
+  eyebrow: "راهنمای انتخاب",
+  title: "سوالات متداول",
+  description:
+    "پاسخ‌های رسمی و منتشرشده دربارهٔ دوره‌ها و مسیر یادگیری را مرور کنید.",
+  allQuestions: {
+    label: "مشاهدهٔ همهٔ سوالات",
+    href: publicRoutes.faq.href,
+  },
+  support: {
+    title: "هنوز سوالی دارید؟",
+    description:
+      "تیم لینگوویز برای انتخاب دوره یا مسیر یادگیری مناسب همراه شماست.",
+    link: {
+      label: "تماس با پشتیبانی",
+      href: publicRoutes.contact.href,
+    },
+  },
+} as const;
+
+export const finalCta = {
+  eyebrow: "شروع یک مسیر تازه",
+  title: "همین امروز آیندهٔ زبانی خود را بسازید",
+  description: "گام اول را با شناخت سطح فعلی خود بردارید.",
+  link: {
+    label: "شروع تعیین سطح",
+    href: publicRoutes.placementTest.href,
+  },
+} as const;
+
+export const finalActions: readonly HomepageLink[] = [finalCta.link];
 
 export const allowedHomepageRoutes: ReadonlySet<string> = new Set(
   Object.values(publicRoutes).map((route) => route.href),

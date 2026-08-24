@@ -5,32 +5,33 @@ test("renders the truthful RTL homepage and core conversion paths", async ({
   page,
 }) => {
   await page.goto("/");
+  const main = page.getByRole("main");
   await expect(page.locator("html")).toHaveAttribute("lang", "fa");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   await expect(
-    page.getByText("Beyond Borders, Beyond Languages", { exact: true }),
+    page.getByText("با روشی که واقعاً جواب می‌دهد.", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "شروع مسیر تعیین سطح" }),
+    main.getByRole("link", { name: "شروع تعیین سطح" }).first(),
   ).toHaveAttribute("href", "/placement-test");
   await expect(
-    page.getByRole("link", { name: "آشنایی با دوره‌ها" }),
+    main.getByRole("link", { name: "مشاهدهٔ دوره‌ها" }).first(),
   ).toHaveAttribute("href", "/courses");
   await expect(
     page.getByRole("heading", {
-      name: "زبان، ترجمه و تسهیل ارتباط برای سازمان‌ها",
+      name: "یادگیری وقتی ماندگار می‌شود که برای شما معنا داشته باشد",
     }),
   ).toBeVisible();
   await expect(
-    page.getByText("مهمان‌داری و ارتباطات بین‌المللی"),
+    page.getByRole("heading", { name: "مسیرهای یادگیری محبوب" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "دوره‌های آنلاین", exact: true }).last(),
-  ).toHaveAttribute("href", "/online-courses");
-  await expect(
-    page.getByRole("link", { name: "دوره‌های حضوری", exact: true }).last(),
-  ).toHaveAttribute("href", "/in-person-courses");
+    page.getByRole("heading", {
+      name: "سطح خودت را بشناس؛ مسیر درست را انتخاب کن",
+    }),
+  ).toBeVisible();
+  await expect(page.locator('img[alt=""]')).toHaveCount(7);
 });
 
 test("uses valid metadata and conservative structured data", async ({
@@ -38,7 +39,7 @@ test("uses valid metadata and conservative structured data", async ({
 }) => {
   await page.goto("/");
   await expect(page).toHaveTitle(
-    "آکادمی زبان لینگوویز | آموزش حضوری و آنلاین | Lingowhiiz",
+    "آکادمی زبان لینگوویز | یادگیری هوشمند زبان | Lingowhiiz",
   );
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
     "href",
@@ -108,12 +109,13 @@ test("is accessible, reduced-motion safe, and free of horizontal overflow", asyn
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
-test("keeps both hero actions visible and large enough on the dark surface", async ({
+test("keeps both hero actions visible, distinct, and large enough", async ({
   page,
 }) => {
   await page.goto("/");
-  const primary = page.getByRole("link", { name: "شروع مسیر تعیین سطح" });
-  const secondary = page.getByRole("link", { name: "آشنایی با دوره‌ها" });
+  const hero = page.locator(".home-hero");
+  const primary = hero.getByRole("link", { name: "شروع تعیین سطح" });
+  const secondary = hero.getByRole("link", { name: "مشاهدهٔ دوره‌ها" });
   for (const action of [primary, secondary]) {
     const box = await action.boundingBox();
     expect(box?.height).toBeGreaterThanOrEqual(44);
@@ -124,5 +126,4 @@ test("keeps both hero actions visible and large enough on the dark surface", asy
     return { color: style.color, background: style.backgroundColor };
   });
   expect(colors.color).not.toBe(colors.background);
-  expect(colors.color).toBe("rgb(255, 255, 255)");
 });

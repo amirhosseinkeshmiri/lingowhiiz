@@ -5,16 +5,18 @@ import { officialBrand } from "@/config/brand";
 import {
   allowedHomepageRoutes,
   courseCategories,
+  experiencePanels,
+  faqPreview,
   finalActions,
   hero,
   homepageSections,
-  learningFormats,
+  quickActions,
 } from "./homepage-content";
 
 describe("homepage content", () => {
   it("uses unique stable sections and official brand content", () => {
     expect(new Set(homepageSections).size).toBe(homepageSections.length);
-    expect(hero.slogan).toBe("Beyond Borders, Beyond Languages");
+    expect(hero.titleAccent).toBe("با روشی که واقعاً جواب می‌دهد.");
     expect(officialBrand.englishName).toBe("Lingowhiiz");
     expect(officialBrand.persianName).toBe("لینگوویز");
   });
@@ -24,8 +26,11 @@ describe("homepage content", () => {
       hero.primary,
       hero.secondary,
       ...finalActions,
+      faqPreview.allQuestions,
+      faqPreview.support.link,
       ...courseCategories.flatMap((item) => (item.link ? [item.link] : [])),
-      ...learningFormats.flatMap((item) => (item.link ? [item.link] : [])),
+      ...quickActions.flatMap((item) => (item.link ? [item.link] : [])),
+      ...experiencePanels.map((panel) => panel.link),
     ];
     expect(links.every((link) => allowedHomepageRoutes.has(link.href))).toBe(
       true,
@@ -37,7 +42,7 @@ describe("homepage content", () => {
     const serialized = JSON.stringify({
       courseCategories,
       hero,
-      learningFormats,
+      quickActions,
     });
     expect(serialized).not.toMatch(
       /testimonial|rating|teacherName|articleTitle/i,

@@ -7,22 +7,27 @@ export type HomepageLink = {
 
 export type HomepageCard = {
   id: string;
+  symbol: string;
   title: string;
   description: string;
   link?: HomepageLink;
 };
 
+export type HomepageExperiencePanel = {
+  id: "personalized-learning" | "course-discovery";
+  eyebrow: string;
+  title: string;
+  description: string;
+  link: HomepageLink;
+};
+
 export type HomepageSectionId =
-  | "audiences"
-  | "courses"
-  | "formats"
+  | "hero"
+  | "quick-actions"
   | "why"
-  | "corporate"
-  | "placement"
-  | "journey"
-  | "instructors"
+  | "learning-paths"
+  | "experience"
   | "trust"
-  | "contact"
-  | "editorial"
+  | "placement"
   | "faq"
   | "final-cta";

@@ -1,0 +1,9 @@
+export { FaqPreview } from "./faq-preview";
+export { FinalCta } from "./final-cta";
+export { HeroSection } from "./hero-section";
+export { LearningExperience } from "./learning-experience";
+export { LearningPaths } from "./learning-paths";
+export { PlacementCta } from "./placement-cta";
+export { QuickActions } from "./quick-actions";
+export { TrustSection } from "./trust-section";
+export { WhyLingowhiz } from "./why-lingowhiz";
