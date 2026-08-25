@@ -60,28 +60,63 @@ export async function getAdminCourses(filters: CourseFilters) {
   };
 }
 
-export async function getCourseEditorOptions() {
+export async function getCourseEditorOptions(courseId?: string) {
   const [categories, instructors, branches, media] = await Promise.all([
     getPrisma().courseCategory.findMany({
-      where: { status: { not: "ARCHIVED" } },
+      where: courseId
+        ? {
+            OR: [
+              { status: { not: "ARCHIVED" } },
+              { courses: { some: { id: courseId } } },
+            ],
+          }
+        : { status: { not: "ARCHIVED" } },
       orderBy: { sortOrder: "asc" },
       select: { id: true, title: true, slug: true, status: true },
     }),
     getPrisma().instructor.findMany({
-      where: { status: { not: "ARCHIVED" } },
+      where: courseId
+        ? {
+            OR: [
+              { status: { not: "ARCHIVED" } },
+              { courses: { some: { courseId } } },
+            ],
+          }
+        : { status: { not: "ARCHIVED" } },
       orderBy: { displayName: "asc" },
       select: { id: true, displayName: true, status: true },
     }),
     getPrisma().branch.findMany({
-      where: { status: { not: "ARCHIVED" } },
+      where: courseId
+        ? {
+            OR: [
+              { status: { not: "ARCHIVED" } },
+              { schedules: { some: { courseId } } },
+            ],
+          }
+        : { status: { not: "ARCHIVED" } },
       orderBy: { title: "asc" },
       select: { id: true, title: true, status: true },
     }),
     getPrisma().mediaAsset.findMany({
-      where: { status: "READY" },
+      where: courseId
+        ? {
+            OR: [
+              { status: "READY" },
+              { courseCovers: { some: { id: courseId } } },
+              { galleryItems: { some: { courseId } } },
+            ],
+          }
+        : { status: "READY" },
       orderBy: { createdAt: "desc" },
       take: 100,
-      select: { id: true, fileName: true, altText: true, publicUrl: true },
+      select: {
+        id: true,
+        fileName: true,
+        altText: true,
+        publicUrl: true,
+        status: true,
+      },
     }),
   ]);
   return { categories, instructors, branches, media };

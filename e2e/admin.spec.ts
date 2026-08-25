@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer";
 import { createHmac, randomBytes } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -30,6 +31,7 @@ async function createAuthorizedFixture(
   context: BrowserContext,
   project: string,
   roleKey: keyof typeof roleDigit,
+  fixtureDigit = "",
 ) {
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl)
@@ -37,7 +39,7 @@ async function createAuthorizedFixture(
   const prisma = new PrismaClient({
     adapter: new PrismaPg({ connectionString: databaseUrl }),
   });
-  const phoneNumber = `+98915000${roleDigit[roleKey]}${projectDigits[project] ?? "210"}`;
+  const phoneNumber = `+98915000${roleDigit[roleKey]}${projectDigits[project] ?? "210"}${fixtureDigit}`;
   await prisma.user.deleteMany({ where: { phoneNumber } });
   const role = await prisma.role.findUniqueOrThrow({ where: { key: roleKey } });
   const token = randomBytes(32).toString("base64url");
@@ -164,6 +166,168 @@ test("instructor validation identifies and focuses the exact invalid field", asy
       ),
     ).toBeVisible();
   } finally {
+    await fixture.cleanup();
+  }
+});
+
+test("course admin preserves failed input and safely completes draft, publish, and published edit", async ({
+  context,
+  page,
+}, testInfo) => {
+  const fixture = await createAuthorizedFixture(
+    context,
+    testInfo.project.name,
+    "administrator",
+    "9",
+  );
+  const suffix = projectDigits[testInfo.project.name] ?? "210";
+  const categoryKey = `test-course-admin-${suffix}`;
+  const duplicateSlug = `test-course-admin-duplicate-${suffix}`;
+  const finalSlug = `test-course-admin-fixed-${suffix}`;
+  const category = await fixture.prisma.courseCategory.create({
+    data: {
+      key: categoryKey,
+      title: `دسته آزمون دوره ${suffix}`,
+      slug: categoryKey,
+      status: "PUBLISHED",
+      publishedAt: new Date(),
+    },
+  });
+  await fixture.prisma.course.create({
+    data: {
+      categoryId: category.id,
+      title: "دوره نگهبان نامک",
+      slug: duplicateSlug,
+      modes: { create: { mode: "ONLINE" } },
+    },
+  });
+  try {
+    await page.goto("/admin/courses/new");
+    await page.locator('input[name="title"]').fill("دوره آزمون ذخیره مطمئن");
+    await page.locator('input[name="slug"]').fill(duplicateSlug);
+    await page.locator('select[name="categoryId"]').selectOption(category.id);
+    await page.locator('input[name="modes"][value="ONLINE"]').setChecked(true);
+    await page
+      .locator('textarea[name="fullDescription"]')
+      .fill("این متن پس از خطای ذخیره باید در فرم باقی بماند.");
+    await page.getByRole("button", { name: "ذخیره پیش‌نویس" }).click();
+
+    const slug = page.locator('input[name="slug"]');
+    await expect(
+      page
+        .getByText(
+          "این آدرس قبلاً برای دوره دیگری استفاده شده است. یک آدرس متفاوت انتخاب کنید.",
+        )
+        .first(),
+    ).toBeVisible();
+    await expect(slug).toHaveAttribute("aria-invalid", "true");
+    await expect(slug).toBeFocused();
+    await expect(page.locator('input[name="title"]')).toHaveValue(
+      "دوره آزمون ذخیره مطمئن",
+    );
+    await expect(page.locator('select[name="categoryId"]')).toHaveValue(
+      category.id,
+    );
+    await expect(
+      page.locator('input[name="modes"][value="ONLINE"]'),
+    ).toBeChecked();
+    await expect(page.locator('textarea[name="fullDescription"]')).toHaveValue(
+      "این متن پس از خطای ذخیره باید در فرم باقی بماند.",
+    );
+
+    await slug.fill(finalSlug);
+    await page.locator('select[name="pricingType"]').selectOption("FIXED");
+    await page.locator('input[name="priceMinor"]').fill("۱٬۲۰۰٬۰۰۰");
+    await page.locator('input[name="sessionCount"]').fill("۱۲");
+    await page.locator('input[name="capacity"]').fill("۲۰");
+    await page.getByRole("button", { name: "ذخیره پیش‌نویس" }).click();
+    await expect(page).toHaveURL(/\/admin\/courses\/.+\/edit\?saved=draft/);
+    await expect(page.getByText("پیش‌نویس دوره ذخیره شد.")).toBeVisible();
+    await page.reload();
+    await expect(page.locator('input[name="priceMinor"]')).toHaveValue(
+      "1200000",
+    );
+    await expect(page.locator('input[name="sessionCount"]')).toHaveValue("12");
+    await expect(page.locator('select[name="coverMediaId"]')).toHaveValue("");
+    await expect(page.locator('input[type="file"]')).toHaveCount(0);
+
+    await page.getByRole("button", { name: "انتشار", exact: true }).click();
+    await expect(
+      page.getByText("برای انتشار دوره، موارد مشخص‌شده را تکمیل کنید."),
+    ).toBeVisible();
+    await expect(page.locator('textarea[name="fullDescription"]')).toHaveValue(
+      "این متن پس از خطای ذخیره باید در فرم باقی بماند.",
+    );
+    await expect(
+      page.locator('textarea[name="shortDescription"]'),
+    ).toBeFocused();
+    await page
+      .locator('textarea[name="shortDescription"]')
+      .fill("توضیح کوتاه معتبر انتشار");
+    await page.locator('textarea[name="goal"]').fill("هدف معتبر انتشار");
+    await page.locator('textarea[name="audience"]').fill("مخاطب معتبر انتشار");
+    await page
+      .locator('textarea[name="outcomes"]')
+      .fill("دستاورد معتبر انتشار");
+    await page.getByRole("button", { name: "انتشار", exact: true }).click();
+    await expect(page.getByText("دوره با موفقیت منتشر شد.")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "ذخیره تغییرات منتشرشده" }),
+    ).toBeVisible();
+
+    await page
+      .locator('input[name="title"]')
+      .fill("عنوان دوره منتشرشده پس از ویرایش");
+    await page.getByRole("button", { name: "ذخیره تغییرات منتشرشده" }).click();
+    await expect(
+      page.getByText("تغییرات دوره منتشرشده ذخیره شد."),
+    ).toBeVisible();
+    const saved = await fixture.prisma.course.findUniqueOrThrow({
+      where: { slug: finalSlug },
+      include: { modes: true, galleryItems: true },
+    });
+    expect(saved).toMatchObject({
+      status: "PUBLISHED",
+      title: "عنوان دوره منتشرشده پس از ویرایش",
+      priceMinor: 1_200_000n,
+      sessionCount: 12,
+      capacity: 20,
+      coverMediaId: null,
+      galleryItems: [],
+    });
+    expect(saved.publishedAt).not.toBeNull();
+    await expect(page).toHaveTitle(/\S/);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth >
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(false);
+
+    await page.goto("/admin/media");
+    await page.locator('input[name="file"]').setInputFiles({
+      name: `disabled-upload-${suffix}.png`,
+      mimeType: "image/png",
+      buffer: Buffer.from([0]),
+    });
+    await page.getByRole("button", { name: "بارگذاری امن" }).click();
+    await expect(
+      page.getByText(
+        "بارگذاری رسانه در پیکربندی فعلی غیرفعال است. اطلاعات دوره را بدون بارگذاری فایل ذخیره کنید یا با مدیر سامانه تماس بگیرید.",
+      ),
+    ).toBeVisible();
+    expect(
+      await fixture.prisma.mediaAsset.count({
+        where: { fileName: `disabled-upload-${suffix}.png` },
+      }),
+    ).toBe(0);
+  } finally {
+    await fixture.prisma.course.deleteMany({
+      where: { slug: { in: [duplicateSlug, finalSlug] } },
+    });
+    await fixture.prisma.courseCategory.delete({ where: { id: category.id } });
     await fixture.cleanup();
   }
 });

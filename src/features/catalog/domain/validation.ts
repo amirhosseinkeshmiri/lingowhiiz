@@ -12,15 +12,56 @@ export const categorySlugSchema = slugSchema.max(
   "نامک دسته‌بندی حداکثر ۱۲۰ نویسه است.",
 );
 
+const MAX_POSTGRES_INTEGER = 2_147_483_647;
+const MAX_POSTGRES_BIGINT = 9_223_372_036_854_775_807n;
+
+export function normalizeLocalizedDigits(value: string) {
+  return value
+    .normalize("NFKC")
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+}
+
+function normalizeNumericText(value: unknown) {
+  return normalizeLocalizedDigits(String(value ?? ""))
+    .trim()
+    .replace(/[\s,٬]/g, "");
+}
+
+export function normalizeCourseSlug(value: string) {
+  return normalizeLocalizedDigits(value)
+    .normalize("NFKC")
+    .trim()
+    .toLowerCase()
+    .replace(/[_\s]+/g, "-")
+    .replace(/[^a-z0-9-]/g, "")
+    .replace(/-{2,}/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 140);
+}
+
 const optionalText = (max: number) =>
   z
     .string()
     .trim()
     .max(max)
     .transform((value) => value || null);
-const optionalPositiveInteger = z
-  .union([z.literal(""), z.coerce.number().int().positive()])
-  .transform((value) => (value === "" ? null : value));
+const optionalPositiveInteger = z.preprocess((value) => {
+  const normalized = normalizeNumericText(value);
+  if (!normalized) return null;
+  return /^\d+$/.test(normalized) ? Number(normalized) : Number.NaN;
+}, z.number().int().positive().max(MAX_POSTGRES_INTEGER).nullable());
+const moneyText = z.preprocess(
+  normalizeNumericText,
+  z
+    .string()
+    .regex(/^\d*$/)
+    .refine((value) => {
+      return (
+        !value || !/^\d+$/.test(value) || BigInt(value) <= MAX_POSTGRES_BIGINT
+      );
+    }),
+);
 const optionalCoordinate = (minimum: number, maximum: number) =>
   z.preprocess(
     (value) => value ?? "",
@@ -32,7 +73,10 @@ const optionalCoordinate = (minimum: number, maximum: number) =>
 export const courseInputSchema = z
   .object({
     title: z.string().trim().min(2).max(180),
-    slug: slugSchema,
+    slug: z.preprocess(
+      (value) => normalizeCourseSlug(String(value ?? "")),
+      slugSchema,
+    ),
     categoryId: z.string().uuid(),
     shortDescription: optionalText(420),
     fullDescription: optionalText(10_000),
@@ -45,15 +89,15 @@ export const courseInputSchema = z
     sessionCount: optionalPositiveInteger,
     capacity: optionalPositiveInteger,
     pricingType: z.enum(["UNSET", "FIXED", "CONTACT"]),
-    priceMinor: z.string().trim().regex(/^\d*$/),
-    discountPriceMinor: z.string().trim().regex(/^\d*$/),
-    currency: z.union([
-      z.literal(""),
-      z
-        .string()
-        .trim()
-        .regex(/^[A-Z]{3}$/),
-    ]),
+    priceMinor: moneyText,
+    discountPriceMinor: moneyText,
+    currency: z.preprocess(
+      (value) =>
+        String(value ?? "")
+          .trim()
+          .toUpperCase(),
+      z.union([z.literal(""), z.string().regex(/^[A-Z]{3}$/)]),
+    ),
     registrationStatus: z.enum(["CLOSED", "CONTACT", "OPEN"]),
     registrationInstructions: optionalText(4_000),
     seoTitle: optionalText(180),
@@ -70,8 +114,8 @@ export const courseInputSchema = z
     schedules: z
       .array(
         z.object({
-          startDate: z.coerce.date(),
-          endDate: z.coerce.date().nullable(),
+          startDate: z.date(),
+          endDate: z.date().nullable(),
           dayOfWeek: z.number().int().min(0).max(6),
           startMinutes: z.number().int().min(0).max(1439),
           endMinutes: z.number().int().min(1).max(1440),
@@ -81,6 +125,18 @@ export const courseInputSchema = z
       .max(30),
   })
   .superRefine((value, context) => {
+    const uniqueFields = [
+      ["instructorIds", value.instructorIds],
+      ["galleryMediaIds", value.galleryMediaIds],
+    ] as const;
+    for (const [field, values] of uniqueFields) {
+      if (new Set(values).size !== values.length)
+        context.addIssue({
+          code: "custom",
+          path: [field],
+          message: "انتخاب تکراری مجاز نیست.",
+        });
+    }
     if (value.pricingType === "FIXED") {
       if (!value.priceMinor || BigInt(value.priceMinor) <= 0n)
         context.addIssue({
@@ -176,6 +232,22 @@ export function validateCoursePublication(input: CourseInput) {
   return missing;
 }
 
+export function coursePublicationFieldErrors(input: CourseInput) {
+  const errors: Record<string, string> = {};
+  if (!input.shortDescription)
+    errors.shortDescription = "برای انتشار، توضیح کوتاه دوره را وارد کنید.";
+  if (!input.fullDescription)
+    errors.fullDescription = "برای انتشار، توضیح کامل دوره را وارد کنید.";
+  if (!input.goal) errors.goal = "برای انتشار، هدف دوره را وارد کنید.";
+  if (!input.audience)
+    errors.audience = "برای انتشار، مخاطبان دوره را مشخص کنید.";
+  if (input.outcomes.length === 0)
+    errors.outcomes = "برای انتشار، حداقل یک دستاورد یادگیری وارد کنید.";
+  if (input.pricingType === "UNSET")
+    errors.pricingType = "برای انتشار، وضعیت شهریه را مشخص کنید.";
+  return errors;
+}
+
 export function validateInstructorPublication(input: InstructorInput) {
   const missing: string[] = [];
   if (!input.shortBio) missing.push("معرفی کوتاه");
@@ -199,30 +271,82 @@ export function lines(value: FormDataEntryValue | null) {
     .filter(Boolean);
 }
 
+export class CourseScheduleParseError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "CourseScheduleParseError";
+  }
+}
+
+function parseDateOnly(value: string, lineNumber: number, label: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match)
+    throw new CourseScheduleParseError(
+      `${label} در برنامهٔ خط ${lineNumber} باید به شکل YYYY-MM-DD باشد.`,
+    );
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  )
+    throw new CourseScheduleParseError(
+      `${label} در برنامهٔ خط ${lineNumber} یک تاریخ تقویمی معتبر نیست.`,
+    );
+  return date;
+}
+
+function parseTime(value: string, lineNumber: number, label: string) {
+  if (value === "24:00" && label === "زمان پایان") return 1440;
+  const match = /^(?:([01]\d|2[0-3])):([0-5]\d)$/.exec(value);
+  if (!match)
+    throw new CourseScheduleParseError(
+      `${label} در برنامهٔ خط ${lineNumber} باید به شکل HH:MM معتبر باشد.`,
+    );
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
 export function parseScheduleLines(value: FormDataEntryValue | null) {
   return lines(value).map((line, index) => {
-    const [startDate, day, startTime, endTime, branch = ""] = line
+    const parts = normalizeLocalizedDigits(line)
       .split("|")
       .map((part) => part.trim());
-    const toMinutes = (time = "") => {
-      const [hour, minute] = time.split(":").map(Number);
-      return (hour ?? Number.NaN) * 60 + (minute ?? Number.NaN);
-    };
+    const [startDate, endDate, day, startTime, endTime, branch = ""] =
+      parts.length === 5
+        ? [parts[0], "", parts[1], parts[2], parts[3], parts[4]]
+        : parts;
+    const lineNumber = index + 1;
     if (
+      parts.length < 5 ||
+      parts.length > 6 ||
       !startDate ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(startDate) ||
       !day ||
       !startTime ||
       !endTime
     )
-      throw new Error(`ساختار برنامه در خط ${index + 1} معتبر نیست.`);
+      throw new CourseScheduleParseError(
+        `ساختار برنامه در خط ${lineNumber} کامل نیست.`,
+      );
+    if (!/^[0-6]$/.test(day))
+      throw new CourseScheduleParseError(
+        `روز هفته در برنامهٔ خط ${lineNumber} باید عددی بین ۰ تا ۶ باشد.`,
+      );
     return {
-      startDate,
-      endDate: null,
+      startDate: parseDateOnly(startDate, lineNumber, "تاریخ شروع"),
+      endDate: endDate
+        ? parseDateOnly(endDate, lineNumber, "تاریخ پایان")
+        : null,
       dayOfWeek: Number(day),
-      startMinutes: toMinutes(startTime),
-      endMinutes: toMinutes(endTime),
+      startMinutes: parseTime(startTime, lineNumber, "زمان شروع"),
+      endMinutes: parseTime(endTime, lineNumber, "زمان پایان"),
       branchId: branch || null,
     };
   });
+}
+
+export function formatDateOnly(value: Date) {
+  return value.toISOString().slice(0, 10);
 }

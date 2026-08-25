@@ -40,6 +40,10 @@ export async function uploadMediaAction(
     | undefined;
   try {
     const { actor, requestId } = await secureContext("media.upload");
+    if (getEnvironment().media.provider === "disabled")
+      throw new ValidationError(
+        "بارگذاری رسانه در پیکربندی فعلی غیرفعال است. اطلاعات دوره را بدون بارگذاری فایل ذخیره کنید یا با مدیر سامانه تماس بگیرید.",
+      );
     const file = form.get("file");
     if (!(file instanceof File))
       throw new ValidationError("فایل تصویر لازم است.");

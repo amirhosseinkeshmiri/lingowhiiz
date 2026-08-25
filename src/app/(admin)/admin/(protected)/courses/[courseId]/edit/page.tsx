@@ -7,14 +7,17 @@ import {
 import { CourseEditor } from "@/features/catalog/presentation/course-editor";
 export default async function EditCoursePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ courseId: string }>;
+  searchParams: Promise<{ saved?: string }>;
 }) {
   const context = await requireAdminRoutePermission("courses.edit");
   const { courseId } = await params;
+  const { saved } = await searchParams;
   const [course, options] = await Promise.all([
     getCourseForEdit(courseId),
-    getCourseEditorOptions(),
+    getCourseEditorOptions(courseId),
   ]);
   if (!course) notFound();
   return (
@@ -30,6 +33,13 @@ export default async function EditCoursePage({
         course={course}
         options={options}
         canPublish={context.permissions.has("courses.publish")}
+        initialMessage={
+          saved === "published"
+            ? "دوره با موفقیت منتشر شد."
+            : saved === "draft"
+              ? "پیش‌نویس دوره ذخیره شد."
+              : undefined
+        }
       />
     </section>
   );

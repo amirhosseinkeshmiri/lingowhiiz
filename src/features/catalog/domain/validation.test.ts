@@ -3,13 +3,21 @@ import { instructorValidationFailure } from "./instructor-errors";
 import {
   branchInputSchema,
   categorySlugSchema,
+  coursePublicationFieldErrors,
+  CourseScheduleParseError,
   courseInputSchema,
+  formatDateOnly,
   instructorInputSchema,
+  normalizeCourseSlug,
+  normalizeLocalizedDigits,
+  parseScheduleLines,
   slugSchema,
   validateBranchPublication,
   validateCoursePublication,
   validateInstructorPublication,
 } from "./validation";
+import { courseValidationFailure } from "./course-errors";
+import { nextCourseStatus } from "../application/course-service";
 
 const course = {
   title: "دوره واقعی",
@@ -55,6 +63,55 @@ describe("catalog validation", () => {
         .success,
     ).toBe(false);
   });
+  it("normalizes Persian and Arabic digits without turning empty optional numbers into zero", () => {
+    expect(normalizeLocalizedDigits("۱۲۳٤٥")).toBe("12345");
+    const parsed = courseInputSchema.parse({
+      ...course,
+      sessionCount: "۱۲",
+      capacity: "٢٠",
+      priceMinor: "۱٬۲۰۰٬۰۰۰",
+      discountPriceMinor: "۹۰۰٬۰۰۰",
+      currency: "irr",
+    });
+    expect(parsed).toMatchObject({
+      sessionCount: 12,
+      capacity: 20,
+      priceMinor: "1200000",
+      discountPriceMinor: "900000",
+      currency: "IRR",
+    });
+    const empty = courseInputSchema.parse({
+      ...course,
+      pricingType: "UNSET",
+      priceMinor: "",
+      discountPriceMinor: "",
+      sessionCount: "",
+      capacity: "",
+    });
+    expect(empty.sessionCount).toBeNull();
+    expect(empty.capacity).toBeNull();
+    expect(empty.priceMinor).toBe("");
+  });
+  it("rejects invalid numeric values with field-specific Persian feedback", () => {
+    for (const invalid of ["0", "-1", "1.5", "abc"]) {
+      const parsed = courseInputSchema.safeParse({
+        ...course,
+        sessionCount: invalid,
+      });
+      expect(parsed.success).toBe(false);
+      if (parsed.success) continue;
+      expect(courseValidationFailure(parsed.error).fieldErrors).toMatchObject({
+        sessionCount: expect.stringContaining("عدد صحیح"),
+      });
+    }
+  });
+  it("normalizes a safe course slug while preserving the established route alphabet", () => {
+    expect(normalizeCourseSlug("  General_English A1  ")).toBe(
+      "general-english-a1",
+    );
+    expect(normalizeCourseSlug("../../Admin")).toBe("admin");
+    expect(normalizeCourseSlug("دوره فارسی")).toBe("");
+  });
   it("matches category slug and syllabus lengths to their database columns", () => {
     expect(categorySlugSchema.safeParse("a".repeat(120)).success).toBe(true);
     expect(categorySlugSchema.safeParse("a".repeat(121)).success).toBe(false);
@@ -76,6 +133,39 @@ describe("catalog validation", () => {
     expect(validateCoursePublication(parsed)).toEqual(
       expect.arrayContaining(["هدف دوره", "حداقل یک دستاورد"]),
     );
+    expect(coursePublicationFieldErrors(parsed)).toMatchObject({
+      goal: expect.stringContaining("هدف دوره"),
+      outcomes: expect.stringContaining("دستاورد"),
+    });
+  });
+  it("strictly parses and round-trips schedule dates, times, and optional end dates", () => {
+    const [extended] = parseScheduleLines(
+      "2026-09-01 | 2026-12-01 | ۲ | 18:00 | 19:30 | 11111111-1111-4111-8111-111111111111",
+    );
+    expect(extended).toBeDefined();
+    expect(formatDateOnly(extended!.startDate)).toBe("2026-09-01");
+    expect(formatDateOnly(extended!.endDate!)).toBe("2026-12-01");
+    expect(extended).toMatchObject({
+      dayOfWeek: 2,
+      startMinutes: 1080,
+      endMinutes: 1170,
+    });
+    const [legacy] = parseScheduleLines("2026-09-01 | 2 | 18:00 | 19:30 | ");
+    expect(legacy?.endDate).toBeNull();
+    expect(() =>
+      parseScheduleLines("2026-02-30 | 2 | 18:00 | 19:30 | "),
+    ).toThrow(CourseScheduleParseError);
+    expect(() =>
+      parseScheduleLines("2026-09-01 | 7 | 25:00 | 19:30 | "),
+    ).toThrow(CourseScheduleParseError);
+  });
+  it("keeps published edits public while explicit transitions remain intentional", () => {
+    expect(nextCourseStatus("PUBLISHED", "save")).toBe("PUBLISHED");
+    expect(nextCourseStatus("PUBLISHED", "unpublish")).toBe("DRAFT");
+    expect(nextCourseStatus("DRAFT", "save")).toBe("DRAFT");
+    expect(nextCourseStatus("ARCHIVED", "save")).toBe("ARCHIVED");
+    expect(nextCourseStatus("ARCHIVED", "restore")).toBe("DRAFT");
+    expect(nextCourseStatus("DRAFT", "publish")).toBe("PUBLISHED");
   });
   it("keeps incomplete instructor and branch drafts publish-safe", () => {
     const instructor = instructorInputSchema.parse({
