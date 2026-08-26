@@ -41,6 +41,7 @@ export type CatalogActionState = {
   redirectTo?: string;
   fieldErrors?: Record<string, string>;
   savedStatus?: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  savedUpdatedAt?: string;
 };
 const initialFailure = (message: string): CatalogActionState => ({
   ok: false,

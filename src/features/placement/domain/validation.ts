@@ -88,6 +88,10 @@ export const difficultyValues = [
 export const placementQuestionInputSchema = z.object({
   prompt: z.string().trim().min(2).max(10_000),
   supportingText: optionalText(10_000),
+  mediaId: z
+    .union([z.literal(""), z.string().uuid()])
+    .optional()
+    .transform((value) => (!value ? null : value)),
   skillCategoryId: z.string().uuid(),
   difficulty: z.enum(difficultyValues),
   scoreWeight: z.coerce.number().int().positive().max(10_000),
@@ -101,6 +105,13 @@ export const placementQuestionInputSchema = z.object({
 export type PlacementQuestionInput = z.infer<
   typeof placementQuestionInputSchema
 >;
+
+export class LevelRuleParseError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "LevelRuleParseError";
+  }
+}
 
 export function parseLevelRuleLines(value: FormDataEntryValue | null) {
   return String(value ?? "")
@@ -118,7 +129,9 @@ export function parseLevelRuleLines(value: FormDataEntryValue | null) {
         courseIds = "",
       ] = line.split("|").map((part) => part.trim());
       if (!/^\d+$/.test(minimumScore) || !/^\d+$/.test(maximumScore))
-        throw new Error(`بازه امتیاز در خط ${index + 1} معتبر نیست.`);
+        throw new LevelRuleParseError(
+          `بازه امتیاز در خط ${index + 1} معتبر نیست؛ حداقل و حداکثر باید عدد صحیح صفر یا بیشتر باشند.`,
+        );
       return {
         key,
         title,

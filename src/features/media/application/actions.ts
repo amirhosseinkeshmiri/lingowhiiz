@@ -2,8 +2,10 @@
 
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 
 import { getEnvironment } from "@/config/env";
+import type { AdminAuthoringActionState } from "@/features/admin/presentation/admin-authoring";
 import { requireAdminRoutePermission } from "@/features/authorization/application/guards";
 import { getPrisma } from "@/server/database/prisma";
 import { actionErrorMessage } from "@/server/errors/action-error";
@@ -18,7 +20,36 @@ import { assertSameOriginHeaders } from "@/server/security/same-origin";
 import { mediaMetadataSchema, validateImageFile } from "../domain/media-policy";
 import { getMediaStorage } from "../infrastructure/storage";
 
-export type MediaActionState = { ok: boolean; message: string };
+export type MediaActionState = AdminAuthoringActionState;
+
+function uploadFailure(error: unknown): MediaActionState {
+  if (error instanceof z.ZodError) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of error.issues) {
+      const field = String(issue.path[0] ?? "");
+      if (field && !fieldErrors[field]) fieldErrors[field] = issue.message;
+    }
+    return {
+      ok: false,
+      message: "بارگذاری انجام نشد. اطلاعات رسانه حفظ شده است.",
+      fieldErrors,
+    };
+  }
+  if (error instanceof ValidationError) {
+    const fileError = /فایل|تصویر|حجم|نوع|ابعاد|محتوای واقعی/.test(
+      error.message,
+    );
+    return {
+      ok: false,
+      message: error.message,
+      ...(fileError ? { fieldErrors: { file: error.message } } : {}),
+    };
+  }
+  return {
+    ok: false,
+    message: actionErrorMessage(error, "بارگذاری انجام نشد."),
+  };
+}
 
 async function secureContext(
   permission: "media.upload" | "media.edit" | "media.delete",
@@ -100,10 +131,7 @@ export async function uploadMediaAction(
         await getMediaStorage().delete(stored.storageKey);
       } catch {}
     }
-    return {
-      ok: false,
-      message: actionErrorMessage(error, "بارگذاری انجام نشد."),
-    };
+    return uploadFailure(error);
   }
 }
 
@@ -169,6 +197,8 @@ export async function deleteMediaAction(
             instructorProfiles: true,
             branchCovers: true,
             galleryItems: true,
+            placementQuestions: true,
+            placementVersionQuestions: true,
           },
         },
       },

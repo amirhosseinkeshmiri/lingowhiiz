@@ -87,7 +87,7 @@ The complete application environment is validated lazily when a runtime domain i
 | `RATE_LIMIT_TOKEN`            | Optional non-empty string                                       | Yes    | Reserved; does not enable shared limiting                                |
 | `TRUST_PROXY`                 | `false` or `loopback`; keep `false` for Runflare until verified | No     | Forwarded client-address trust                                           |
 | `MEDIA_LOCAL_DIRECTORY`       | `.media-development`; safe relative path only                   | No     | Development-only local media directory; unused when disabled             |
-| `MEDIA_MAX_FILE_SIZE_BYTES`   | `5000000`; integer 1024–20000000                                | No     | Upload validation ceiling                                                |
+| `MEDIA_MAX_FILE_SIZE_BYTES`   | `20000000`; integer 1024–50000000                               | No     | Shared UI/domain ceiling; Server Action adds 65536 bytes multipart room  |
 
 `.env.example` is synchronized with these fields but contains development examples only; never upload it as production configuration verbatim.
 
@@ -199,6 +199,7 @@ Without adding a vendor SDK, monitor at minimum process uptime/restarts, deploy 
 
 - Production must select `SMS_PROVIDER=production` and configure the newly rotated secret `SMS_OTP_ENDPOINT`. This selects MeliPayamak; provider/configuration/response/finalization failures invalidate or avoid a usable challenge and do not fall back to development. Never use development OTP exposure in production, and do not claim production login operational until the owner completes the manual SMS smoke test.
 - Use `MEDIA_STORAGE_PROVIDER=disabled`. Upload/delete and local asset resolution fail closed. Existing pages work without uploads, but production upload is not ready. Never use local container storage for durable media.
+- The current upload action buffers each accepted image in application memory. Keep `MEDIA_MAX_FILE_SIZE_BYTES` finite and confirm any Runflare/upstream request-body limit is at least the configured value plus 65,536 bytes. Larger-scale media should use browser-to-object-storage signed uploads followed by server metadata confirmation; this repository does not yet implement that provider.
 - `/design-system` contains no secrets or privileged operational action, has `noindex,nofollow`, and is excluded by robots. It may remain publicly reachable under the current product decision; reassess if internal/sensitive material is added.
 - `/admin` is server-authenticated/RBAC-protected, `noindex`, private/no-store, and has no default administrator, public bootstrap route, or seeded credential.
 

@@ -13,7 +13,7 @@ export default async function EditQuestionPage({
 }) {
   await requireAdminRoutePermission("placement_tests.edit");
   const { testId, questionId } = await params;
-  const [question, { skills }] = await Promise.all([
+  const [question, { skills, media }] = await Promise.all([
     getPlacementQuestion(testId, questionId),
     getPlacementEditorOptions(),
   ]);
@@ -30,6 +30,7 @@ export default async function EditQuestionPage({
         testId={testId}
         question={question}
         skills={skills}
+        media={media}
       />
     </section>
   );

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { formatMediaMegabytes } from "@/config/media-upload";
 import { ValidationError } from "@/server/errors/app-error";
 
 export const allowedImageTypes = [
@@ -94,8 +95,11 @@ function inspectImage(bytes: Uint8Array) {
 }
 
 export async function validateImageFile(file: File, maxBytes: number) {
-  if (file.size <= 0 || file.size > maxBytes)
-    throw new ValidationError("حجم تصویر معتبر نیست.");
+  if (file.size <= 0) throw new ValidationError("فایل تصویر خالی است.");
+  if (file.size > maxBytes)
+    throw new ValidationError(
+      `حجم تصویر بیش از سقف ${formatMediaMegabytes(maxBytes)} مگابایت است.`,
+    );
   if (!allowedImageTypes.includes(file.type as AllowedImageType))
     throw new ValidationError("نوع تصویر مجاز نیست.");
   const bytes = new Uint8Array(await file.arrayBuffer());

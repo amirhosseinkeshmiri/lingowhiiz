@@ -6,10 +6,24 @@ import type {
   PublicationStatus,
   RegistrationStatus,
 } from "@prisma/client";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Checkbox, Input, Select, Textarea } from "@/components/ui";
+import {
+  courseFieldGuidance,
+  guidanceText,
+} from "@/features/admin/domain/field-guidance";
+import {
+  adminRecoveryKey,
+  type AdminRecoveryDraft,
+} from "@/features/admin/domain/recovery-draft";
+import {
+  AdminErrorSummary,
+  AdminRecoveryNotice,
+  AdminSaveStatus,
+  useAdminAuthoringForm,
+} from "@/features/admin/presentation/admin-authoring";
 
 import {
   saveCourseAction,
@@ -113,6 +127,105 @@ function groupError(id: string, message: string | undefined) {
   ) : null;
 }
 
+function schedulesFromRecovery(draft: AdminRecoveryDraft): ScheduleRow[] {
+  const values = draft.fields;
+  const count = values.scheduleStartDate?.length ?? 0;
+  return Array.from({ length: count }, (_, index) => ({
+    key: `recovery-${index}`,
+    startDate: values.scheduleStartDate?.[index] ?? "",
+    endDate: values.scheduleEndDate?.[index] ?? "",
+    dayOfWeek: values.scheduleDayOfWeek?.[index] ?? "0",
+    startTime: values.scheduleStartTime?.[index] ?? "",
+    endTime: values.scheduleEndTime?.[index] ?? "",
+    branchId: values.scheduleBranchId?.[index] ?? "",
+  }));
+}
+
+const courseFieldLabels: Record<string, string> = {
+  title: "عنوان دوره",
+  slug: "نامک و آدرس دوره",
+  categoryId: "دسته‌بندی",
+  modes: "شیوه برگزاری",
+  shortDescription: "توضیح کوتاه",
+  fullDescription: "توضیح کامل",
+  goal: "هدف دوره",
+  audience: "مخاطبان",
+  outcomes: "دستاوردهای یادگیری",
+  sessionCount: "تعداد جلسه",
+  capacity: "ظرفیت",
+  pricingType: "نوع شهریه",
+  priceMinor: "شهریه",
+  discountPriceMinor: "مبلغ تخفیف",
+  schedules: "برنامه کلاس",
+  instructorIds: "مدرس‌ها",
+  coverMediaId: "تصویر کاور",
+  galleryMediaIds: "گالری",
+};
+
+function CoursePublicationReadiness({
+  formRef,
+}: {
+  formRef: React.RefObject<HTMLFormElement | null>;
+}) {
+  const [ready, setReady] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    const form = formRef.current;
+    if (!form) return;
+    const update = () => {
+      const data = new FormData(form);
+      setReady({
+        shortDescription: Boolean(
+          String(data.get("shortDescription") ?? "").trim(),
+        ),
+        fullDescription: Boolean(
+          String(data.get("fullDescription") ?? "").trim(),
+        ),
+        goal: Boolean(String(data.get("goal") ?? "").trim()),
+        audience: Boolean(String(data.get("audience") ?? "").trim()),
+        outcomes: Boolean(String(data.get("outcomes") ?? "").trim()),
+        pricingType: data.get("pricingType") !== "UNSET",
+      });
+    };
+    update();
+    form.addEventListener("input", update);
+    form.addEventListener("change", update);
+    return () => {
+      form.removeEventListener("input", update);
+      form.removeEventListener("change", update);
+    };
+  }, [formRef]);
+  const requirements = [
+    ["shortDescription", "توضیح کوتاه"],
+    ["fullDescription", "توضیح کامل"],
+    ["goal", "هدف دوره"],
+    ["audience", "مخاطبان"],
+    ["outcomes", "حداقل یک دستاورد"],
+    ["pricingType", "وضعیت شهریه"],
+  ] as const;
+  return (
+    <aside
+      className="admin-publication-readiness"
+      aria-labelledby="course-readiness-title"
+    >
+      <h2 id="course-readiness-title">آماده‌سازی انتشار</h2>
+      <ul>
+        {requirements.map(([key, label]) => (
+          <li
+            className={ready[key] ? "is-complete" : "is-incomplete"}
+            key={key}
+          >
+            <span aria-hidden="true">{ready[key] ? "✓" : "!"}</span> {label}
+          </li>
+        ))}
+      </ul>
+      <p>
+        پیش‌نویس با اطلاعات ناقص ذخیره می‌شود؛ انتشار به تکمیل همه موارد بالا
+        نیاز دارد.
+      </p>
+    </aside>
+  );
+}
+
 export function CourseEditorClient({
   course,
   options,
@@ -128,10 +241,6 @@ export function CourseEditorClient({
     ok: Boolean(initialMessage),
     message: initialMessage ?? "",
   };
-  const [state, formAction, pending] = useActionState(
-    saveCourseAction,
-    initialState,
-  );
   const [title, setTitle] = useState(course?.title ?? "");
   const [slug, setSlug] = useState(course?.slug ?? "");
   const [schedules, setSchedules] = useState<ScheduleRow[]>(
@@ -139,8 +248,18 @@ export function CourseEditorClient({
   );
   const slugManuallyEdited = useRef(Boolean(course?.slug));
   const nextScheduleKey = useRef(0);
-  const formRef = useRef<HTMLFormElement>(null);
-  const lastSubmission = useRef<FormData>(null);
+  const authoring = useAdminAuthoringForm({
+    action: saveCourseAction,
+    initialState,
+    draftKey: adminRecoveryKey("course", course?.id ?? "new"),
+    serverUpdatedAt: course?.updatedAt ?? null,
+    onBeforeRestore: (draft) => {
+      setTitle(draft.fields.title?.[0] ?? "");
+      setSlug(draft.fields.slug?.[0] ?? "");
+      setSchedules(schedulesFromRecovery(draft));
+    },
+  });
+  const { state, pending, formRef } = authoring;
   const router = useRouter();
   const currentStatus = state.savedStatus ?? course?.status ?? "DRAFT";
 
@@ -153,33 +272,6 @@ export function CourseEditorClient({
   }, [router, state.ok, state.redirectTo, state.savedStatus]);
 
   useEffect(() => {
-    const submitted = lastSubmission.current;
-    const form = formRef.current;
-    if (!submitted || !form) return;
-    for (const control of form.querySelectorAll<
-      HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
-    >("input, select, textarea")) {
-      if (
-        !control.name ||
-        (control instanceof HTMLInputElement && control.type === "hidden")
-      )
-        continue;
-      const values = submitted.getAll(control.name).map(String);
-      if (
-        control instanceof HTMLInputElement &&
-        ["checkbox", "radio"].includes(control.type)
-      ) {
-        control.checked = values.includes(control.value);
-      } else if (control instanceof HTMLSelectElement && control.multiple) {
-        for (const option of control.options)
-          option.selected = values.includes(option.value);
-      } else if (values[0] !== undefined) {
-        control.value = values[0];
-      }
-    }
-  }, [state]);
-
-  useEffect(() => {
     const firstInvalidName = Object.keys(state.fieldErrors ?? {})[0];
     if (!firstInvalidName) return;
     const selector =
@@ -188,7 +280,7 @@ export function CourseEditorClient({
         : `[name="${firstInvalidName}"]`;
     const control = formRef.current?.querySelector(selector);
     if (control instanceof HTMLElement) control.focus();
-  }, [state.fieldErrors]);
+  }, [formRef, state.fieldErrors]);
 
   const error = (name: string) => state.fieldErrors?.[name];
   const selectedModes = new Set(course?.modes ?? []);
@@ -228,21 +320,29 @@ export function CourseEditorClient({
         branchId: "",
       },
     ]);
+    authoring.markDirty();
   }
 
   return (
     <form
-      action={formAction}
+      {...authoring.formProps}
       aria-busy={pending || undefined}
       className="catalog-editor"
       noValidate
-      onSubmit={(event) => {
-        lastSubmission.current = new FormData(event.currentTarget);
-      }}
-      ref={formRef}
     >
       <input name="id" type="hidden" value={course?.id ?? ""} />
       <input name="updatedAt" type="hidden" value={course?.updatedAt ?? ""} />
+
+      {authoring.recoveryDraft ? (
+        <AdminRecoveryNotice
+          draft={authoring.recoveryDraft}
+          conflictsWithServer={authoring.recoveryConflictsWithServer}
+          onRestore={authoring.restoreRecovery}
+          onDiscard={authoring.discardRecovery}
+        />
+      ) : null}
+
+      <CoursePublicationReadiness formRef={formRef} />
 
       <section
         aria-labelledby="course-essential"
@@ -258,6 +358,7 @@ export function CourseEditorClient({
         <div className="catalog-form-grid">
           <Input
             autoFocus={!course}
+            description={guidanceText(courseFieldGuidance.title)}
             error={error("title")}
             label="عنوان دوره"
             maxLength={180}
@@ -268,7 +369,7 @@ export function CourseEditorClient({
             value={title}
           />
           <Input
-            description="از حروف کوچک انگلیسی، عدد و خط تیره استفاده کنید. برای عنوان انگلیسی به‌صورت خودکار پیشنهاد می‌شود."
+            description={guidanceText(courseFieldGuidance.slug)}
             dir="ltr"
             error={error("slug")}
             label="نامک و آدرس دوره"
@@ -287,6 +388,7 @@ export function CourseEditorClient({
           />
           <Select
             defaultValue={course?.categoryId ?? ""}
+            description={guidanceText(courseFieldGuidance.categoryId)}
             error={error("categoryId")}
             label="دسته‌بندی"
             name="categoryId"
@@ -301,6 +403,7 @@ export function CourseEditorClient({
           </Select>
           <Select
             defaultValue={course?.registrationStatus ?? "CLOSED"}
+            description={guidanceText(courseFieldGuidance.registrationStatus)}
             error={error("registrationStatus")}
             label="وضعیت ثبت‌نام"
             name="registrationStatus"
@@ -311,7 +414,7 @@ export function CourseEditorClient({
           </Select>
         </div>
         <fieldset
-          aria-describedby={error("modes") ? "course-modes-error" : undefined}
+          aria-describedby={`course-modes-help${error("modes") ? " course-modes-error" : ""}`}
           aria-invalid={error("modes") ? true : undefined}
           className="catalog-check-grid catalog-fieldset"
         >
@@ -328,10 +431,13 @@ export function CourseEditorClient({
             />
           ))}
         </fieldset>
+        <p className="catalog-help" id="course-modes-help">
+          {guidanceText(courseFieldGuidance.modes)}
+        </p>
         {groupError("course-modes-error", error("modes"))}
         <Textarea
           defaultValue={course?.shortDescription ?? ""}
-          description="برای انتشار اجباری است؛ حداکثر ۴۲۰ نویسه"
+          description={guidanceText(courseFieldGuidance.shortDescription)}
           error={error("shortDescription")}
           label="توضیح کوتاه"
           maxLength={420}
@@ -354,6 +460,7 @@ export function CourseEditorClient({
         <div className="catalog-form-grid">
           <Input
             defaultValue={course?.language ?? ""}
+            description={guidanceText(courseFieldGuidance.language)}
             error={error("language")}
             label="زبان"
             maxLength={80}
@@ -362,6 +469,7 @@ export function CourseEditorClient({
           />
           <Input
             defaultValue={course?.level ?? ""}
+            description={guidanceText(courseFieldGuidance.level)}
             error={error("level")}
             label="سطح"
             maxLength={120}
@@ -370,6 +478,7 @@ export function CourseEditorClient({
           />
           <Input
             defaultValue={course?.suitableAgeText ?? ""}
+            description={guidanceText(courseFieldGuidance.suitableAgeText)}
             error={error("suitableAgeText")}
             label="سن مناسب"
             maxLength={160}
@@ -378,6 +487,7 @@ export function CourseEditorClient({
           />
           <Input
             defaultValue={course?.durationText ?? ""}
+            description={guidanceText(courseFieldGuidance.durationText)}
             error={error("durationText")}
             label="مدت دوره"
             maxLength={160}
@@ -386,6 +496,7 @@ export function CourseEditorClient({
           />
           <Input
             defaultValue={course?.sessionCount ?? ""}
+            description={guidanceText(courseFieldGuidance.sessionCount)}
             dir="ltr"
             error={error("sessionCount")}
             inputMode="numeric"
@@ -395,6 +506,7 @@ export function CourseEditorClient({
           />
           <Input
             defaultValue={course?.capacity ?? ""}
+            description={guidanceText(courseFieldGuidance.capacity)}
             dir="ltr"
             error={error("capacity")}
             inputMode="numeric"
@@ -404,7 +516,7 @@ export function CourseEditorClient({
           />
           <Select
             defaultValue={course?.pricingType ?? "UNSET"}
-            description="برای انتشار باید مبلغ ثابت یا تماس برای شهریه را انتخاب کنید."
+            description={guidanceText(courseFieldGuidance.pricingType)}
             error={error("pricingType")}
             label="نوع شهریه"
             name="pricingType"
@@ -415,7 +527,7 @@ export function CourseEditorClient({
           </Select>
           <Input
             defaultValue={course?.priceMinor ?? ""}
-            description="رقم فارسی یا انگلیسی پذیرفته می‌شود."
+            description={guidanceText(courseFieldGuidance.priceMinor)}
             dir="ltr"
             error={error("priceMinor")}
             inputMode="numeric"
@@ -425,6 +537,7 @@ export function CourseEditorClient({
           />
           <Input
             defaultValue={course?.discountPriceMinor ?? ""}
+            description={guidanceText(courseFieldGuidance.discountPriceMinor)}
             dir="ltr"
             error={error("discountPriceMinor")}
             inputMode="numeric"
@@ -434,6 +547,7 @@ export function CourseEditorClient({
           />
           <Input
             defaultValue={course?.currency ?? "IRR"}
+            description={guidanceText(courseFieldGuidance.currency)}
             dir="ltr"
             error={error("currency")}
             label="واحد پول"
@@ -444,6 +558,9 @@ export function CourseEditorClient({
         </div>
         <Textarea
           defaultValue={course?.registrationInstructions ?? ""}
+          description={guidanceText(
+            courseFieldGuidance.registrationInstructions,
+          )}
           error={error("registrationInstructions")}
           label="راهنمای ثبت‌نام یا مشاوره"
           maxLength={4_000}
@@ -465,7 +582,7 @@ export function CourseEditorClient({
         </div>
         <Textarea
           defaultValue={course?.fullDescription ?? ""}
-          description="برای انتشار اجباری است؛ حداکثر ۱۰٬۰۰۰ نویسه"
+          description={guidanceText(courseFieldGuidance.fullDescription)}
           error={error("fullDescription")}
           label="توضیح کامل"
           maxLength={10_000}
@@ -476,7 +593,7 @@ export function CourseEditorClient({
         <div className="catalog-form-grid">
           <Textarea
             defaultValue={course?.goal ?? ""}
-            description="برای انتشار اجباری است."
+            description={guidanceText(courseFieldGuidance.goal)}
             error={error("goal")}
             label="هدف دوره"
             maxLength={4_000}
@@ -486,7 +603,7 @@ export function CourseEditorClient({
           />
           <Textarea
             defaultValue={course?.audience ?? ""}
-            description="برای انتشار اجباری است."
+            description={guidanceText(courseFieldGuidance.audience)}
             error={error("audience")}
             label="مخاطبان"
             maxLength={320}
@@ -496,7 +613,7 @@ export function CourseEditorClient({
         </div>
         <Textarea
           defaultValue={course?.outcomes ?? ""}
-          description="هر دستاورد در یک خط؛ برای انتشار حداقل یک مورد لازم است."
+          description={guidanceText(courseFieldGuidance.outcomes)}
           error={error("outcomes")}
           label="دستاوردهای یادگیری"
           name="outcomes"
@@ -512,6 +629,7 @@ export function CourseEditorClient({
           </p>
           <Textarea
             defaultValue={course?.books ?? ""}
+            description={guidanceText(courseFieldGuidance.books)}
             error={error("books")}
             label="کتاب‌ها و منابع"
             name="books"
@@ -519,6 +637,7 @@ export function CourseEditorClient({
           />
           <Textarea
             defaultValue={course?.prerequisites ?? ""}
+            description={guidanceText(courseFieldGuidance.prerequisites)}
             error={error("prerequisites")}
             label="پیش‌نیازها"
             name="prerequisites"
@@ -526,6 +645,7 @@ export function CourseEditorClient({
           />
           <Textarea
             defaultValue={course?.syllabus ?? ""}
+            description={guidanceText(courseFieldGuidance.syllabus)}
             error={error("syllabus")}
             label="سرفصل‌ها"
             name="syllabus"
@@ -554,6 +674,9 @@ export function CourseEditorClient({
             )}
           </fieldset>
           {groupError("course-instructors-error", error("instructorIds"))}
+          <p className="catalog-help">
+            {guidanceText(courseFieldGuidance.instructorIds)}
+          </p>
         </div>
       </details>
 
@@ -564,8 +687,7 @@ export function CourseEditorClient({
         <summary>برنامهٔ کلاس و شعبه‌ها</summary>
         <div className="catalog-editor__disclosure-body">
           <p className="catalog-help">
-            تاریخ‌ها شمسی نیستند و باید از انتخابگر تاریخ میلادی وارد شوند. برای
-            کلاس حضوری، هنگام انتشار انتخاب شعبه اجباری است.
+            {guidanceText(courseFieldGuidance.schedules)}
           </p>
           <div className="catalog-schedule-list">
             {schedules.map((schedule, index) => (
@@ -625,11 +747,12 @@ export function CourseEditorClient({
                 </div>
                 <button
                   className="ui-button ui-button--ghost ui-button--small"
-                  onClick={() =>
+                  onClick={() => {
+                    authoring.markDirty();
                     setSchedules((rows) =>
                       rows.filter((row) => row.key !== schedule.key),
-                    )
-                  }
+                    );
+                  }}
                   type="button"
                 >
                   حذف این برنامه
@@ -660,6 +783,7 @@ export function CourseEditorClient({
           </p>
           <Select
             defaultValue={course?.coverMediaId ?? ""}
+            description={guidanceText(courseFieldGuidance.coverMediaId)}
             error={error("coverMediaId")}
             label="تصویر کاور"
             name="coverMediaId"
@@ -697,9 +821,13 @@ export function CourseEditorClient({
             )}
           </fieldset>
           {groupError("course-gallery-error", error("galleryMediaIds"))}
+          <p className="catalog-help">
+            {guidanceText(courseFieldGuidance.galleryMediaIds)}
+          </p>
           <div className="catalog-form-grid">
             <Input
               defaultValue={course?.seoTitle ?? ""}
+              description={guidanceText(courseFieldGuidance.seoTitle)}
               error={error("seoTitle")}
               label="عنوان SEO"
               maxLength={180}
@@ -708,6 +836,7 @@ export function CourseEditorClient({
             />
             <Input
               defaultValue={course?.seoDescription ?? ""}
+              description={guidanceText(courseFieldGuidance.seoDescription)}
               error={error("seoDescription")}
               label="توضیح SEO"
               maxLength={320}
@@ -724,21 +853,31 @@ export function CourseEditorClient({
       </details>
 
       <div className="catalog-editor__actions">
-        {state.message ? (
-          <div
-            className={`catalog-message ${state.ok ? "is-success" : "is-error"}`}
-            role={state.ok ? "status" : "alert"}
-          >
-            <p>{state.message}</p>
-            {state.fieldErrors ? (
-              <ul>
-                {Object.entries(state.fieldErrors).map(([name, message]) => (
-                  <li key={name}>{message}</li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
+        {!state.ok && state.message ? (
+          <AdminErrorSummary
+            message={state.message}
+            fieldErrors={state.fieldErrors}
+            fieldLabels={courseFieldLabels}
+            formRef={formRef}
+          />
+        ) : state.message ? (
+          <p className="catalog-message is-success" role="status">
+            {state.message}
+          </p>
         ) : null}
+        <div className="admin-authoring-status-block">
+          <AdminSaveStatus status={authoring.saveStatus} />
+          <p>
+            ذخیره پیش‌نویس اطلاعات ناقص را عمومی نمی‌کند. انتشار همه الزامات
+            مشخص‌شده را بررسی می‌کند.
+          </p>
+          {authoring.storageWarning ? (
+            <p className="catalog-incomplete" role="status">
+              مرورگر نتوانست نسخهٔ بازیابی محلی را نگه دارد؛ پیش از خروج، ذخیره
+              سمت سرور را انجام دهید.
+            </p>
+          ) : null}
+        </div>
         <button
           className="ui-button ui-button--primary ui-button--medium"
           disabled={pending}

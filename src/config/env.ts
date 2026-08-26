@@ -2,6 +2,12 @@ import "server-only";
 
 import { z } from "zod";
 
+import {
+  DEFAULT_MEDIA_MAX_FILE_SIZE_BYTES,
+  MAX_MEDIA_MAX_FILE_SIZE_BYTES,
+  MIN_MEDIA_MAX_FILE_SIZE_BYTES,
+} from "./media-upload";
+
 const nodeEnvironmentSchema = z
   .enum(["development", "test", "production"])
   .default("development");
@@ -146,9 +152,9 @@ const environmentSchema = z
     MEDIA_MAX_FILE_SIZE_BYTES: z.coerce
       .number()
       .int()
-      .min(1024)
-      .max(20_000_000)
-      .default(5_000_000),
+      .min(MIN_MEDIA_MAX_FILE_SIZE_BYTES)
+      .max(MAX_MEDIA_MAX_FILE_SIZE_BYTES)
+      .default(DEFAULT_MEDIA_MAX_FILE_SIZE_BYTES),
   })
   .superRefine((value, context) => {
     if (value.NODE_ENV === "production" && value.APP_URL === undefined) {

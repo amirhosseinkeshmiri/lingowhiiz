@@ -1,9 +1,23 @@
-import type { AwaitedPlacementTestEditor } from "./types";
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 import { Checkbox, Input, Textarea } from "@/components/ui";
+import {
+  guidanceText,
+  placementTestFieldGuidance,
+} from "@/features/admin/domain/field-guidance";
+import { adminRecoveryKey } from "@/features/admin/domain/recovery-draft";
+import {
+  AdminErrorSummary,
+  AdminRecoveryNotice,
+  AdminSaveStatus,
+  useAdminAuthoringForm,
+} from "@/features/admin/presentation/admin-authoring";
 
 import { savePlacementTestAction } from "../application/actions";
-import { ActionForm } from "@/features/catalog/presentation/action-form";
+import type { AwaitedPlacementTestEditor } from "./types";
 
 const localDateTime = (value: Date | null | undefined) =>
   value
@@ -12,14 +26,100 @@ const localDateTime = (value: Date | null | undefined) =>
         .slice(0, 16)
     : "";
 
+const fieldLabels: Record<string, string> = {
+  key: "کلید پایدار",
+  title: "عنوان",
+  slug: "نامک",
+  language: "زبان",
+  shortDescription: "توضیح کوتاه",
+  fullDescription: "توضیح کامل",
+  instructions: "راهنمای آزمون",
+  timeLimitMinutes: "محدودیت زمان",
+  attemptLimit: "تعداد مجاز تلاش",
+  retakeCooldownHours: "فاصله تلاش مجدد",
+  activeFrom: "شروع دسترسی",
+  activeUntil: "پایان دسترسی",
+  levelRules: "قواعد سطح",
+  seoTitle: "عنوان SEO",
+  seoDescription: "توضیح SEO",
+};
+
+function PlacementPublicationReadiness({
+  formRef,
+  questionCount,
+}: {
+  formRef: React.RefObject<HTMLFormElement | null>;
+  questionCount: number;
+}) {
+  const [ready, setReady] = useState({
+    definition: false,
+    instructions: false,
+    questions: questionCount > 0,
+    levelRules: false,
+  });
+  useEffect(() => {
+    const form = formRef.current;
+    if (!form) return;
+    const update = () => {
+      const data = new FormData(form);
+      setReady({
+        definition: ["key", "title", "slug", "language"].every((name) =>
+          Boolean(String(data.get(name) ?? "").trim()),
+        ),
+        instructions: Boolean(String(data.get("instructions") ?? "").trim()),
+        questions: questionCount > 0,
+        levelRules: Boolean(String(data.get("levelRules") ?? "").trim()),
+      });
+    };
+    update();
+    form.addEventListener("input", update);
+    form.addEventListener("change", update);
+    return () => {
+      form.removeEventListener("input", update);
+      form.removeEventListener("change", update);
+    };
+  }, [formRef, questionCount]);
+  const items = [
+    ["definition", "اطلاعات اصلی"],
+    ["instructions", "راهنمای آزمون"],
+    ["questions", "حداقل یک سؤال فعال"],
+    ["levelRules", "قواعد سطح"],
+  ] as const;
+  return (
+    <aside
+      className="admin-publication-readiness"
+      aria-labelledby="placement-readiness-title"
+    >
+      <h2 id="placement-readiness-title">آماده‌سازی انتشار</h2>
+      <ul>
+        {items.map(([key, label]) => (
+          <li
+            className={ready[key] ? "is-complete" : "is-incomplete"}
+            key={key}
+          >
+            <span aria-hidden="true">{ready[key] ? "✓" : "!"}</span> {label}
+          </li>
+        ))}
+      </ul>
+      <p>
+        هنگام انتشار، چهارگزینه‌ای‌بودن سؤال‌ها، پاسخ صحیح، مهارت فعال و پوشش
+        پیوسته بازه‌های امتیاز نیز روی سرور بررسی می‌شود.
+      </p>
+    </aside>
+  );
+}
+
 export function PlacementTestEditor({
   test,
   courses,
+  canPublish,
 }: {
   test: AwaitedPlacementTestEditor | null;
   courses: readonly { id: string; title: string; slug: string }[];
+  canPublish: boolean;
 }) {
-  const levelRules =
+  const router = useRouter();
+  const initialLevelRules =
     test?.levelRules
       .map((rule) =>
         [
@@ -33,142 +133,270 @@ export function PlacementTestEditor({
         ].join(" | "),
       )
       .join("\n") ?? "";
+  const [levelRules, setLevelRules] = useState(initialLevelRules);
+  const updatedAt = test?.updatedAt.toISOString() ?? null;
+  const authoring = useAdminAuthoringForm({
+    action: savePlacementTestAction,
+    initialState: { ok: false, message: "" },
+    draftKey: adminRecoveryKey("placement-test", test?.id ?? "new"),
+    serverUpdatedAt: updatedAt,
+    onBeforeRestore: (draft) => {
+      setLevelRules(draft.fields.levelRules?.[0] ?? "");
+    },
+  });
+
+  useEffect(() => {
+    if (authoring.state.ok && authoring.state.redirectTo)
+      router.replace(authoring.state.redirectTo);
+  }, [authoring.state.ok, authoring.state.redirectTo, router]);
+
+  const error = (name: string) => authoring.state.fieldErrors?.[name];
   return (
-    <ActionForm action={savePlacementTestAction}>
+    <form
+      {...authoring.formProps}
+      aria-busy={authoring.pending || undefined}
+      className="catalog-editor"
+      noValidate
+    >
       {test ? <input type="hidden" name="id" value={test.id} /> : null}
-      <section className="catalog-editor__section">
-        <h2>تعریف آزمون</h2>
+      <input
+        type="hidden"
+        name="updatedAt"
+        value={authoring.effectiveServerUpdatedAt ?? ""}
+      />
+      {authoring.recoveryDraft ? (
+        <AdminRecoveryNotice
+          draft={authoring.recoveryDraft}
+          conflictsWithServer={authoring.recoveryConflictsWithServer}
+          onRestore={authoring.restoreRecovery}
+          onDiscard={authoring.discardRecovery}
+        />
+      ) : null}
+      <PlacementPublicationReadiness
+        formRef={authoring.formRef}
+        questionCount={test?.questions.length ?? 0}
+      />
+      <section
+        className="catalog-editor__section"
+        aria-labelledby="placement-definition"
+      >
+        <div className="catalog-section-heading">
+          <div>
+            <h2 id="placement-definition">تعریف آزمون</h2>
+            <p>برای ساخت پیش‌نویس، چهار فیلد اصلی این بخش را تکمیل کنید.</p>
+          </div>
+          <span className="catalog-section-badge">گام ۱</span>
+        </div>
         <div className="catalog-form-grid">
           <Input
-            label="کلید پایدار"
-            name="key"
-            required
-            dir="ltr"
             defaultValue={test?.key ?? ""}
+            description={guidanceText(placementTestFieldGuidance.key)}
+            dir="ltr"
+            error={error("key")}
+            label="کلید پایدار"
+            maxLength={80}
+            minLength={2}
+            name="key"
+            pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
+            required
           />
           <Input
+            defaultValue={test?.title ?? ""}
+            description={guidanceText(placementTestFieldGuidance.title)}
+            error={error("title")}
             label="عنوان"
+            maxLength={180}
+            minLength={2}
             name="title"
             required
-            defaultValue={test?.title ?? ""}
           />
           <Input
-            label="نامک"
-            name="slug"
-            required
-            dir="ltr"
             defaultValue={test?.slug ?? ""}
+            description={guidanceText(placementTestFieldGuidance.slug)}
+            dir="ltr"
+            error={error("slug")}
+            label="نامک"
+            maxLength={140}
+            minLength={2}
+            name="slug"
+            pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
+            required
           />
           <Input
+            defaultValue={test?.language ?? "fa"}
+            description={guidanceText(placementTestFieldGuidance.language)}
+            dir="ltr"
+            error={error("language")}
             label="زبان"
+            maxLength={20}
+            minLength={2}
             name="language"
             required
-            dir="ltr"
-            defaultValue={test?.language ?? "fa"}
           />
         </div>
         <Textarea
-          label="توضیح کوتاه"
-          name="shortDescription"
           defaultValue={test?.shortDescription ?? ""}
+          description={guidanceText(
+            placementTestFieldGuidance.shortDescription,
+          )}
+          error={error("shortDescription")}
+          label="توضیح کوتاه"
+          maxLength={420}
+          name="shortDescription"
+          optional
         />
         <Textarea
-          label="توضیح کامل"
-          name="fullDescription"
           defaultValue={test?.fullDescription ?? ""}
+          description={guidanceText(placementTestFieldGuidance.fullDescription)}
+          error={error("fullDescription")}
+          label="توضیح کامل"
+          maxLength={10_000}
+          name="fullDescription"
+          optional
         />
         <Textarea
-          label="راهنمای آزمون"
-          name="instructions"
           defaultValue={test?.instructions ?? ""}
-          description="برای انتشار الزامی است؛ متن ساده و بدون HTML."
+          description={guidanceText(placementTestFieldGuidance.instructions)}
+          error={error("instructions")}
+          label="راهنمای آزمون"
+          maxLength={10_000}
+          name="instructions"
+          optional
         />
       </section>
-      <section className="catalog-editor__section">
-        <h2>سیاست اجرا و دسترسی</h2>
+      <section
+        className="catalog-editor__section"
+        aria-labelledby="placement-policy"
+      >
+        <div className="catalog-section-heading">
+          <div>
+            <h2 id="placement-policy">سیاست اجرا و دسترسی</h2>
+            <p>مقادیر خالی یعنی آن محدودیت در سامانه تعریف نشده است.</p>
+          </div>
+          <span className="catalog-section-badge">گام ۲</span>
+        </div>
         <div className="catalog-form-grid">
           <Input
-            label="محدودیت زمان (دقیقه)"
-            name="timeLimitMinutes"
-            type="number"
-            min={1}
             defaultValue={test?.timeLimitMinutes ?? ""}
-          />
-          <Input
-            label="تعداد مجاز تلاش"
-            name="attemptLimit"
-            type="number"
+            description={guidanceText(
+              placementTestFieldGuidance.timeLimitMinutes,
+            )}
+            error={error("timeLimitMinutes")}
+            label="محدودیت زمان (دقیقه)"
             min={1}
-            defaultValue={test?.attemptLimit ?? ""}
-          />
-          <Input
-            label="فاصله تلاش مجدد (ساعت)"
-            name="retakeCooldownHours"
+            name="timeLimitMinutes"
+            optional
             type="number"
-            min={0}
-            defaultValue={test?.retakeCooldownHours ?? ""}
           />
           <Input
+            defaultValue={test?.attemptLimit ?? ""}
+            description={guidanceText(placementTestFieldGuidance.attemptLimit)}
+            error={error("attemptLimit")}
+            label="تعداد مجاز تلاش"
+            min={1}
+            name="attemptLimit"
+            optional
+            type="number"
+          />
+          <Input
+            defaultValue={test?.retakeCooldownHours ?? ""}
+            description={guidanceText(
+              placementTestFieldGuidance.retakeCooldownHours,
+            )}
+            error={error("retakeCooldownHours")}
+            label="فاصله تلاش مجدد (ساعت)"
+            min={0}
+            name="retakeCooldownHours"
+            optional
+            type="number"
+          />
+          <Input
+            defaultValue={localDateTime(test?.activeFrom)}
+            description={guidanceText(placementTestFieldGuidance.activeFrom)}
+            error={error("activeFrom")}
             label="شروع دسترسی"
             name="activeFrom"
+            optional
             type="datetime-local"
-            defaultValue={localDateTime(test?.activeFrom)}
           />
           <Input
+            defaultValue={localDateTime(test?.activeUntil)}
+            description={guidanceText(placementTestFieldGuidance.activeUntil)}
+            error={error("activeUntil")}
             label="پایان دسترسی"
             name="activeUntil"
+            optional
             type="datetime-local"
-            defaultValue={localDateTime(test?.activeUntil)}
           />
         </div>
         <div className="placement-choice-grid">
           <Checkbox
+            defaultChecked={test?.randomizeQuestions}
+            description="ترتیب سؤال‌ها در هر تلاش می‌تواند متفاوت باشد."
             label="ترتیب تصادفی سؤال‌ها"
             name="randomizeQuestions"
-            defaultChecked={test?.randomizeQuestions}
           />
           <Checkbox
+            defaultChecked={test?.randomizeOptions}
+            description="ترتیب چهار گزینه برای زبان‌آموز جابه‌جا می‌شود؛ پاسخ صحیح تغییر نمی‌کند."
             label="ترتیب تصادفی گزینه‌ها"
             name="randomizeOptions"
-            defaultChecked={test?.randomizeOptions}
           />
           <Checkbox
+            defaultChecked={test?.showProgress ?? true}
+            description="شماره سؤال و میزان پیشرفت را نمایش می‌دهد."
             label="نمایش پیشرفت"
             name="showProgress"
-            defaultChecked={test?.showProgress ?? true}
           />
           <Checkbox
+            defaultChecked={test?.allowPreviousNavigation ?? true}
+            description="اجازه بازگشت و اصلاح پاسخ سؤال‌های قبلی."
             label="اجازه بازگشت"
             name="allowPreviousNavigation"
-            defaultChecked={test?.allowPreviousNavigation ?? true}
           />
           <Checkbox
+            defaultChecked={test?.requireAuthentication ?? true}
+            description="شروع آزمون را به حساب کاربری فعال محدود می‌کند."
             label="نیازمند ورود"
             name="requireAuthentication"
-            defaultChecked={test?.requireAuthentication ?? true}
           />
           <Checkbox
+            defaultChecked={test?.speakingReviewMode}
+            description="نتیجه نیازمند بررسی تکمیلی گفتاری مدیر می‌شود."
             label="نیازمند بررسی گفتاری"
             name="speakingReviewMode"
-            defaultChecked={test?.speakingReviewMode}
           />
           <Checkbox
+            defaultChecked={test?.writingReviewMode}
+            description="نتیجه نیازمند بررسی تکمیلی نوشتاری مدیر می‌شود."
             label="نیازمند بررسی نوشتاری"
             name="writingReviewMode"
-            defaultChecked={test?.writingReviewMode}
           />
         </div>
       </section>
-      <section className="catalog-editor__section">
-        <h2>سطح‌ها و پیشنهاد دوره</h2>
+      <section
+        className="catalog-editor__section"
+        aria-labelledby="placement-levels"
+      >
+        <div className="catalog-section-heading">
+          <div>
+            <h2 id="placement-levels">سطح‌ها و پیشنهاد دوره</h2>
+            <p>بازه‌ها نتیجه نهایی زبان‌آموز را تعیین می‌کنند.</p>
+          </div>
+          <span className="catalog-section-badge">گام ۳</span>
+        </div>
         <Textarea
+          description={guidanceText(placementTestFieldGuidance.levelRules)}
+          error={error("levelRules")}
           label="قواعد سطح"
           name="levelRules"
-          defaultValue={levelRules}
-          description="هر خط: key | عنوان | حداقل | حداکثر | توضیح | متن پیشنهاد | شناسه دوره‌ها با کاما. بازه‌ها باید از صفر تا مجموع امتیاز پیوسته باشند."
+          onChange={(event) => setLevelRules(event.target.value)}
+          optional
+          rows={6}
+          value={levelRules}
         />
         {courses.length ? (
-          <details>
+          <details className="admin-reference-list">
             <summary>شناسه دوره‌های منتشرشده</summary>
             <ul>
               {courses.map((course) => (
@@ -182,24 +410,82 @@ export function PlacementTestEditor({
           <p>دورهٔ منتشرشده‌ای برای پیشنهاد وجود ندارد.</p>
         )}
       </section>
-      <section className="catalog-editor__section">
-        <h2>SEO</h2>
+      <section
+        className="catalog-editor__section"
+        aria-labelledby="placement-seo"
+      >
+        <h2 id="placement-seo">SEO</h2>
         <div className="catalog-form-grid">
           <Input
-            label="عنوان SEO"
-            name="seoTitle"
             defaultValue={test?.seoTitle ?? ""}
+            description={guidanceText(placementTestFieldGuidance.seoTitle)}
+            error={error("seoTitle")}
+            label="عنوان SEO"
+            maxLength={180}
+            name="seoTitle"
+            optional
           />
           <Input
-            label="توضیح SEO"
-            name="seoDescription"
             defaultValue={test?.seoDescription ?? ""}
+            description={guidanceText(
+              placementTestFieldGuidance.seoDescription,
+            )}
+            error={error("seoDescription")}
+            label="توضیح SEO"
+            maxLength={320}
+            name="seoDescription"
+            optional
           />
         </div>
       </section>
-      <button className="ui-button ui-button--primary ui-button--medium">
-        ذخیره پیش‌نویس
-      </button>
-    </ActionForm>
+      <div className="catalog-editor__actions">
+        {!authoring.state.ok && authoring.state.message ? (
+          <AdminErrorSummary
+            message={authoring.state.message}
+            fieldErrors={authoring.state.fieldErrors}
+            fieldLabels={fieldLabels}
+            formRef={authoring.formRef}
+          />
+        ) : authoring.state.message ? (
+          <p className="catalog-message is-success" role="status">
+            {authoring.state.message}
+          </p>
+        ) : null}
+        <div className="admin-authoring-status-block">
+          <AdminSaveStatus status={authoring.saveStatus} />
+          <p>
+            پیش‌نویس می‌تواند ناقص باشد. انتشار، سؤال‌ها و پوشش امتیاز را نیز
+            بررسی می‌کند.
+          </p>
+          {authoring.storageWarning ? (
+            <p className="catalog-incomplete" role="status">
+              مرورگر نتوانست نسخهٔ بازیابی محلی را نگه دارد.
+            </p>
+          ) : null}
+        </div>
+        <button
+          className="ui-button ui-button--primary ui-button--medium"
+          disabled={authoring.pending}
+          name="intent"
+          value="save"
+        >
+          {authoring.pending ? "در حال ذخیره…" : "ذخیره پیش‌نویس"}
+        </button>
+        {test && canPublish && test.status !== "ARCHIVED" ? (
+          <button
+            className="ui-button ui-button--secondary ui-button--medium"
+            disabled={authoring.pending}
+            name="intent"
+            value="publish"
+          >
+            {authoring.pending
+              ? "در حال بررسی…"
+              : test.status === "PUBLISHED"
+                ? "ذخیره و انتشار نسخه جدید"
+                : "ذخیره و انتشار"}
+          </button>
+        ) : null}
+      </div>
+    </form>
   );
 }

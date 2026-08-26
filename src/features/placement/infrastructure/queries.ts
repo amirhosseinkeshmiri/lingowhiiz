@@ -65,6 +65,10 @@ export function getPlacementTestEditor(testId: string) {
   return getPrisma().placementTest.findUnique({
     where: { id: testId },
     include: {
+      questions: {
+        where: { status: "ACTIVE" },
+        select: { id: true },
+      },
       levelRules: {
         orderBy: { sortOrder: "asc" },
         include: { recommendations: { orderBy: { sortOrder: "asc" } } },
@@ -87,7 +91,13 @@ export function getPlacementEditorOptions() {
       select: { id: true, title: true, slug: true },
       take: 200,
     }),
-  ]).then(([skills, courses]) => ({ skills, courses }));
+    getPrisma().mediaAsset.findMany({
+      where: { status: { not: "ARCHIVED" } },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, fileName: true, altText: true, status: true },
+      take: 200,
+    }),
+  ]).then(([skills, courses, media]) => ({ skills, courses, media }));
 }
 
 export function getPlacementQuestions(testId: string) {

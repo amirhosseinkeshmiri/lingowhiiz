@@ -235,6 +235,41 @@ test("course admin preserves failed input and safely completes draft, publish, a
       "این متن پس از خطای ذخیره باید در فرم باقی بماند.",
     );
 
+    await page.reload();
+    await expect(
+      page.getByRole("heading", {
+        name: "نسخه ذخیره‌نشده‌ای از تغییرات قبلی پیدا شد.",
+      }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "بازیابی تغییرات" }).click();
+    await expect(page.locator('input[name="title"]')).toHaveValue(
+      "دوره آزمون ذخیره مطمئن",
+    );
+    await expect(slug).toHaveValue(duplicateSlug);
+    await expect(page.locator('select[name="categoryId"]')).toHaveValue(
+      category.id,
+    );
+    await expect(
+      page.locator('input[name="modes"][value="ONLINE"]'),
+    ).toBeChecked();
+    await expect(page.locator('textarea[name="fullDescription"]')).toHaveValue(
+      "این متن پس از خطای ذخیره باید در فرم باقی بماند.",
+    );
+
+    const warningHandled = new Promise<void>((resolve) => {
+      page.once("dialog", async (dialog) => {
+        expect(dialog.message()).toContain("تغییرات ذخیره‌نشده");
+        await dialog.dismiss();
+        resolve();
+      });
+    });
+    await page
+      .locator('a[href="/admin/courses"]')
+      .first()
+      .evaluate((link: HTMLAnchorElement) => link.click());
+    await warningHandled;
+    await expect(page).toHaveURL(/\/admin\/courses\/new$/);
+
     await slug.fill(finalSlug);
     await page.locator('select[name="pricingType"]').selectOption("FIXED");
     await page.locator('input[name="priceMinor"]').fill("۱٬۲۰۰٬۰۰۰");
@@ -244,6 +279,11 @@ test("course admin preserves failed input and safely completes draft, publish, a
     await expect(page).toHaveURL(/\/admin\/courses\/.+\/edit\?saved=draft/);
     await expect(page.getByText("پیش‌نویس دوره ذخیره شد.")).toBeVisible();
     await page.reload();
+    await expect(
+      page.getByRole("heading", {
+        name: "نسخه ذخیره‌نشده‌ای از تغییرات قبلی پیدا شد.",
+      }),
+    ).toHaveCount(0);
     await expect(page.locator('input[name="priceMinor"]')).toHaveValue(
       "1200000",
     );
@@ -307,27 +347,81 @@ test("course admin preserves failed input and safely completes draft, publish, a
     ).toBe(false);
 
     await page.goto("/admin/media");
-    await page.locator('input[name="file"]').setInputFiles({
-      name: `disabled-upload-${suffix}.png`,
-      mimeType: "image/png",
-      buffer: Buffer.from([0]),
-    });
-    await page.getByRole("button", { name: "بارگذاری امن" }).click();
-    await expect(
-      page.getByText(
-        "بارگذاری رسانه در پیکربندی فعلی غیرفعال است. اطلاعات دوره را بدون بارگذاری فایل ذخیره کنید یا با مدیر سامانه تماس بگیرید.",
-      ),
-    ).toBeVisible();
-    expect(
-      await fixture.prisma.mediaAsset.count({
-        where: { fileName: `disabled-upload-${suffix}.png` },
-      }),
-    ).toBe(0);
+    const mediaButton = page.getByRole("button", { name: "بارگذاری امن" });
+    const fileInput = page.locator('input[name="file"]');
+    if (await mediaButton.isDisabled()) {
+      await expect(
+        page.getByText("آپلود رسانه در محیط فعلی فعال نیست.", {
+          exact: false,
+        }),
+      ).toBeVisible();
+      await expect(fileInput).toBeDisabled();
+    } else {
+      const bytes = Buffer.alloc(6_000_001);
+      bytes.set([0x89, 0x50, 0x4e, 0x47], 0);
+      bytes.set([0, 0, 0, 32, 0, 0, 0, 32], 16);
+      const fileName = `large-admin-upload-${suffix}.png`;
+      await fileInput.setInputFiles({
+        name: fileName,
+        mimeType: "image/png",
+        buffer: bytes,
+      });
+      await page.getByLabel("متن جایگزین").first().fill("تصویر آزمون رسانه");
+      await mediaButton.click();
+      await expect(
+        page.getByText("تصویر با موفقیت بارگذاری شد."),
+      ).toBeVisible();
+      expect(
+        await fixture.prisma.mediaAsset.count({ where: { fileName } }),
+      ).toBe(1);
+      const card = page.locator("article", { hasText: fileName });
+      await card.getByRole("button", { name: "حذف فایل بدون استفاده" }).click();
+      await expect(card).toHaveCount(0);
+    }
   } finally {
     await fixture.prisma.course.deleteMany({
       where: { slug: { in: [duplicateSlug, finalSlug] } },
     });
     await fixture.prisma.courseCategory.delete({ where: { id: category.id } });
+    await fixture.cleanup();
+  }
+});
+
+test("admin media shows the aligned limit and disabled-provider state before data entry", async ({
+  context,
+  page,
+}, testInfo) => {
+  const fixture = await createAuthorizedFixture(
+    context,
+    testInfo.project.name,
+    "administrator",
+    "8",
+  );
+  try {
+    await page.goto("/admin/media");
+    await expect(
+      page.getByText("آپلود رسانه در محیط فعلی فعال نیست.", { exact: false }),
+    ).toBeVisible();
+    await expect(page.locator('input[name="file"]')).toBeDisabled();
+    await expect(
+      page.getByRole("button", { name: "بارگذاری امن" }),
+    ).toBeDisabled();
+    await expect(page.getByText("حداکثر حجم: ۲۰ مگابایت.")).toBeVisible();
+    await expect(
+      page.getByText("JPG، PNG یا WebP", { exact: false }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("۳۲ تا ۸۰۰۰ پیکسل", { exact: false }),
+    ).toBeVisible();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth >
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(false);
+  } finally {
     await fixture.cleanup();
   }
 });

@@ -9,7 +9,7 @@ export default async function NewQuestionPage({
 }) {
   await requireAdminRoutePermission("placement_tests.edit");
   const { testId } = await params;
-  const { skills } = await getPlacementEditorOptions();
+  const { skills, media } = await getPlacementEditorOptions();
   return (
     <section className="admin-page">
       <header className="admin-page-heading">
@@ -22,6 +22,7 @@ export default async function NewQuestionPage({
         testId={testId}
         question={null}
         skills={skills}
+        media={media}
       />
     </section>
   );

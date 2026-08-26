@@ -3,6 +3,8 @@
 import { randomUUID } from "node:crypto";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { Prisma } from "@prisma/client";
+import { z } from "zod";
 
 import { requireAdminRoutePermission } from "@/features/authorization/application/guards";
 import type { CatalogActionState } from "@/features/catalog/application/actions";
@@ -13,10 +15,16 @@ import { resolveRequestId } from "@/server/security/request-id";
 import { assertSameOriginHeaders } from "@/server/security/same-origin";
 
 import {
+  LevelRuleParseError,
   parseLevelRuleLines,
   placementQuestionInputSchema,
   placementTestInputSchema,
 } from "../domain/validation";
+import {
+  placementFieldFailure,
+  placementQuestionFieldFailure,
+  placementValidationFailure,
+} from "../domain/field-errors";
 import { publishPlacementTest } from "./publication";
 
 const fail = (message: string): CatalogActionState => ({ ok: false, message });
@@ -61,15 +69,90 @@ function parseTest(form: FormData) {
   });
 }
 
+function duplicatePlacementFailure(
+  error: Prisma.PrismaClientKnownRequestError,
+) {
+  const target = JSON.stringify(error.meta?.target ?? "");
+  if (target.includes("slug"))
+    return placementFieldFailure(
+      { slug: "این نامک برای آزمون دیگری استفاده شده است." },
+      "ذخیره آزمون انجام نشد. نامک آزمون تکراری است.",
+    );
+  if (target.includes("key"))
+    return placementFieldFailure(
+      { key: "این کلید پایدار برای آزمون دیگری استفاده شده است." },
+      "ذخیره آزمون انجام نشد. کلید پایدار تکراری است.",
+    );
+  return placementFieldFailure(
+    {
+      key: "کلید پایدار باید یکتا باشد.",
+      slug: "نامک باید یکتا باشد.",
+    },
+    "ذخیره آزمون انجام نشد. کلید پایدار یا نامک تکراری است.",
+  );
+}
+
+function placementTestFailure(error: unknown): CatalogActionState {
+  if (error instanceof z.ZodError)
+    return placementValidationFailure(error, "test");
+  if (error instanceof LevelRuleParseError)
+    return placementFieldFailure({ levelRules: error.message });
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2002"
+  )
+    return duplicatePlacementFailure(error);
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2003"
+  )
+    return placementFieldFailure({
+      levelRules:
+        "یکی از دوره‌های پیشنهادی دیگر در دسترس نیست؛ شناسه‌ها را به‌روزرسانی کنید.",
+    });
+  if (error instanceof ConflictError)
+    return fail(
+      `${error.message} تغییرات محلی و نسخهٔ بازیابی شما حفظ شده است.`,
+    );
+  if (error instanceof ValidationError)
+    return placementFieldFailure({ levelRules: error.message }, error.message);
+  return fail(actionErrorMessage(error, "ذخیره آزمون انجام نشد."));
+}
+
+function placementQuestionFailure(error: unknown): CatalogActionState {
+  if (error instanceof z.ZodError)
+    return placementValidationFailure(error, "question");
+  if (error instanceof ConflictError) return fail(error.message);
+  if (error instanceof ValidationError)
+    return placementQuestionFieldFailure({ mediaId: error.message });
+  return fail(actionErrorMessage(error, "ذخیره سؤال انجام نشد."));
+}
+
 export async function savePlacementTestAction(
   _state: CatalogActionState,
   form: FormData,
 ): Promise<CatalogActionState> {
   try {
     const id = String(form.get("id") ?? "");
+    const intent = String(form.get("intent") ?? "save");
+    if (!new Set(["save", "publish"]).has(intent))
+      return fail("عملیات ذخیره آزمون معتبر نیست.");
+    if (intent === "publish" && !id)
+      return fail("ابتدا پیش‌نویس آزمون را ذخیره و سؤال‌ها را اضافه کنید.");
+    const expectedUpdatedAt = String(form.get("updatedAt") ?? "");
+    if (
+      !z
+        .union([z.literal(""), z.string().datetime()])
+        .safeParse(expectedUpdatedAt).success
+    )
+      return fail(
+        "نسخه فرم معتبر نیست. صفحه را تازه‌سازی نکنید؛ اطلاعات بازیابی‌شده حفظ شده است.",
+      );
     const { actor, requestId } = await context(
       id ? "placement_tests.edit" : "placement_tests.create",
     );
+    if (intent === "publish")
+      await requireAdminRoutePermission("placement_tests.publish");
     const input = parseTest(form);
     const prisma = getPrisma();
     const allCourseIds = [
@@ -83,6 +166,22 @@ export async function savePlacementTestAction(
         throw new ValidationError("یک دوره پیشنهادی معتبر نیست.");
     }
     const saved = await prisma.$transaction(async (tx) => {
+      const current = id
+        ? await tx.placementTest.findUnique({
+            where: { id },
+            select: { updatedAt: true },
+          })
+        : null;
+      if (id && !current)
+        throw new ConflictError("آزمون پیدا نشد یا حذف شده است.");
+      if (
+        current &&
+        expectedUpdatedAt &&
+        current.updatedAt.toISOString() !== expectedUpdatedAt
+      )
+        throw new ConflictError(
+          "این آزمون پس از بازشدن فرم توسط شخص دیگری تغییر کرده است.",
+        );
       const data = {
         key: input.key,
         title: input.title,
@@ -148,13 +247,38 @@ export async function savePlacementTestAction(
     });
     revalidatePath("/admin/placement-tests");
     revalidatePath(`/admin/placement-tests/${saved.id}/edit`);
+    if (intent === "publish") {
+      try {
+        const version = await publishPlacementTest(
+          prisma,
+          saved.id,
+          actor.userId,
+          requestId,
+        );
+        revalidatePath("/placement-test");
+        return {
+          ok: true,
+          message: `تغییرات ذخیره و نسخه ${version.versionNumber} منتشر شد.`,
+          savedStatus: "PUBLISHED",
+          savedUpdatedAt: saved.updatedAt.toISOString(),
+        };
+      } catch (error) {
+        const message = actionErrorMessage(error, "انتشار آزمون انجام نشد.");
+        return {
+          ok: false,
+          message: `پیش‌نویس تغییرات ذخیره شد، اما انتشار انجام نشد. ${message}`,
+          savedUpdatedAt: saved.updatedAt.toISOString(),
+        };
+      }
+    }
     return {
       ok: true,
       message: "پیش‌نویس آزمون ذخیره شد.",
       redirectTo: `/admin/placement-tests/${saved.id}/edit`,
+      savedUpdatedAt: saved.updatedAt.toISOString(),
     };
   } catch (error) {
-    return fail(actionErrorMessage(error, "ذخیره آزمون انجام نشد."));
+    return placementTestFailure(error);
   }
 }
 
@@ -331,10 +455,18 @@ export async function savePlacementQuestionAction(
   try {
     const id = String(form.get("id") ?? "");
     const testId = String(form.get("testId"));
+    const expectedUpdatedAt = String(form.get("updatedAt") ?? "");
+    if (
+      !z
+        .union([z.literal(""), z.string().datetime()])
+        .safeParse(expectedUpdatedAt).success
+    )
+      return fail("نسخه فرم سؤال معتبر نیست. اطلاعات شما حفظ شده است.");
     const { actor, requestId } = await context("placement_tests.edit");
     const input = placementQuestionInputSchema.parse({
       prompt: form.get("prompt"),
       supportingText: form.get("supportingText"),
+      mediaId: form.get("mediaId"),
       skillCategoryId: form.get("skillCategoryId"),
       difficulty: form.get("difficulty"),
       scoreWeight: form.get("scoreWeight"),
@@ -348,9 +480,31 @@ export async function savePlacementQuestionAction(
       });
       if (test.status === "ARCHIVED")
         throw new ConflictError("آزمون آرشیوشده قابل ویرایش نیست.");
-      const sortOrder = id
-        ? (await tx.placementQuestion.findUniqueOrThrow({ where: { id } }))
-            .sortOrder
+      if (input.mediaId) {
+        const media = await tx.mediaAsset.findUnique({
+          where: { id: input.mediaId },
+          select: { status: true },
+        });
+        if (!media || media.status === "ARCHIVED")
+          throw new ValidationError(
+            "رسانه انتخاب‌شده دیگر در دسترس نیست؛ رسانه دیگری انتخاب کنید.",
+          );
+      }
+      const currentQuestion = id
+        ? await tx.placementQuestion.findUniqueOrThrow({
+            where: { id, testId },
+          })
+        : null;
+      if (
+        currentQuestion &&
+        expectedUpdatedAt &&
+        currentQuestion.updatedAt.toISOString() !== expectedUpdatedAt
+      )
+        throw new ConflictError(
+          "این سؤال پس از بازشدن فرم تغییر کرده است. تغییرات محلی شما حفظ شده است.",
+        );
+      const sortOrder = currentQuestion
+        ? currentQuestion.sortOrder
         : ((
             await tx.placementQuestion.aggregate({
               where: { testId },
@@ -361,6 +515,7 @@ export async function savePlacementQuestionAction(
         testId,
         prompt: input.prompt,
         supportingText: input.supportingText,
+        mediaId: input.mediaId,
         skillCategoryId: input.skillCategoryId,
         difficulty: input.difficulty,
         scoreWeight: input.scoreWeight,
@@ -413,7 +568,7 @@ export async function savePlacementQuestionAction(
       redirectTo: `/admin/placement-tests/${testId}/questions/${saved.id}/edit`,
     };
   } catch (error) {
-    return fail(actionErrorMessage(error, "ذخیره سؤال انجام نشد."));
+    return placementQuestionFailure(error);
   }
 }
 

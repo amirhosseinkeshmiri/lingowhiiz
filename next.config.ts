@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+import { mediaServerActionBodySizeLimit } from "./src/config/media-upload";
+
 export function buildSecurityHeaders(nodeEnvironment = process.env.NODE_ENV) {
   const production = nodeEnvironment === "production";
   const policy = [
@@ -53,6 +55,13 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   typescript: {
     tsconfigPath: "tsconfig.build.json",
+  },
+  experimental: {
+    serverActions: {
+      bodySizeLimit: mediaServerActionBodySizeLimit(
+        process.env.MEDIA_MAX_FILE_SIZE_BYTES,
+      ),
+    },
   },
   async headers() {
     return [

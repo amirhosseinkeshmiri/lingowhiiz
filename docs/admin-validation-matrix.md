@@ -121,7 +121,7 @@ No create-branch administrator route exists.
 | Media  | تزئینی      | `isDecorative`     | boolean      | checkbox                   | if false alt nonempty                                                                   | Boolean                                                                | Changes accessible rendering/publish eligibility | MV, MA, PS |
 | Media  | حذف         | `id`               | UUID command | no input                   | UI only if counted refs=0; action rechecks listed refs; FK Restrict remains final guard | relations Restrict                                                     | Deletes storage then DB; permission media.delete | MA, PS     |
 
-`MEDIA_STORAGE_PROVIDER=disabled` fails closed in production. Local storage is development-only. SVG/GIF are rejected. Current delete reference count does not include placement-question relations in its explicit `_count`; the DB restrict relation still prevents deletion but the fallback error is generic (Medium UX mismatch).
+`MEDIA_MAX_FILE_SIZE_BYTES` is the single domain/UI ceiling (default 20,000,000; accepted 1,024–50,000,000 bytes). Next Server Action transport uses that value plus 65,536 bytes multipart overhead. The full file is buffered, so the ceiling remains finite. `MEDIA_STORAGE_PROVIDER=disabled` fails closed in production and is shown before entry; local storage is development-only. SVG/GIF are rejected. Delete eligibility counts Course, Instructor, Branch, gallery, placement-question and immutable placement-version references before storage deletion; DB `Restrict` remains the final guard.
 
 ## Placement test, question, review
 
@@ -144,6 +144,7 @@ No create-branch administrator route exists.
 | Test           | عنوان/توضیح SEO                      | `seoTitle`, `seoDescription` | strings/null | no           | max180/max320                                                                          | matching varchar                                              | metadata                                | PV, PA, PS     |
 | Question       | پرسش                                 | `prompt`                     | string       | yes          | trim 2–10,000                                                                          | text                                                          | Learner/public attempt                  |
 | Question       | متن پشتیبان                          | `supportingText`             | string/null  | no           | max10,000                                                                              | text                                                          | Learner/public attempt                  | PV, PA, PS     |
+| Question       | رسانه سؤال                           | `mediaId`                    | UUID/null    | no           | existing and non-archived on save; READY required at publication                       | Media FK restrict                                             | Learner/public attempt                  | PV, PA, PP, PS |
 | Question       | مهارت                                | `skillCategoryId`            | UUID         | yes          | UUID; existing; active required at publication                                         | FK restrict                                                   | Skill result                            | PV, PA, PP, PS |
 | Question       | دشواری                               | `difficulty`                 | enum         | yes          | six exact values                                                                       | enum                                                          | Admin/result context                    | PV, PA, PS     |
 | Question       | امتیاز                               | `scoreWeight`                | int          | yes          | integer 1–10,000                                                                       | Int                                                           | Scoring/private                         | PV, PA, PP, PS |
@@ -154,6 +155,8 @@ No create-branch administrator route exists.
 | Attempt review | یادداشت داخلی                        | `content`                    | string       | yes          | trim 2–4,000                                                                           | `varchar(4000)`, FK author/attempt restrict                   | Private staff-only; audit logged        | PA, PS         |
 
 Published placement data is an immutable `PlacementTestVersion` snapshot. Publication requires ≥1 active question, positive total score, valid four-option/one-correct questions, active skills, READY media, complete contiguous non-overlapping level coverage from 0 to maximum score, and published recommendation courses.
+
+Course/test/question/media authoring uses record-scoped, versioned `sessionStorage` recovery with a 750 ms debounce. It stores strings, repeated choices and file names only—not File bytes, credentials, record IDs or optimistic version fields. Failed submissions reapply submitted values; only confirmed success or explicit discard clears recovery. Placement tests and questions compare `updatedAt`; a partial save followed by publication failure returns the new version token so retry does not create a false conflict.
 
 ## Contact administration
 
@@ -230,27 +233,28 @@ No current administrator-editable form exists. `/admin/roles` is read-only (`src
 
 ## Generic error inventory
 
-| File/form                                                                       | Trigger                             | User diagnosability                                                                                                             |
-| ------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `src/server/errors/action-error.ts`; course, branch, category, media, placement | any `ZodError`                      | Generic «مقادیر فرم کامل یا معتبر نیستند»; underlying issue hidden. Publication/domain `ValidationError`s remain specific.      |
-| `src/features/content/application/actions.ts`; Blog/FAQ/Testimonial             | any `ZodError`                      | Same generic error; P2002 slug is specifically Persian.                                                                         |
-| `src/features/catalog/application/actions.ts`; Instructor                       | formerly any Zod error              | Fixed: bounded summary plus Persian field errors, retained values, focus, `aria-invalid/describedby`; P2002 slug mapped safely. |
-| Course schedule / placement level line parsers                                  | malformed line throws plain `Error` | Falls back to generic “ذخیره ... انجام نشد”; exact line message is currently lost (Medium UX).                                  |
-| Contact admin                                                                   | hidden/unexpected error             | generic «انجام عملیات ممکن نشد»; validation/workflow AppErrors are exposed as controlled Persian.                               |
+| File/form                                                                     | Trigger                              | User diagnosability                                                                                                                     |
+| ----------------------------------------------------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Course, media upload, placement test/question                                 | Zod/domain/relation/conflict failure | Persian field summary and associated errors; submitted values and recovery remain. Duplicate key/slug and stale conflicts are explicit. |
+| `src/server/errors/action-error.ts`; branch, category and legacy shared forms | any unmapped `ZodError`              | Generic «مقادیر فرم کامل یا معتبر نیستند» may remain; controlled domain `ValidationError`s are specific.                                |
+| `src/features/content/application/actions.ts`; Blog/FAQ/Testimonial           | any `ZodError`                       | Same generic error; P2002 slug is specifically Persian.                                                                                 |
+| `src/features/catalog/application/actions.ts`; Instructor                     | formerly any Zod error               | Fixed: bounded summary plus Persian field errors, retained values, focus, `aria-invalid/describedby`; P2002 slug mapped safely.         |
+| Course schedule / placement level line parsers                                | malformed line                       | Course schedule errors map to the schedule group; placement level parser names the invalid line and required numeric format.            |
+| Contact admin                                                                 | hidden/unexpected error              | generic «انجام عملیات ممکن نشد»; validation/workflow AppErrors are exposed as controlled Persian.                                       |
 
 ## Application / database mismatch audit
 
-| Severity     | Finding                                                                                                                   | Disposition                                                        |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| High (fixed) | Course syllabus validator allowed 500 characters while `CourseSyllabusItem.title` is `varchar(200)`.                      | Application maximum aligned to 200; no DB change.                  |
-| High (fixed) | Course-category shared slug allowed 140 while DB is `varchar(120)`.                                                       | Added category-specific max120; no DB change.                      |
-| Medium       | Digit strings for money have no signed-BigInt upper bound; DB can reject extreme values.                                  | Documented; no arbitrary product cap invented.                     |
-| Medium       | Media delete pre-count omits placement media references, although DB FK Restrict prevents deletion.                       | Integrity remains safe; error may be generic.                      |
-| Medium       | Malformed schedule/level-rule parser errors become fallback generic messages.                                             | Documented; instructor-only UX was the evidenced immediate defect. |
-| Medium       | Placement `datetime-local` contains no timezone while server coercion creates timestamptz.                                | Documented; no behavior changed.                                   |
-| Low          | Branch phone has only max32 despite “verified” UI wording; DB permits the same.                                           | Documentation states no format enforcement.                        |
-| Low          | Optional PostgreSQL Int fields rely on DB integer range where app has no max.                                             | Documented; normal values safe.                                    |
-| Low          | Course/gallery/instructor UUID arrays are not explicitly deduplicated; compound PK can reject crafted duplicate FormData. | Normal checkbox UI cannot emit duplicate IDs.                      |
+| Severity     | Finding                                                                                                                   | Disposition                                                                                  |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| High (fixed) | Course syllabus validator allowed 500 characters while `CourseSyllabusItem.title` is `varchar(200)`.                      | Application maximum aligned to 200; no DB change.                                            |
+| High (fixed) | Course-category shared slug allowed 140 while DB is `varchar(120)`.                                                       | Added category-specific max120; no DB change.                                                |
+| Medium       | Digit strings for money have no signed-BigInt upper bound; DB can reject extreme values.                                  | Documented; no arbitrary product cap invented.                                               |
+| High (fixed) | Media delete pre-count omitted placement media references, risking storage deletion before a DB Restrict failure.         | Both live-question and immutable-version references are now counted before storage deletion. |
+| Medium       | Course schedule group errors identify the group rather than every invalid row/control.                                    | Summary links to the first schedule; entered rows remain recoverable.                        |
+| Medium       | Placement `datetime-local` contains no timezone while server coercion creates timestamptz.                                | Documented; no behavior changed.                                                             |
+| Low          | Branch phone has only max32 despite “verified” UI wording; DB permits the same.                                           | Documentation states no format enforcement.                                                  |
+| Low          | Optional PostgreSQL Int fields rely on DB integer range where app has no max.                                             | Documented; normal values safe.                                                              |
+| Low          | Course/gallery/instructor UUID arrays are not explicitly deduplicated; compound PK can reject crafted duplicate FormData. | Normal checkbox UI cannot emit duplicate IDs.                                                |
 
 ## Safe examples and invalid patterns
 

@@ -1,14 +1,19 @@
+import Image from "next/image";
+
 import { Checkbox, Input, Textarea } from "@/components/ui";
+import { getEnvironment } from "@/config/env";
+import { formatMediaMegabytes } from "@/config/media-upload";
 import { requireAdminRoutePermission } from "@/features/authorization/application/guards";
 import {
   deleteMediaAction,
   updateMediaAction,
-  uploadMediaAction,
 } from "@/features/media/application/actions";
+import { MediaUploadForm } from "@/features/media/presentation/media-upload-form";
 import { ActionForm } from "@/features/catalog/presentation/action-form";
 import { getPrisma } from "@/server/database/prisma";
 export default async function MediaPage() {
   const context = await requireAdminRoutePermission("media.view");
+  const mediaEnvironment = getEnvironment().media;
   const media = await getPrisma().mediaAsset.findMany({
     orderBy: { createdAt: "desc" },
     take: 100,
@@ -19,6 +24,8 @@ export default async function MediaPage() {
           instructorProfiles: true,
           branchCovers: true,
           galleryItems: true,
+          placementQuestions: true,
+          placementVersionQuestions: true,
         },
       },
     },
@@ -36,22 +43,12 @@ export default async function MediaPage() {
         </div>
       </header>
       {context.permissions.has("media.upload") ? (
-        <ActionForm action={uploadMediaAction} className="catalog-media-upload">
-          <h2>بارگذاری تصویر</h2>
-          <Input
-            label="فایل JPEG، PNG یا WebP"
-            name="file"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            required
-          />
-          <Input label="متن جایگزین" name="altText" maxLength={320} />
-          <Textarea label="توضیح تصویر" name="caption" maxLength={500} />
-          <Checkbox label="تصویر صرفاً تزئینی است" name="isDecorative" />
-          <button className="ui-button ui-button--primary ui-button--medium">
-            بارگذاری امن
-          </button>
-        </ActionForm>
+        <MediaUploadForm
+          enabled={mediaEnvironment.provider !== "disabled"}
+          maximumMegabytes={formatMediaMegabytes(
+            mediaEnvironment.maxFileSizeBytes,
+          )}
+        />
       ) : null}
       <div className="catalog-media-grid">
         {media.map((asset) => {
@@ -127,4 +124,3 @@ export default async function MediaPage() {
     </section>
   );
 }
-import Image from "next/image";

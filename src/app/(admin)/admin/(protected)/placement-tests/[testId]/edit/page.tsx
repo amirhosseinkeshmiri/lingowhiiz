@@ -45,7 +45,11 @@ export default async function EditPlacementTestPage({
           </Link>
         </div>
       </header>
-      <PlacementTestEditor test={test} courses={courses} />
+      <PlacementTestEditor
+        test={test}
+        courses={courses}
+        canPublish={actor.permissions.has("placement_tests.publish")}
+      />
       <section className="catalog-editor__section">
         <h2>نسخه‌ها</h2>
         {test.versions.length ? (
@@ -68,13 +72,6 @@ export default async function EditPlacementTestPage({
           className="placement-inline-form"
         >
           <input type="hidden" name="testId" value={test.id} />
-          <button
-            className="ui-button ui-button--secondary ui-button--medium"
-            name="intent"
-            value="publish"
-          >
-            انتشار نسخه جدید
-          </button>
           {test.status === "PUBLISHED" ? (
             <button
               className="ui-button ui-button--outline ui-button--medium"

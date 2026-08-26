@@ -35,6 +35,15 @@ describe("media policy", () => {
       validateImageFile(pngFile("image/png", 2_000), 1_000),
     ).rejects.toThrow();
   });
+  it("accepts an image above the former 5 MB ceiling when the configured safety limit allows it", async () => {
+    const image = pngFile("image/png", 6_000_001);
+    const validated = await validateImageFile(image, 20_000_000);
+    expect(validated.mimeType).toBe("image/png");
+    expect(validated.bytes.byteLength).toBe(6_000_001);
+    await expect(validateImageFile(image, 6_000_000)).rejects.toThrow(
+      "حجم تصویر بیش از سقف ۶ مگابایت است.",
+    );
+  });
   it("requires alt text unless explicitly decorative", () => {
     expect(
       mediaMetadataSchema.safeParse({
