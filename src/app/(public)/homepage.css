@@ -151,19 +151,20 @@
   inset-block: 0;
   inset-inline-start: 0;
   display: flex;
-  inline-size: min(50%, 36rem);
+  inline-size: min(53%, 40rem);
   align-items: center;
   padding: clamp(var(--space-8), 4vw, var(--space-12));
   animation: home-rise var(--duration-emphasized) var(--ease-enter) both;
 }
 
 .home-hero h1 {
-  max-inline-size: 13ch;
+  max-inline-size: none;
   margin: 0;
   color: var(--color-primary-strong);
-  font-size: clamp(2.25rem, 3.6vw, 3.25rem);
-  line-height: 1.45;
-  letter-spacing: -0.025em;
+  font-size: clamp(2.5rem, 4vw, 3.5rem);
+  font-weight: var(--font-weight-display);
+  line-height: 1.35;
+  letter-spacing: normal;
   text-wrap: balance;
 }
 
@@ -172,7 +173,7 @@
 .home-quick-actions {
   position: relative;
   z-index: 3;
-  margin-block-start: calc(var(--space-12) * -1);
+  margin-block-start: 0;
 }
 
 .home-quick-actions__grid {
@@ -210,13 +211,14 @@
   background: var(--color-secondary-soft);
   color: var(--color-secondary-strong);
   font-size: var(--text-caption);
-  font-weight: 900;
+  font-weight: 800;
 }
 
 .home-quick-card h3 {
   margin-block-end: var(--space-2);
   color: var(--color-primary-strong);
   font-size: var(--text-h5);
+  font-weight: var(--font-weight-bold);
 }
 
 .home-quick-card p {
@@ -229,7 +231,7 @@
 .home-quick-card a {
   color: var(--color-primary);
   font-size: var(--text-small);
-  font-weight: 800;
+  font-weight: var(--font-weight-semibold);
   text-decoration: none;
 }
 
@@ -1001,11 +1003,29 @@
   .home-quick-card + .home-quick-card {
     border-inline-start: var(--border-thin) solid var(--color-border);
   }
+
+  .home-quick-card {
+    padding: clamp(var(--space-5), 1.6vw, var(--space-6));
+  }
+}
+
+@media (min-width: 45rem) {
+  .home-hero {
+    padding-block: clamp(var(--space-3), 2dvh, var(--space-5));
+  }
+
+  .home-hero__stage {
+    min-block-size: clamp(28rem, calc(100dvh - 17rem), 34rem);
+  }
+
+  .home-hero__image {
+    object-position: center 68%;
+  }
 }
 
 @media (max-width: 63.99rem) {
   .home-hero__stage {
-    min-block-size: clamp(32rem, 64vw, 36rem);
+    min-block-size: clamp(29rem, calc(100dvh - 20rem), 32rem);
   }
 
   .home-hero__content {
@@ -1014,7 +1034,7 @@
   }
 
   .home-hero h1 {
-    font-size: clamp(2.1rem, 4.7vw, 3rem);
+    font-size: clamp(2.25rem, 4.5vw, 3rem);
   }
 
   .home-experience-card__content {

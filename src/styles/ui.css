@@ -39,7 +39,7 @@
   cursor: pointer;
   padding-inline: var(--space-4);
   font: inherit;
-  font-weight: 700;
+  font-weight: var(--font-weight-semibold);
   line-height: 1.2;
   text-decoration: none;
   transition:
@@ -148,7 +148,7 @@
 .ui-legend {
   color: var(--color-text-primary);
   font-size: var(--text-small);
-  font-weight: 700;
+  font-weight: var(--font-weight-semibold);
 }
 
 .ui-required {

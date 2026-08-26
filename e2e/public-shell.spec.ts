@@ -55,8 +55,8 @@ test("renders an accessible RTL shell without overflow", async ({ page }) => {
     await logo.evaluate((image) => (image as HTMLImageElement).naturalWidth),
   ).toBeGreaterThan(0);
   const logoBox = await logo.boundingBox();
-  expect(logoBox?.width).toBe(60);
-  expect(logoBox?.height).toBe(60);
+  expect(logoBox?.width).toBe(68);
+  expect(logoBox?.height).toBe(68);
   expect((await page.getByRole("banner").boundingBox())?.height).toBeLessThan(
     100,
   );

@@ -1,9 +1,18 @@
 import type { Metadata, Viewport } from "next";
+import { Vazirmatn } from "next/font/google";
 
 import { fa } from "@/i18n/fa/common";
 import { officialBrand } from "@/config/brand";
 
 import "./globals.css";
+
+const vazirmatn = Vazirmatn({
+  weight: "variable",
+  subsets: ["arabic", "latin"],
+  display: "swap",
+  variable: "--font-vazirmatn",
+  preload: true,
+});
 
 export const metadata: Metadata = {
   title: {
@@ -35,7 +44,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="fa" dir="rtl">
+    <html lang="fa" dir="rtl" className={vazirmatn.variable}>
       <body>
         <nav aria-label="دسترسی سریع">
           <a className="skip-link" href="#main-content">

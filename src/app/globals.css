@@ -12,6 +12,8 @@ html {
   background: var(--color-background);
   color: var(--color-text-primary);
   font-family: var(--font-sans);
+  font-synthesis: none;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-body);
   text-rendering: optimizeLegibility;
   -webkit-text-size-adjust: 100%;
@@ -95,6 +97,20 @@ h4,
 h5,
 p {
   margin-block-start: 0;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+.text-display,
+.text-h1,
+.text-h2,
+.text-h3,
+.text-h4,
+.text-h5 {
+  font-weight: var(--font-weight-bold);
 }
 
 h1,

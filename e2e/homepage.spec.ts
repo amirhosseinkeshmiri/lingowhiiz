@@ -7,6 +7,11 @@ test("renders the truthful RTL homepage and core conversion paths", async ({
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("lang", "fa");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  const primaryFont = await page
+    .locator("html")
+    .evaluate((element) => getComputedStyle(element).fontFamily);
+  expect(primaryFont).toContain("Vazirmatn");
+  expect(await page.evaluate(() => document.fonts.status)).toBe("loaded");
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   await expect(
     page.getByRole("heading", {
@@ -119,6 +124,11 @@ test("keeps the Hero copy minimal and the artwork prominent", async ({
   await expect(art.locator("img")).toBeVisible();
   await expect(hero.locator(".home-hero__content > *")).toHaveCount(1);
   await expect(hero.locator("p, a, ul, ol")).toHaveCount(0);
+  expect(
+    await title.evaluate((element) =>
+      Number(getComputedStyle(element).fontWeight),
+    ),
+  ).toBeGreaterThanOrEqual(700);
 
   const artBox = await art.boundingBox();
   const stageBox = await hero.locator(".home-hero__stage").boundingBox();
@@ -127,5 +137,60 @@ test("keeps the Hero copy minimal and the artwork prominent", async ({
   if ((page.viewportSize()?.width ?? 0) < 720) {
     const titleBox = await title.boundingBox();
     expect(titleBox?.y).toBeLessThan(artBox?.y ?? 0);
+  }
+});
+
+test("reveals Quick Actions in the initial desktop viewport", async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== "desktop-1280",
+    "One project covers the explicit viewport-height matrix.",
+  );
+
+  const targets = [
+    { width: 1280, height: 720, minimumVisible: 100 },
+    { width: 1366, height: 768, minimumVisible: 110 },
+    { width: 1440, height: 900, minimumVisible: 170 },
+    { width: 1536, height: 864, minimumVisible: 140 },
+    { width: 1920, height: 1080, minimumVisible: 190 },
+  ];
+
+  for (const target of targets) {
+    await page.setViewportSize(target);
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready);
+
+    const metrics = await page.evaluate(() => {
+      const hero = document
+        .querySelector(".home-hero")
+        ?.getBoundingClientRect();
+      const quickActions = document
+        .querySelector(".home-quick-actions__grid")
+        ?.getBoundingClientRect();
+      return {
+        heroBottom: hero?.bottom ?? Number.POSITIVE_INFINITY,
+        quickActionsVisible: quickActions
+          ? Math.max(
+              0,
+              Math.min(innerHeight, quickActions.bottom) -
+                Math.max(0, quickActions.top),
+            )
+          : 0,
+        overflow:
+          document.documentElement.scrollWidth >
+          document.documentElement.clientWidth,
+      };
+    });
+
+    expect(
+      metrics.heroBottom,
+      `${target.width}x${target.height}`,
+    ).toBeLessThanOrEqual(target.height);
+    expect(
+      metrics.quickActionsVisible,
+      `${target.width}x${target.height}`,
+    ).toBeGreaterThanOrEqual(target.minimumVisible);
+    expect(metrics.overflow, `${target.width}x${target.height}`).toBe(false);
   }
 });
