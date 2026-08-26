@@ -20,24 +20,7 @@ export const homepageSections = [
 ] as const satisfies readonly HomepageSectionId[];
 
 export const hero = {
-  eyebrow: "آکادمی زبان لینگوویز",
-  titleLead: "یادگیری هوشمند زبان،",
-  titleAccent: "با روشی که واقعاً جواب می‌دهد.",
-  description:
-    "یک مسیر روشن و متناسب با هدف شما؛ همراه با مدرس‌های حرفه‌ای و امکان یادگیری آنلاین، حضوری یا خصوصی.",
-  primary: {
-    label: "شروع تعیین سطح",
-    href: publicRoutes.placementTest.href,
-  },
-  secondary: {
-    label: "مشاهدهٔ دوره‌ها",
-    href: publicRoutes.courses.href,
-  },
-  proofPoints: [
-    "مسیر متناسب با هدف",
-    "کلاس آنلاین و حضوری",
-    "بازخورد در طول مسیر",
-  ],
+  title: "آکادمی زبان لینگوویز",
 } as const;
 
 export const quickActions: readonly HomepageCard[] = [

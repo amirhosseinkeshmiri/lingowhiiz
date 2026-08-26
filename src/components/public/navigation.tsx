@@ -29,7 +29,9 @@ function ActiveLink({
   return (
     <Link
       href={href}
-      className={`${className}${active ? "is-active" : ""}`}
+      className={[className, active ? "is-active" : ""]
+        .filter(Boolean)
+        .join(" ")}
       aria-current={active ? "page" : undefined}
       {...(onClick ? { onClick } : {})}
     >
@@ -44,6 +46,23 @@ export function Navigation() {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const header = triggerRef.current?.closest("header");
+    if (!header) return;
+
+    const syncHeaderSurface = () => {
+      header.toggleAttribute("data-scrolled", window.scrollY > 8);
+    };
+
+    syncHeaderSurface();
+    window.addEventListener("scroll", syncHeaderSurface, { passive: true });
+
+    return () => {
+      window.removeEventListener("scroll", syncHeaderSurface);
+      header.removeAttribute("data-scrolled");
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -105,12 +124,6 @@ export function Navigation() {
         <Link className="header-sign-in" href={publicRoutes.login.href}>
           {publicRoutes.login.label}
         </Link>
-        <Link
-          className="ui-button ui-button--secondary ui-button--medium header-placement"
-          href={publicRoutes.placementTest.href}
-        >
-          شروع تعیین سطح
-        </Link>
       </div>
       <button
         ref={triggerRef}
@@ -167,12 +180,6 @@ export function Navigation() {
               </ul>
             </nav>
             <div className="mobile-menu__actions">
-              <ActiveLink
-                className="ui-button ui-button--secondary ui-button--medium"
-                href={publicRoutes.placementTest.href}
-                label="شروع تعیین سطح"
-                onClick={() => setOpen(false)}
-              />
               <ActiveLink
                 className="ui-button ui-button--outline ui-button--medium"
                 href={publicRoutes.login.href}

@@ -55,8 +55,8 @@ test("renders an accessible RTL shell without overflow", async ({ page }) => {
     await logo.evaluate((image) => (image as HTMLImageElement).naturalWidth),
   ).toBeGreaterThan(0);
   const logoBox = await logo.boundingBox();
-  expect(logoBox?.width).toBe(68);
-  expect(logoBox?.height).toBe(68);
+  expect(logoBox?.width).toBe(60);
+  expect(logoBox?.height).toBe(60);
   expect((await page.getByRole("banner").boundingBox())?.height).toBeLessThan(
     100,
   );
@@ -145,7 +145,7 @@ test("mobile menu traps focus, closes with Escape, and restores focus", async ({
   page,
 }) => {
   test.skip(
-    (page.viewportSize()?.width ?? 0) >= 1100,
+    (page.viewportSize()?.width ?? 0) >= 1024,
     "Mobile navigation is hidden at desktop width",
   );
   await page.goto("/blog");
@@ -163,6 +163,15 @@ test("mobile menu traps focus, closes with Escape, and restores focus", async ({
     "aria-current",
     "page",
   );
+  await expect(dialog.getByRole("link", { name: "تعیین سطح" })).toHaveAttribute(
+    "href",
+    "/placement-test",
+  );
+  await expect(dialog.locator(".mobile-menu__actions a")).toHaveCount(1);
+  await expect(dialog.getByRole("link", { name: "ورود" })).toHaveAttribute(
+    "href",
+    "/login",
+  );
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
@@ -172,7 +181,7 @@ test("desktop navigation exposes active route and valid footer links", async ({
   page,
 }) => {
   test.skip(
-    (page.viewportSize()?.width ?? 0) < 1100,
+    (page.viewportSize()?.width ?? 0) < 1024,
     "Desktop navigation is hidden below desktop width",
   );
   await page.goto("/blog");
@@ -181,6 +190,17 @@ test("desktop navigation exposes active route and valid footer links", async ({
     "aria-current",
     "page",
   );
+  await expect(
+    navigation.getByRole("link", { name: "تعیین سطح" }),
+  ).toHaveAttribute("href", "/placement-test");
+  await expect(
+    page.getByRole("banner").getByRole("link", { name: "شروع تعیین سطح" }),
+  ).toHaveCount(0);
+  const navigationCenterOffset = await navigation.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return box.left + box.width / 2 - document.documentElement.clientWidth / 2;
+  });
+  expect(Math.abs(navigationCenterOffset)).toBeLessThanOrEqual(1);
   const footerLinks = await page
     .getByRole("contentinfo")
     .locator("a")

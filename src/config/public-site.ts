@@ -86,6 +86,7 @@ export const publicRoutes = {
 export const primaryNavigation = [
   publicRoutes.home,
   publicRoutes.courses,
+  publicRoutes.placementTest,
   publicRoutes.instructors,
   publicRoutes.branches,
   publicRoutes.blog,

@@ -5,19 +5,15 @@ test("renders the truthful RTL homepage and core conversion paths", async ({
   page,
 }) => {
   await page.goto("/");
-  const main = page.getByRole("main");
   await expect(page.locator("html")).toHaveAttribute("lang", "fa");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   await expect(
-    page.getByText("با روشی که واقعاً جواب می‌دهد.", { exact: true }),
+    page.getByRole("heading", {
+      level: 1,
+      name: "آکادمی زبان لینگوویز",
+    }),
   ).toBeVisible();
-  await expect(
-    main.getByRole("link", { name: "شروع تعیین سطح" }).first(),
-  ).toHaveAttribute("href", "/placement-test");
-  await expect(
-    main.getByRole("link", { name: "مشاهدهٔ دوره‌ها" }).first(),
-  ).toHaveAttribute("href", "/courses");
   await expect(
     page.getByRole("heading", {
       name: "یادگیری وقتی ماندگار می‌شود که برای شما معنا داشته باشد",
@@ -109,21 +105,27 @@ test("is accessible, reduced-motion safe, and free of horizontal overflow", asyn
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
-test("keeps both hero actions visible, distinct, and large enough", async ({
+test("keeps the Hero copy minimal and the artwork prominent", async ({
   page,
 }) => {
   await page.goto("/");
   const hero = page.locator(".home-hero");
-  const primary = hero.getByRole("link", { name: "شروع تعیین سطح" });
-  const secondary = hero.getByRole("link", { name: "مشاهدهٔ دوره‌ها" });
-  for (const action of [primary, secondary]) {
-    const box = await action.boundingBox();
-    expect(box?.height).toBeGreaterThanOrEqual(44);
-    await expect(action).toBeVisible();
-  }
-  const colors = await secondary.evaluate((element) => {
-    const style = getComputedStyle(element);
-    return { color: style.color, background: style.backgroundColor };
+  const title = hero.getByRole("heading", {
+    level: 1,
+    name: "آکادمی زبان لینگوویز",
   });
-  expect(colors.color).not.toBe(colors.background);
+  const art = hero.locator(".home-hero__art");
+  await expect(title).toBeVisible();
+  await expect(art.locator("img")).toBeVisible();
+  await expect(hero.locator(".home-hero__content > *")).toHaveCount(1);
+  await expect(hero.locator("p, a, ul, ol")).toHaveCount(0);
+
+  const artBox = await art.boundingBox();
+  const stageBox = await hero.locator(".home-hero__stage").boundingBox();
+  expect(artBox?.width ?? 0).toBeGreaterThan((stageBox?.width ?? 0) * 0.8);
+
+  if ((page.viewportSize()?.width ?? 0) < 720) {
+    const titleBox = await title.boundingBox();
+    expect(titleBox?.y).toBeLessThan(artBox?.y ?? 0);
+  }
 });

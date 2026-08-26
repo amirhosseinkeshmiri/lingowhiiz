@@ -16,15 +16,13 @@ import {
 describe("homepage content", () => {
   it("uses unique stable sections and official brand content", () => {
     expect(new Set(homepageSections).size).toBe(homepageSections.length);
-    expect(hero.titleAccent).toBe("با روشی که واقعاً جواب می‌دهد.");
+    expect(hero.title).toBe("آکادمی زبان لینگوویز");
     expect(officialBrand.englishName).toBe("Lingowhiiz");
     expect(officialBrand.persianName).toBe("لینگوویز");
   });
 
   it("uses only implemented routes and no placeholders", () => {
     const links = [
-      hero.primary,
-      hero.secondary,
       ...finalActions,
       faqPreview.allQuestions,
       faqPreview.support.link,
