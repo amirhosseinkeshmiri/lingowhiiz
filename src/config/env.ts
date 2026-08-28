@@ -73,6 +73,7 @@ const publicEnvironmentSchema = z
   .object({
     NODE_ENV: nodeEnvironmentSchema,
     APP_URL: appUrlSchema,
+    PUBLIC_BRANCHES_ENABLED: z.enum(["true", "false"]).default("false"),
   })
   .superRefine((value, context) => {
     if (value.NODE_ENV === "production" && value.APP_URL === undefined) {
@@ -97,6 +98,7 @@ const environmentSchema = z
     APP_URL: appUrlSchema,
     LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).optional(),
     APP_VERSION: z.string().trim().min(1).max(100).optional(),
+    PUBLIC_BRANCHES_ENABLED: z.enum(["true", "false"]).default("false"),
     DATABASE_URL: z.string().url().startsWith("postgresql://").optional(),
     DIRECT_URL: z
       .union([z.literal(""), z.string().url().startsWith("postgresql://")])
@@ -134,7 +136,9 @@ const environmentSchema = z
     RATE_LIMIT_URL: z.string().url().optional(),
     RATE_LIMIT_TOKEN: z.string().min(1).optional(),
     TRUST_PROXY: z.enum(["false", "loopback"]).default("false"),
-    MEDIA_STORAGE_PROVIDER: z.enum(["local", "disabled"]).default("local"),
+    MEDIA_STORAGE_PROVIDER: z
+      .enum(["local", "s3", "disabled"])
+      .default("local"),
     MEDIA_LOCAL_DIRECTORY: z
       .string()
       .trim()
@@ -155,6 +159,18 @@ const environmentSchema = z
       .min(MIN_MEDIA_MAX_FILE_SIZE_BYTES)
       .max(MAX_MEDIA_MAX_FILE_SIZE_BYTES)
       .default(DEFAULT_MEDIA_MAX_FILE_SIZE_BYTES),
+    MEDIA_S3_ENDPOINT: z.string().url().optional(),
+    MEDIA_S3_REGION: z.string().trim().min(1).max(100).optional(),
+    MEDIA_S3_BUCKET: z
+      .string()
+      .trim()
+      .min(3)
+      .max(63)
+      .regex(/^[a-z0-9][a-z0-9.-]*[a-z0-9]$/)
+      .optional(),
+    MEDIA_S3_ACCESS_KEY_ID: z.string().trim().min(1).max(512).optional(),
+    MEDIA_S3_SECRET_ACCESS_KEY: z.string().min(1).max(512).optional(),
+    MEDIA_PUBLIC_BASE_URL: z.string().url().optional(),
   })
   .superRefine((value, context) => {
     if (value.NODE_ENV === "production" && value.APP_URL === undefined) {
@@ -216,6 +232,36 @@ const environmentSchema = z
         message: "Local media storage is unavailable in production.",
       });
     }
+    if (value.MEDIA_STORAGE_PROVIDER === "s3") {
+      for (const field of [
+        "MEDIA_S3_ENDPOINT",
+        "MEDIA_S3_REGION",
+        "MEDIA_S3_BUCKET",
+        "MEDIA_S3_ACCESS_KEY_ID",
+        "MEDIA_S3_SECRET_ACCESS_KEY",
+        "MEDIA_PUBLIC_BASE_URL",
+      ] as const) {
+        if (!value[field])
+          context.addIssue({
+            code: "custom",
+            path: [field],
+            message: `${field} is required for S3 media storage.`,
+          });
+      }
+      if (value.NODE_ENV === "production") {
+        for (const field of [
+          "MEDIA_S3_ENDPOINT",
+          "MEDIA_PUBLIC_BASE_URL",
+        ] as const) {
+          if (value[field] && new URL(value[field]).protocol !== "https:")
+            context.addIssue({
+              code: "custom",
+              path: [field],
+              message: `${field} must use HTTPS in production.`,
+            });
+        }
+      }
+    }
   });
 
 export type AppEnvironment = {
@@ -246,15 +292,24 @@ export type AppEnvironment = {
   rateLimit: { provider: "memory" | "shared"; url?: string; token?: string };
   trustProxy: "false" | "loopback";
   media: {
-    provider: "local" | "disabled";
+    provider: "local" | "s3" | "disabled";
     localDirectory: string;
     maxFileSizeBytes: number;
+    s3?: {
+      endpoint: URL;
+      region: string;
+      bucket: string;
+      accessKeyId: string;
+      secretAccessKey: string;
+      publicBaseUrl: URL;
+    };
   };
 };
 
 export type PublicEnvironment = {
   nodeEnv: "development" | "test" | "production";
   appUrl: URL;
+  publicBranchesEnabled: boolean;
 };
 
 export type OperationalEnvironment = {
@@ -280,6 +335,7 @@ export function parsePublicEnvironment(
   return {
     nodeEnv: result.data.NODE_ENV,
     appUrl: new URL(result.data.APP_URL ?? "http://localhost:3000"),
+    publicBranchesEnabled: result.data.PUBLIC_BRANCHES_ENABLED === "true",
   };
 }
 
@@ -331,6 +387,12 @@ export function parseEnvironment(input: NodeJS.ProcessEnv): AppEnvironment {
     MEDIA_STORAGE_PROVIDER,
     MEDIA_LOCAL_DIRECTORY,
     MEDIA_MAX_FILE_SIZE_BYTES,
+    MEDIA_S3_ENDPOINT,
+    MEDIA_S3_REGION,
+    MEDIA_S3_BUCKET,
+    MEDIA_S3_ACCESS_KEY_ID,
+    MEDIA_S3_SECRET_ACCESS_KEY,
+    MEDIA_PUBLIC_BASE_URL,
     NODE_ENV,
   } = result.data;
 
@@ -372,6 +434,18 @@ export function parseEnvironment(input: NodeJS.ProcessEnv): AppEnvironment {
       provider: MEDIA_STORAGE_PROVIDER,
       localDirectory: MEDIA_LOCAL_DIRECTORY,
       maxFileSizeBytes: MEDIA_MAX_FILE_SIZE_BYTES,
+      ...(MEDIA_STORAGE_PROVIDER === "s3"
+        ? {
+            s3: {
+              endpoint: new URL(MEDIA_S3_ENDPOINT!),
+              region: MEDIA_S3_REGION!,
+              bucket: MEDIA_S3_BUCKET!,
+              accessKeyId: MEDIA_S3_ACCESS_KEY_ID!,
+              secretAccessKey: MEDIA_S3_SECRET_ACCESS_KEY!,
+              publicBaseUrl: new URL(MEDIA_PUBLIC_BASE_URL!),
+            },
+          }
+        : {}),
     },
   };
 }

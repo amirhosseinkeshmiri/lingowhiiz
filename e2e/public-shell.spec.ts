@@ -9,7 +9,6 @@ const publicPaths = [
   "/in-person-courses",
   "/instructors",
   "/placement-test",
-  "/branches",
   "/contact",
   "/faq",
   "/blog",
@@ -134,6 +133,7 @@ test("publishes consistent crawl and social metadata", async ({
   expect(sitemap).toContain("http://127.0.0.1:3000/placement-test");
   expect(sitemap).not.toContain("/account");
   expect(sitemap).not.toContain("/admin");
+  expect(sitemap).not.toContain("/branches");
 
   const logo = await request.get("/logo.png");
   expect(logo.status()).toBe(200);
@@ -193,6 +193,7 @@ test("desktop navigation exposes active route and valid footer links", async ({
   await expect(
     navigation.getByRole("link", { name: "تعیین سطح" }),
   ).toHaveAttribute("href", "/placement-test");
+  await expect(navigation.getByRole("link", { name: "شعب" })).toHaveCount(0);
   await expect(
     page.getByRole("banner").getByRole("link", { name: "شروع تعیین سطح" }),
   ).toHaveCount(0);
@@ -208,6 +209,7 @@ test("desktop navigation exposes active route and valid footer links", async ({
   expect(
     footerLinks.every((href) => href?.startsWith("/") && href !== "#"),
   ).toBe(true);
+  expect(footerLinks).not.toContain("/branches");
 });
 
 test("remains usable with reduced motion and 200% zoom", async ({ page }) => {

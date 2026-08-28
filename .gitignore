@@ -20,6 +20,7 @@ blob-report/
 .cache/
 .media-development/
 .media-test/
+.database-development/
 
 # Editors and operating systems
 .DS_Store
@@ -30,4 +31,3 @@ blob-report/
 # TypeScript
 *.tsbuildinfo
 chat.md
-

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   footerGroups,
+  getFooterGroups,
+  getPrimaryNavigation,
   isRouteActive,
   primaryNavigation,
   publicRoutes,
@@ -35,5 +37,22 @@ describe("public site configuration", () => {
     expect(isRouteActive("/courses/example", "/courses")).toBe(true);
     expect(isRouteActive("/courses", "/")).toBe(false);
     expect(isRouteActive("/online-courses", "/courses")).toBe(false);
+  });
+
+  it("hides Branch navigation by default and can restore it centrally", () => {
+    expect(primaryNavigation.map(({ href }) => href)).not.toContain(
+      "/branches",
+    );
+    expect(
+      footerGroups.flatMap(({ links }) => links.map(({ href }) => href)),
+    ).not.toContain("/branches");
+    expect(getPrimaryNavigation(true).map(({ href }) => href)).toContain(
+      "/branches",
+    );
+    expect(
+      getFooterGroups(true).flatMap(({ links }) =>
+        links.map(({ href }) => href),
+      ),
+    ).toContain("/branches");
   });
 });

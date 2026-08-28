@@ -15,6 +15,10 @@ describe("parseEnvironment", () => {
 
     expect(environment.appUrl.href).toBe("http://localhost:3000/");
     expect(environment.logLevel).toBe("debug");
+    expect(environment.media.provider).toBe("local");
+    expect(
+      parsePublicEnvironment({ NODE_ENV: "test" }).publicBranchesEnabled,
+    ).toBe(false);
   });
 
   it("fails closed when APP_URL is missing in production", () => {
@@ -142,4 +146,29 @@ describe("parseEnvironment", () => {
       ).toThrow("Invalid environment configuration: MEDIA_LOCAL_DIRECTORY");
     },
   );
+
+  it("requires a complete S3 contract and accepts a production-safe one", () => {
+    expect(() =>
+      parseEnvironment({ NODE_ENV: "test", MEDIA_STORAGE_PROVIDER: "s3" }),
+    ).toThrow("MEDIA_S3_ENDPOINT");
+
+    const environment = parseEnvironment({
+      NODE_ENV: "production",
+      APP_URL: "https://lingowhiiz.example",
+      DATABASE_URL: "postgresql://localhost/app",
+      OTP_HASH_SECRET: "production-secret-at-least-32-characters",
+      SMS_PROVIDER: "production",
+      MEDIA_STORAGE_PROVIDER: "s3",
+      MEDIA_S3_ENDPOINT: "https://objects.example",
+      MEDIA_S3_REGION: "auto",
+      MEDIA_S3_BUCKET: "lingowhiiz-media",
+      MEDIA_S3_ACCESS_KEY_ID: "access-key",
+      MEDIA_S3_SECRET_ACCESS_KEY: "secret-key",
+      MEDIA_PUBLIC_BASE_URL: "https://media.example/assets",
+    });
+    expect(environment.media.s3).toMatchObject({
+      region: "auto",
+      bucket: "lingowhiiz-media",
+    });
+  });
 });

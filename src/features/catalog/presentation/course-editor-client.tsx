@@ -531,7 +531,7 @@ export function CourseEditorClient({
             dir="ltr"
             error={error("priceMinor")}
             inputMode="numeric"
-            label="شهریه در کوچک‌ترین واحد پول"
+            label="شهریه (برای IRR به ریال)"
             name="priceMinor"
             optional
           />

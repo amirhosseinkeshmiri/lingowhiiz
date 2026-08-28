@@ -83,7 +83,7 @@ export const publicRoutes = {
   },
 } as const satisfies Record<string, PublicRoute>;
 
-export const primaryNavigation = [
+const primaryNavigationWithBranches = [
   publicRoutes.home,
   publicRoutes.courses,
   publicRoutes.placementTest,
@@ -93,7 +93,15 @@ export const primaryNavigation = [
   publicRoutes.contact,
 ] as const;
 
-export const footerGroups = [
+export function getPrimaryNavigation(publicBranchesEnabled = false) {
+  return primaryNavigationWithBranches.filter(
+    (route) => publicBranchesEnabled || route !== publicRoutes.branches,
+  );
+}
+
+export const primaryNavigation = getPrimaryNavigation();
+
+const footerGroupsWithBranches = [
   {
     title: "دوره‌ها",
     links: [
@@ -117,6 +125,17 @@ export const footerGroups = [
     links: [publicRoutes.faq, publicRoutes.contact, publicRoutes.login],
   },
 ] as const;
+
+export function getFooterGroups(publicBranchesEnabled = false) {
+  return footerGroupsWithBranches.map((group) => ({
+    ...group,
+    links: group.links.filter(
+      (route) => publicBranchesEnabled || route !== publicRoutes.branches,
+    ),
+  }));
+}
+
+export const footerGroups = getFooterGroups();
 
 export const announcement = {
   visible: true,

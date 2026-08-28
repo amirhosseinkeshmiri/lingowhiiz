@@ -5,8 +5,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
 import {
+  getPrimaryNavigation,
   isRouteActive,
-  primaryNavigation,
   publicRoutes,
 } from "@/config/public-site";
 
@@ -40,7 +40,11 @@ function ActiveLink({
   );
 }
 
-export function Navigation() {
+export function Navigation({
+  publicBranchesEnabled = false,
+}: {
+  publicBranchesEnabled?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const drawerId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -113,7 +117,7 @@ export function Navigation() {
     <>
       <nav className="desktop-navigation" aria-label="ناوبری اصلی">
         <ul>
-          {primaryNavigation.map((item) => (
+          {getPrimaryNavigation(publicBranchesEnabled).map((item) => (
             <li key={item.href}>
               <ActiveLink href={item.href} label={item.label} />
             </li>
@@ -168,7 +172,7 @@ export function Navigation() {
             </div>
             <nav aria-label="ناوبری موبایل">
               <ul>
-                {primaryNavigation.map((item) => (
+                {getPrimaryNavigation(publicBranchesEnabled).map((item) => (
                   <li key={item.href}>
                     <ActiveLink
                       href={item.href}

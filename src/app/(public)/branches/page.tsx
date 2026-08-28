@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getPublicEnvironment } from "@/config/env";
 import { createPublicMetadata } from "@/config/metadata";
 import { getPublishedBranches } from "@/features/catalog/infrastructure/queries";
 import { cachePublicData } from "@/server/cache/public-data";
@@ -11,6 +13,8 @@ const getCachedPublishedBranches = cachePublicData(
 );
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
+  if (!getPublicEnvironment().publicBranchesEnabled)
+    return { title: "صفحه پیدا نشد", robots: { index: false, follow: false } };
   return createPublicMetadata({
     title: "شعب لینگوویز",
     description: "اطلاعات تأییدشده شعب منتشرشده لینگوویز.",
@@ -18,6 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 export default async function BranchesPage() {
+  if (!getPublicEnvironment().publicBranchesEnabled) notFound();
   const branches = await getCachedPublishedBranches();
   return (
     <div className="catalog-public ui-container">

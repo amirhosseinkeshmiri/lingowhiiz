@@ -18,8 +18,10 @@ test("truthful empty and unknown states remain accessible", async ({
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.goto("/branches");
   await expect(
-    page.getByRole("heading", { name: "اطلاعات شعب هنوز منتشر نشده است" }),
+    page.getByRole("heading", { name: "صفحه پیدا نشد" }),
   ).toBeVisible();
+  expect((await page.request.get("/branches")).status()).toBe(404);
+  expect((await page.request.get("/branches/main-branch")).status()).toBe(404);
 });
 
 test("published catalog records are filterable while drafts stay private", async ({
@@ -34,6 +36,7 @@ test("published catalog records are filterable while drafts stay private", async
   const draftSlug = `e2e-draft-course-${fixtureSuffix}`;
   const publishedSearch = `آنلاین آزمون ${fixtureSuffix}`;
   const draftSearch = `پیش‌نویس آزمون ${fixtureSuffix}`;
+  const branchTitle = `شعبه محرمانه آزمون ${fixtureSuffix}`;
   const category = await prisma.courseCategory.create({
     data: {
       key: categorySlug,
@@ -54,6 +57,18 @@ test("published catalog records are filterable while drafts stay private", async
       expertise: { create: { title: "تخصص آزمون" } },
     },
   });
+  const branch = await prisma.branch.create({
+    data: {
+      key: `e2e-branch-${fixtureSuffix}`,
+      title: branchTitle,
+      slug: `e2e-branch-${fixtureSuffix}`,
+      shortDescription: "شعبه منتشرشده فقط برای آزمون نشت داده",
+      address: "نشانی محرمانه شعبه آزمون",
+      phone: "+982100000000",
+      status: "PUBLISHED",
+      publishedAt: new Date(),
+    },
+  });
   const published = await prisma.course.create({
     data: {
       categoryId: category.id,
@@ -71,6 +86,16 @@ test("published catalog records are filterable while drafts stay private", async
       books: { create: { title: "کتاب آزمون" } },
       instructors: {
         create: { instructorId: instructor.id, isLead: true },
+      },
+      schedules: {
+        create: {
+          branchId: branch.id,
+          startDate: new Date("2026-09-05T00:00:00.000Z"),
+          endDate: new Date("2026-12-05T00:00:00.000Z"),
+          dayOfWeek: 6,
+          startMinutes: 1080,
+          endMinutes: 1170,
+        },
       },
     },
   });
@@ -94,6 +119,7 @@ test("published catalog records are filterable while drafts stay private", async
       page.getByRole("link", { name: published.title }),
     ).toBeVisible();
     await expect(page.getByText(draft.title)).toHaveCount(0);
+    await expect(page.locator('select[name="branch"]')).toHaveCount(0);
     await page.getByRole("link", { name: published.title }).click();
     await expect(page).toHaveTitle(new RegExp(published.title));
     await expect(
@@ -103,6 +129,8 @@ test("published catalog records are filterable while drafts stay private", async
     await expect(
       page.getByRole("link", { name: instructor.displayName }),
     ).toBeVisible();
+    await expect(page.getByText(branchTitle)).toHaveCount(0);
+    await expect(page.getByText("نشانی محرمانه شعبه آزمون")).toHaveCount(0);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     const schemas = await page
       .locator('script[type="application/ld+json"]')
@@ -115,6 +143,7 @@ test("published catalog records are filterable while drafts stay private", async
       parsedSchemas.find((value) => value["@type"] === "Course")?.provider
         ?.logo,
     ).toBe("http://127.0.0.1:3000/logo.png");
+    expect(JSON.stringify(parsedSchemas)).not.toContain(branchTitle);
     expect(
       await page.evaluate(
         () =>
@@ -142,6 +171,7 @@ test("published catalog records are filterable while drafts stay private", async
       where: { id: { in: [published.id, draft.id] } },
     });
     await prisma.instructor.delete({ where: { id: instructor.id } });
+    await prisma.branch.delete({ where: { id: branch.id } });
     await prisma.courseCategory.delete({ where: { id: category.id } });
     await prisma.$disconnect();
   }

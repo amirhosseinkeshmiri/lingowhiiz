@@ -2,8 +2,9 @@ import { readFile } from "node:fs/promises";
 
 import { NextResponse } from "next/server";
 
-import { getEnvironment } from "@/config/env";
+import { getEnvironment, getPublicEnvironment } from "@/config/env";
 import { getAuthorizationContext } from "@/features/authorization/application/context";
+import { hasPublicMediaReference } from "@/features/media/domain/references";
 import { getMediaStorage } from "@/features/media/infrastructure/storage";
 import { getPrisma } from "@/server/database/prisma";
 
@@ -25,13 +26,20 @@ export async function GET(
           instructorProfiles: { where: { status: "PUBLISHED" } },
           branchCovers: { where: { status: "PUBLISHED" } },
           galleryItems: { where: { course: { status: "PUBLISHED" } } },
+          placementQuestions: {
+            where: { test: { status: "PUBLISHED" } },
+          },
+          placementVersionQuestions: true,
         },
       },
     },
   });
   if (!asset || asset.status !== "READY")
     return new NextResponse(null, { status: 404 });
-  const isPublic = Object.values(asset._count).some((count) => count > 0);
+  const isPublic = hasPublicMediaReference(
+    asset._count,
+    getPublicEnvironment().publicBranchesEnabled,
+  );
   if (!isPublic) {
     const authorization = await getAuthorizationContext();
     if (!authorization?.permissions.has("media.view"))

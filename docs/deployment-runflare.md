@@ -52,15 +52,16 @@ No database, OTP, SMS, media, rate-limit, or session secret is required merely t
 
 ### Required before production runtime
 
-| Variable                 | Requirement                                                            | Secret | Accepted/recommended value                                                 |
-| ------------------------ | ---------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------- |
-| `NODE_ENV`               | Required platform mode                                                 | No     | `production`                                                               |
-| `APP_URL`                | Required                                                               | No     | Confirmed public HTTPS origin                                              |
-| `DATABASE_URL`           | Required by full production validation and database-backed domains     | Yes    | Provider-issued `postgresql://...`; preserve required TLS/query parameters |
-| `OTP_HASH_SECRET`        | Required, 32–512 characters with at least 32 non-whitespace characters | Yes    | Generate outside the repository with `openssl rand -base64 48`             |
-| `SMS_PROVIDER`           | Required production-safe selection                                     | No     | Exactly `production`; selects MeliPayamak                                  |
-| `SMS_OTP_ENDPOINT`       | Required when the production SMS domain is exercised                   | Yes    | Newly rotated full MeliPayamak OTP API URL; never commit or log            |
-| `MEDIA_STORAGE_PROVIDER` | Required production-safe selection                                     | No     | Exactly `disabled` until durable storage exists                            |
+| Variable                  | Requirement                                                            | Secret | Accepted/recommended value                                                 |
+| ------------------------- | ---------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------- |
+| `NODE_ENV`                | Required platform mode                                                 | No     | `production`                                                               |
+| `APP_URL`                 | Required                                                               | No     | Confirmed public HTTPS origin                                              |
+| `DATABASE_URL`            | Required by full production validation and database-backed domains     | Yes    | Provider-issued `postgresql://...`; preserve required TLS/query parameters |
+| `OTP_HASH_SECRET`         | Required, 32–512 characters with at least 32 non-whitespace characters | Yes    | Generate outside the repository with `openssl rand -base64 48`             |
+| `SMS_PROVIDER`            | Required production-safe selection                                     | No     | Exactly `production`; selects MeliPayamak                                  |
+| `SMS_OTP_ENDPOINT`        | Required when the production SMS domain is exercised                   | Yes    | Newly rotated full MeliPayamak OTP API URL; never commit or log            |
+| `MEDIA_STORAGE_PROVIDER`  | Required production-safe selection                                     | No     | `s3` for durable object storage, otherwise `disabled`; never `local`       |
+| `PUBLIC_BRANCHES_ENABLED` | Public catalog feature gate                                            | No     | Keep `false` until public Branch launch is approved                        |
 
 The complete application environment is validated lazily when a runtime domain is used. Liveness deliberately reads only non-secret operational logging/version settings, while readiness and database-backed routes exercise database/domain validation. Configure the complete production-safe core set before exposing traffic.
 
@@ -88,6 +89,12 @@ The complete application environment is validated lazily when a runtime domain i
 | `TRUST_PROXY`                 | `false` or `loopback`; keep `false` for Runflare until verified | No     | Forwarded client-address trust                                           |
 | `MEDIA_LOCAL_DIRECTORY`       | `.media-development`; safe relative path only                   | No     | Development-only local media directory; unused when disabled             |
 | `MEDIA_MAX_FILE_SIZE_BYTES`   | `20000000`; integer 1024–50000000                               | No     | Shared UI/domain ceiling; Server Action adds 65536 bytes multipart room  |
+| `MEDIA_S3_ENDPOINT`           | S3-compatible HTTPS endpoint                                    | Yes    | Required when media provider is `s3`                                     |
+| `MEDIA_S3_REGION`             | Provider region/signing scope                                   | No     | Required when media provider is `s3`                                     |
+| `MEDIA_S3_BUCKET`             | Durable media bucket                                            | No     | Required when media provider is `s3`                                     |
+| `MEDIA_S3_ACCESS_KEY_ID`      | Object-storage access key                                       | Yes    | Required when media provider is `s3`                                     |
+| `MEDIA_S3_SECRET_ACCESS_KEY`  | Object-storage secret key                                       | Yes    | Required when media provider is `s3`                                     |
+| `MEDIA_PUBLIC_BASE_URL`       | Exact public bucket/CDN prefix                                  | No     | Required for `s3`; scopes CSP and Next Image                             |
 
 `.env.example` is synchronized with these fields but contains development examples only; never upload it as production configuration verbatim.
 
@@ -173,7 +180,7 @@ npm run start
 
 This is plain `next start`: it runs no migration, seed, bootstrap, or destructive hook. Next reads `PORT` before application initialization and defaults to port 3000. `next start` defaults to `0.0.0.0`; the repository does not require or rely on a `HOSTNAME` environment variable for the managed service. If Runflare supplies `PORT`, preserve it.
 
-Runflare controls the runtime user/privileges and process count; the repository Dockerfile's non-root user is not evidence about the managed service. The application writes no normal log file or temporary file. Development local-media mode can create `.media-development`; production media is disabled and must not rely on container filesystem persistence.
+Runflare controls the runtime user/privileges and process count; the repository Dockerfile's non-root user is not evidence about the managed service. The application writes no normal log file or temporary file. Development local-media mode can create `.media-development`; production media either uses the S3-compatible adapter or remains disabled and never relies on container filesystem persistence.
 
 ## Health and readiness
 
@@ -198,8 +205,8 @@ Without adding a vendor SDK, monitor at minimum process uptime/restarts, deploy 
 ## Authentication, storage and design-system boundaries
 
 - Production must select `SMS_PROVIDER=production` and configure the newly rotated secret `SMS_OTP_ENDPOINT`. This selects MeliPayamak; provider/configuration/response/finalization failures invalidate or avoid a usable challenge and do not fall back to development. Never use development OTP exposure in production, and do not claim production login operational until the owner completes the manual SMS smoke test.
-- Use `MEDIA_STORAGE_PROVIDER=disabled`. Upload/delete and local asset resolution fail closed. Existing pages work without uploads, but production upload is not ready. Never use local container storage for durable media.
-- The current upload action buffers each accepted image in application memory. Keep `MEDIA_MAX_FILE_SIZE_BYTES` finite and confirm any Runflare/upstream request-body limit is at least the configured value plus 65,536 bytes. Larger-scale media should use browser-to-object-storage signed uploads followed by server metadata confirmation; this repository does not yet implement that provider.
+- Use `MEDIA_STORAGE_PROVIDER=s3` only after entering the complete S3-compatible contract and verifying the bucket/CDN mapping. The server signs path-style `PUT`/`DELETE` requests, stores opaque UUID keys, and writes only the configured public prefix to database metadata. If credentials are not ready, use `disabled`; upload/delete fail closed while ordinary Course saves continue to work. Never use local container storage for durable media.
+- The current upload action buffers each accepted image in application memory. Keep `MEDIA_MAX_FILE_SIZE_BYTES` finite and confirm any Runflare/upstream request-body limit is at least the configured value plus 65,536 bytes. A later browser-to-object-storage signed-upload flow may be preferable for larger-scale media.
 - `/design-system` contains no secrets or privileged operational action, has `noindex,nofollow`, and is excluded by robots. It may remain publicly reachable under the current product decision; reassess if internal/sensitive material is added.
 - `/admin` is server-authenticated/RBAC-protected, `noindex`, private/no-store, and has no default administrator, public bootstrap route, or seeded credential.
 
@@ -226,14 +233,14 @@ Recommended order:
 Read-only smoke paths:
 
 ```text
-Public: / /about /courses /instructors /branches /placement-test /contact /blog /faq
+Public: / /about /courses /instructors /placement-test /contact /blog /faq
 Static/SEO: /robots.txt /sitemap.xml /logo.png
 Health: /api/health /api/health/ready
 Auth: /login
 Guards: /account /admin
 ```
 
-Expect public/SEO/assets to resolve, liveness/readiness to reflect process/database health, and unauthenticated account/admin requests to follow their safe login/denial behavior. Check canonical, robots host/sitemap, sitemap records and JSON-LD logo URLs against the configured production origin. Do not mutate data in a smoke check.
+Expect `/branches` to return 404 while `PUBLIC_BRANCHES_ENABLED=false`. Other public/SEO/assets must resolve, liveness/readiness must reflect process/database health, and unauthenticated account/admin requests must follow their safe login/denial behavior. Check canonical, robots host/sitemap, sitemap records and JSON-LD logo URLs against the configured production origin. Do not mutate data in a smoke check.
 
 ## Failure and rollback
 
@@ -245,7 +252,7 @@ Application rollback means redeploying a known-good Git commit. Prisma productio
 
 - Launch blocker until owner verification: the production SMS adapter is implemented, but the originally shared endpoint credential must be rotated, entered as a Runflare secret, and verified with one owner-controlled manual OTP smoke test.
 - Launch blocker until owner completes it: production database/service, required environment, backup, manual migration, domain and TLS must exist and pass smoke checks.
-- High operational: uploads are unavailable without durable storage.
+- High operational: uploads remain unavailable until valid durable S3-compatible storage credentials and public delivery are configured and smoke-tested.
 - High operational: horizontal scaling is unsafe without a shared limiter or explicit risk acceptance.
 - High operational: Runflare proxy behavior and database backup/restore are not yet owner-verified.
 - Medium operational: external monitoring/log-retention policy and purpose-built favicon/touch/OG assets remain unresolved.

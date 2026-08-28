@@ -455,6 +455,7 @@ test("super administrator uses the full responsive shell and logout revokes acce
       await expect(
         dialog.getByRole("link", { name: "نقش‌ها و دسترسی‌ها" }),
       ).toBeVisible();
+      await expect(dialog.getByRole("link", { name: "شعب" })).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(
         page.getByRole("dialog", { name: "فهرست مدیریت" }),
@@ -471,6 +472,9 @@ test("super administrator uses the full responsive shell and logout revokes acce
       ).toBeVisible();
       await expect(
         page.getByRole("link", { name: "نقش‌ها و دسترسی‌ها" }).first(),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: "شعب" }).first(),
       ).toBeVisible();
     }
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);

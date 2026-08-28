@@ -1,10 +1,14 @@
 import Link from "next/link";
 
-import { footerGroups, publicSite } from "@/config/public-site";
+import { getFooterGroups, publicSite } from "@/config/public-site";
 
 import { Brand } from "./brand";
 
-export function PublicFooter() {
+export function PublicFooter({
+  publicBranchesEnabled = false,
+}: {
+  publicBranchesEnabled?: boolean;
+}) {
   return (
     <footer className="public-footer" data-public-background>
       <div className="ui-container public-footer__grid">
@@ -15,7 +19,7 @@ export function PublicFooter() {
           <Brand surface="dark" />
           <p>{publicSite.brandSummary}</p>
         </section>
-        {footerGroups.map((group) => (
+        {getFooterGroups(publicBranchesEnabled).map((group) => (
           <nav aria-labelledby={`footer-${group.title}`} key={group.title}>
             <h2 id={`footer-${group.title}`}>{group.title}</h2>
             <ul>

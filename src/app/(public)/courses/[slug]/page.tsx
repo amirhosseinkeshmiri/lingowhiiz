@@ -84,6 +84,7 @@ export default async function CourseDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  const { publicBranchesEnabled } = getPublicEnvironment();
   const course = await getCachedPublishedCourse(slug);
   if (!course) notFound();
   const price =
@@ -246,7 +247,7 @@ export default async function CourseDetailPage({
                 <time dateTime={item.startDate.toISOString().slice(0, 10)}>
                   {item.startDate.toLocaleDateString("fa-IR")}
                 </time>
-                {item.branch?.status === "PUBLISHED"
+                {publicBranchesEnabled && item.branch?.status === "PUBLISHED"
                   ? ` · ${item.branch.title}`
                   : ""}
               </li>

@@ -22,7 +22,7 @@ const getCachedSitemapRecords = cachePublicData(
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const base = getPublicEnvironment().appUrl;
+  const { appUrl: base, publicBranchesEnabled } = getPublicEnvironment();
   const [courses, instructors, blogPosts] = await getCachedSitemapRecords();
   const staticPaths = [
     "",
@@ -31,7 +31,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/online-courses",
     "/in-person-courses",
     "/instructors",
-    "/branches",
+    ...(publicBranchesEnabled ? ["/branches"] : []),
     "/placement-test",
     "/contact",
     "/faq",

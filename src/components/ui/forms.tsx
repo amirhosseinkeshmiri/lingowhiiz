@@ -1,4 +1,6 @@
-import { useId } from "react";
+"use client";
+
+import { useEffect, useId, useRef, useState } from "react";
 import type {
   InputHTMLAttributes,
   ReactNode,
@@ -101,9 +103,23 @@ export function Textarea({
   optional,
   id,
   className = "",
+  defaultValue,
+  value,
+  onChange,
   ...props
 }: TextareaHTMLAttributes<HTMLTextAreaElement> &
   Omit<FieldFrameProps, "children">) {
+  const [localValue, setLocalValue] = useState(defaultValue ?? "");
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const renderedValue = value ?? localValue;
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea || value !== undefined) return;
+    const adoptNativeValue = () => setLocalValue(textarea.value);
+    const eventTarget = textarea.form ?? textarea;
+    eventTarget.addEventListener("input", adoptNativeValue);
+    return () => eventTarget.removeEventListener("input", adoptNativeValue);
+  }, [value]);
   return (
     <FieldFrame
       id={id}
@@ -115,11 +131,17 @@ export function Textarea({
     >
       {({ id: fieldId, describedBy }) => (
         <textarea
+          ref={textareaRef}
           id={fieldId}
           className={`ui-textarea ${className}`.trim()}
           required={required}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
+          value={renderedValue}
+          onChange={(event) => {
+            if (value === undefined) setLocalValue(event.currentTarget.value);
+            onChange?.(event);
+          }}
           {...props}
         />
       )}

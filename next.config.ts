@@ -2,13 +2,27 @@ import type { NextConfig } from "next";
 
 import { mediaServerActionBodySizeLimit } from "./src/config/media-upload";
 
+function configuredMediaUrl() {
+  if (process.env.MEDIA_STORAGE_PROVIDER !== "s3") return undefined;
+  const value = process.env.MEDIA_PUBLIC_BASE_URL;
+  if (!value) return undefined;
+  try {
+    const url = new URL(value);
+    if (!["http:", "https:"].includes(url.protocol)) return undefined;
+    return url;
+  } catch {
+    return undefined;
+  }
+}
+
 export function buildSecurityHeaders(nodeEnvironment = process.env.NODE_ENV) {
   const production = nodeEnvironment === "production";
+  const mediaUrl = configuredMediaUrl();
   const policy = [
     "default-src 'self'",
     `script-src 'self' 'unsafe-inline'${production ? "" : " 'unsafe-eval'"}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    `img-src 'self' data: blob:${mediaUrl ? ` ${mediaUrl.origin}` : ""}`,
     "font-src 'self' data:",
     `connect-src 'self'${production ? "" : " ws: wss:"}`,
     "media-src 'self'",
@@ -53,6 +67,21 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["127.0.0.1"],
   poweredByHeader: false,
   reactStrictMode: true,
+  images: {
+    remotePatterns: configuredMediaUrl()
+      ? [
+          {
+            protocol: configuredMediaUrl()!.protocol.replace(":", "") as
+              "http" | "https",
+            hostname: configuredMediaUrl()!.hostname,
+            ...(configuredMediaUrl()!.port
+              ? { port: configuredMediaUrl()!.port }
+              : {}),
+            pathname: `${configuredMediaUrl()!.pathname.replace(/\/$/, "")}/**`,
+          },
+        ]
+      : [],
+  },
   typescript: {
     tsconfigPath: "tsconfig.build.json",
   },

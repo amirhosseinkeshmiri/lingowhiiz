@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { Alert, Button, Checkbox, Input, RadioGroup } from "./index";
+import { Alert, Button, Checkbox, Input, RadioGroup, Textarea } from "./index";
 
 describe("Button", () => {
   it("supports variants and activation", () => {
@@ -70,6 +70,32 @@ describe("form controls", () => {
     const radio = screen.getByRole("radio", { name: "فشرده" });
     fireEvent.click(radio);
     expect(radio).toBeChecked();
+  });
+
+  it("preserves edited textarea content across parent rerenders", () => {
+    const { rerender } = render(
+      <Textarea label="دستاوردها" defaultValue="مقدار قدیمی" />,
+    );
+    const textarea = screen.getByRole("textbox", { name: "دستاوردها" });
+    fireEvent.change(textarea, { target: { value: "مقدار جدید" } });
+    rerender(<Textarea label="دستاوردها" defaultValue="مقدار قدیمی" />);
+    expect(textarea).toHaveValue("مقدار جدید");
+  });
+
+  it("adopts content restored directly into the form DOM", () => {
+    render(
+      <form aria-label="فرم دوره">
+        <Textarea label="توضیحات کامل" defaultValue="" />
+      </form>,
+    );
+    const textarea = screen.getByRole("textbox", {
+      name: "توضیحات کامل",
+    }) as HTMLTextAreaElement;
+    textarea.value = "نسخه بازیابی‌شده از مرورگر";
+    screen
+      .getByRole("form", { name: "فرم دوره" })
+      .dispatchEvent(new Event("input", { bubbles: true }));
+    expect(textarea).toHaveValue("نسخه بازیابی‌شده از مرورگر");
   });
 });
 
