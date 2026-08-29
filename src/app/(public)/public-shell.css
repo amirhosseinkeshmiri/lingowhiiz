@@ -68,6 +68,7 @@
 }
 
 .public-brand {
+  position: relative;
   grid-area: brand;
   display: inline-flex;
   min-block-size: 2.75rem;
@@ -75,10 +76,34 @@
   justify-self: start;
   text-decoration: none;
 }
+.public-brand::before {
+  position: absolute;
+  inset: 0.25rem;
+  border: var(--border-thin) solid
+    color-mix(in srgb, var(--color-surface) 72%, transparent);
+  border-radius: var(--radius-circle);
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--color-secondary-subtle) 84%, transparent) 16%,
+    color-mix(in srgb, var(--color-surface) 64%, transparent) 62%,
+    transparent 76%
+  );
+  box-shadow: 0 0.35rem 1rem rgb(8 26 45 / 12%);
+  content: "";
+  pointer-events: none;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard);
+}
 .public-brand:hover {
   text-decoration: none;
 }
+.public-brand:hover::before {
+  box-shadow: 0 0.45rem 1.2rem rgb(8 26 45 / 18%);
+}
 .public-brand__logo {
+  position: relative;
+  z-index: 1;
   inline-size: 4.5rem;
   block-size: 4.5rem;
   flex: 0 0 auto;
@@ -181,21 +206,33 @@
   align-items: center;
   justify-content: center;
   border: var(--border-thin) solid var(--color-primary-border);
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--color-surface) 72%, transparent);
-  color: var(--color-primary);
-  padding-inline: var(--space-3);
-  font-weight: var(--font-weight-semibold);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+  color: var(--color-primary-strong);
+  padding-inline: var(--space-5);
+  box-shadow: 0 0.3rem 0.9rem rgb(8 26 45 / 12%);
+  font-weight: var(--font-weight-bold);
   text-decoration: none;
   white-space: nowrap;
   transition:
     background-color var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard);
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
 }
 .header-sign-in:hover {
   border-color: var(--color-primary);
-  background: var(--color-primary-subtle);
+  background: color-mix(in srgb, var(--color-surface) 97%, transparent);
+  box-shadow: 0 0.45rem 1.1rem rgb(8 26 45 / 16%);
   text-decoration: none;
+  transform: translateY(-1px);
+}
+.header-sign-in:active {
+  box-shadow: var(--shadow-raised);
+  transform: translateY(1px);
+}
+.header-sign-in:focus-visible {
+  outline-offset: 3px;
 }
 
 .mobile-menu-trigger,
@@ -447,6 +484,7 @@
   .public-header,
   .desktop-navigation a,
   .desktop-navigation a::after,
+  .public-brand::before,
   .header-sign-in {
     transition: none;
   }

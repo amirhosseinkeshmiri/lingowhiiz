@@ -1,4 +1,7 @@
 import { getImageProps } from "next/image";
+import Link from "next/link";
+
+import { publicRoutes } from "@/config/public-site";
 
 import { hero } from "../content/homepage-content";
 import { homepageAssets } from "../homepage-assets";
@@ -25,7 +28,23 @@ export function HeroSection() {
     <section className="home-hero" aria-labelledby="home-title">
       <div className="home-hero__stage">
         <div className="home-hero__content">
-          <h1 id="home-title">{hero.title}</h1>
+          <h1 className="home-hero__title" id="home-title">
+            {hero.title}
+          </h1>
+          <div className="home-hero__actions" aria-label="اقدام‌های اصلی">
+            <Link
+              className="ui-button ui-button--primary home-hero__cta home-hero__cta--primary"
+              href={publicRoutes.placementTest.href}
+            >
+              تعیین سطح
+            </Link>
+            <Link
+              className="ui-button ui-button--outline home-hero__cta home-hero__cta--secondary"
+              href={publicRoutes.contact.href}
+            >
+              ارتباط با ما
+            </Link>
+          </div>
         </div>
         <div className="home-hero__art" aria-hidden="true">
           <picture className="home-hero__picture">

@@ -104,6 +104,43 @@ test("renders only official brand names and metadata", async ({ page }) => {
   expect(visibleText).not.toMatch(/Lingowhiz|Lingowiz|لینگوهویز/);
 });
 
+test("keeps the polished homepage hero actions accessible without overflow", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const title = page.getByRole("heading", {
+    level: 1,
+    name: "آکادمی زبان لینگوویز",
+  });
+  await expect(title).toHaveClass(/home-hero__title/);
+  await expect(page.getByRole("link", { name: "تعیین سطح" })).toHaveAttribute(
+    "href",
+    "/placement-test",
+  );
+  await expect(
+    page.getByRole("link", { name: "ارتباط با ما" }),
+  ).toHaveAttribute("href", "/contact");
+  for (const action of await page.locator(".home-hero__actions a").all())
+    expect((await action.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  expect(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    ),
+  ).toBe(false);
+
+  const brand = page.getByRole("banner").getByRole("link", {
+    name: /صفحهٔ اصلی/,
+  });
+  await expect(brand).toHaveAttribute("href", "/");
+  if ((page.viewportSize()?.width ?? 0) >= 1024) {
+    const login = page.getByRole("banner").getByRole("link", { name: "ورود" });
+    await expect(login).toHaveAttribute("href", "/login");
+    expect((await login.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
+});
+
 test("publishes consistent crawl and social metadata", async ({
   page,
   request,
