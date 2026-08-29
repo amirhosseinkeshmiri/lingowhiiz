@@ -3,6 +3,7 @@ export { FinalCta } from "./final-cta";
 export { HeroSection } from "./hero-section";
 export { LearningExperience } from "./learning-experience";
 export { LearningPaths } from "./learning-paths";
+export { LanguagesRail } from "./languages-rail";
 export { PlacementCta } from "./placement-cta";
 export { QuickActions } from "./quick-actions";
 export { TrustSection } from "./trust-section";

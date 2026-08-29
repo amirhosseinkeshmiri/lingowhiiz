@@ -15,7 +15,7 @@ export function Brand({ surface = "light" }: { surface?: "light" | "dark" }) {
         src={officialBrand.logoPath}
         width={500}
         height={500}
-        sizes="68px"
+        sizes="(min-width: 1024px) 80px, 72px"
         loading={surface === "light" ? "eager" : "lazy"}
         alt=""
       />

@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 
 import { officialBrand } from "@/config/brand";
 import { getPublicEnvironment } from "@/config/env";
-import { getPublishedCourseCategories } from "@/features/catalog/infrastructure/queries";
+import {
+  getPublishedCourseCategories,
+  getPublishedCourseLanguages,
+} from "@/features/catalog/infrastructure/queries";
 import {
   getPublishedFaqItems,
   getPublishedTestimonials,
@@ -11,10 +14,10 @@ import {
   FaqPreview,
   FinalCta,
   HeroSection,
+  LanguagesRail,
   LearningExperience,
   LearningPaths,
   PlacementCta,
-  QuickActions,
   TrustSection,
   WhyLingowhiz,
 } from "@/features/homepage/presentation";
@@ -25,6 +28,10 @@ import "./homepage.css";
 const getCachedHomepageCategories = cachePublicData(
   getPublishedCourseCategories,
   "homepage-course-categories",
+);
+const getCachedHomepageLanguages = cachePublicData(
+  getPublishedCourseLanguages,
+  "homepage-course-languages",
 );
 const getCachedHomepageTestimonials = cachePublicData(
   getPublishedTestimonials,
@@ -96,8 +103,9 @@ function JsonLd() {
 }
 
 export default async function Home() {
-  const [categories, testimonials, faqItems] = await Promise.all([
+  const [categories, languages, testimonials, faqItems] = await Promise.all([
     getCachedHomepageCategories(6),
+    getCachedHomepageLanguages(12),
     getCachedHomepageTestimonials(4),
     getCachedHomepageFaqs(),
   ]);
@@ -106,12 +114,12 @@ export default async function Home() {
     <>
       <JsonLd />
       <HeroSection />
-      <QuickActions />
-      <WhyLingowhiz />
+      <LanguagesRail languages={languages} />
       <LearningPaths categories={categories} />
       <LearningExperience />
-      <TrustSection testimonials={testimonials} />
       <PlacementCta />
+      <WhyLingowhiz />
+      <TrustSection testimonials={testimonials} />
       <FaqPreview items={faqItems.slice(0, 5)} />
       <FinalCta />
     </>

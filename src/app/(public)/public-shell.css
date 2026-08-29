@@ -1,4 +1,6 @@
 .public-shell {
+  --public-header-height: 4.5rem;
+  --public-announcement-height: 2.75rem;
   min-block-size: 100vh;
   display: flex;
   flex-direction: column;
@@ -58,7 +60,7 @@
 }
 .public-header__content {
   display: grid;
-  min-block-size: 4.5rem;
+  min-block-size: var(--public-header-height);
   grid-template-areas: "brand trigger";
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -77,10 +79,24 @@
   text-decoration: none;
 }
 .public-brand__logo {
-  inline-size: 4.25rem;
-  block-size: 4.25rem;
+  inline-size: 4.5rem;
+  block-size: 4.5rem;
   flex: 0 0 auto;
   object-fit: contain;
+}
+
+.public-shell:has(.home-hero) .public-header {
+  margin-block-end: calc(var(--public-header-height) * -1);
+}
+
+.public-shell:has(.home-hero) .public-header:not([data-scrolled]) {
+  border-block-end-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.public-shell:has(.home-hero) .public-header:not([data-scrolled])::before {
+  backdrop-filter: none;
 }
 
 .desktop-navigation {
@@ -380,9 +396,16 @@
 }
 
 @media (min-width: 64rem) {
+  .public-shell {
+    --public-header-height: 5rem;
+  }
   .public-header__content {
     grid-template-areas: "brand navigation actions";
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+  .public-brand__logo {
+    inline-size: 5rem;
+    block-size: 5rem;
   }
   .desktop-navigation,
   .header-actions {
@@ -415,5 +438,12 @@
   }
   .mobile-menu {
     animation: none;
+  }
+}
+
+@media (pointer: fine) and (hover: hover) {
+  html.bee-cursor-active,
+  html.bee-cursor-active * {
+    cursor: none !important;
   }
 }

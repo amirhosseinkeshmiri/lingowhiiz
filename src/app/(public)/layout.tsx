@@ -1,5 +1,6 @@
 import {
   AnnouncementBar,
+  BeeCursor,
   FlyingBee,
   PublicFooter,
   PublicHeader,
@@ -19,6 +20,7 @@ export default function PublicLayout({
       <AnnouncementBar />
       <PublicHeader publicBranchesEnabled={publicBranchesEnabled} />
       <FlyingBee />
+      <BeeCursor />
       <main id="main-content" className="public-main" data-public-background>
         {children}
       </main>

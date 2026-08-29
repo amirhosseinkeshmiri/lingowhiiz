@@ -4,8 +4,8 @@ import { hero } from "../content/homepage-content";
 import { homepageAssets } from "../homepage-assets";
 
 export function HeroSection() {
-  const desktopSizes = "(min-width: 1280px) 1240px, 100vw";
-  const mobileSizes = "calc(100vw - 32px)";
+  const desktopSizes = "100vw";
+  const mobileSizes = "100vw";
   const {
     props: { srcSet: desktopSrcSet },
   } = getImageProps({

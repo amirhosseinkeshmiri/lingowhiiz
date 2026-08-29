@@ -154,6 +154,7 @@ export async function getPublicCourses(filters: PublicCourseFilters) {
           OR: [
             { title: { contains: filters.q, mode: "insensitive" } },
             { shortDescription: { contains: filters.q, mode: "insensitive" } },
+            { language: { contains: filters.q, mode: "insensitive" } },
           ],
         }
       : {}),
@@ -229,6 +230,22 @@ export function getPublishedCourseCategories(limit = 6) {
     select: { title: true, slug: true },
     take: Math.min(Math.max(limit, 1), 12),
   });
+}
+
+export async function getPublishedCourseLanguages(limit = 12) {
+  const languages = await getPrisma().course.groupBy({
+    by: ["language"],
+    where: { status: "PUBLISHED", language: { not: null } },
+    orderBy: { language: "asc" },
+    _count: { _all: true },
+    take: Math.min(Math.max(limit, 1), 24),
+  });
+
+  return languages.flatMap((language) =>
+    language.language
+      ? [{ name: language.language, courseCount: language._count._all }]
+      : [],
+  );
 }
 
 export async function getPublishedCourse(slug: string) {

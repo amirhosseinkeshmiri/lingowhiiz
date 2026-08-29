@@ -32,7 +32,50 @@ test("renders the truthful RTL homepage and core conversion paths", async ({
       name: "سطح خودت را بشناس؛ مسیر درست را انتخاب کن",
     }),
   ).toBeVisible();
-  await expect(page.locator('img[alt=""]')).toHaveCount(7);
+  await expect(
+    page.getByRole("heading", { name: "زبان‌های ما" }),
+  ).toBeVisible();
+});
+
+test("uses the refined homepage order and truthful language data", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator(".home-quick-actions")).toHaveCount(0);
+
+  const order = await page.evaluate(() => {
+    const position = (selector: string) =>
+      document.querySelector(selector)?.getBoundingClientRect().top ??
+      Number.POSITIVE_INFINITY;
+    return {
+      hero: position(".home-hero"),
+      languages: position(".home-languages"),
+      learning: position(".home-learning-paths"),
+      experience: position(".home-experience"),
+      placement: position(".home-placement"),
+      why: position(".home-why"),
+      trust: position(".home-trust"),
+      faq: position(".home-faq"),
+      final: position(".home-final"),
+    };
+  });
+  expect(Object.values(order)).toEqual(
+    [...Object.values(order)].sort((first, second) => first - second),
+  );
+
+  const languageCards = page.locator(".home-language-card");
+  if ((await languageCards.count()) > 0) {
+    for (const card of await languageCards.all()) {
+      await expect(card).toHaveAttribute("href", /\/courses\?q=.+/);
+      await expect(card).toContainText("دورهٔ منتشرشده");
+    }
+  } else {
+    await expect(page.locator(".home-languages__empty")).toBeVisible();
+  }
+
+  const announcement = page.getByLabel("اطلاعیه");
+  await expect(announcement).toContainText("مسیر یادگیری");
+  await expect(announcement.locator("a")).toHaveCount(0);
 });
 
 test("uses valid metadata and conservative structured data", async ({
@@ -140,7 +183,7 @@ test("keeps the Hero copy minimal and the artwork prominent", async ({
   }
 });
 
-test("reveals Quick Actions in the initial desktop viewport", async ({
+test("uses a complete first-viewport Hero across the responsive matrix", async ({
   page,
 }, testInfo) => {
   test.skip(
@@ -149,11 +192,16 @@ test("reveals Quick Actions in the initial desktop viewport", async ({
   );
 
   const targets = [
-    { width: 1280, height: 720, minimumVisible: 100 },
-    { width: 1366, height: 768, minimumVisible: 110 },
-    { width: 1440, height: 900, minimumVisible: 170 },
-    { width: 1536, height: 864, minimumVisible: 140 },
-    { width: 1920, height: 1080, minimumVisible: 190 },
+    { width: 320, height: 800 },
+    { width: 375, height: 812 },
+    { width: 390, height: 844 },
+    { width: 414, height: 896 },
+    { width: 768, height: 1024 },
+    { width: 1280, height: 720 },
+    { width: 1366, height: 768 },
+    { width: 1440, height: 900 },
+    { width: 1536, height: 864 },
+    { width: 1920, height: 1080 },
   ];
 
   for (const target of targets) {
@@ -165,32 +213,46 @@ test("reveals Quick Actions in the initial desktop viewport", async ({
       const hero = document
         .querySelector(".home-hero")
         ?.getBoundingClientRect();
-      const quickActions = document
-        .querySelector(".home-quick-actions__grid")
+      const languages = document
+        .querySelector(".home-languages")
+        ?.getBoundingClientRect();
+      const header = document
+        .querySelector(".public-header")
+        ?.getBoundingClientRect();
+      const title = document
+        .querySelector("#home-title")
         ?.getBoundingClientRect();
       return {
+        heroTop: hero?.top ?? Number.POSITIVE_INFINITY,
         heroBottom: hero?.bottom ?? Number.POSITIVE_INFINITY,
-        quickActionsVisible: quickActions
-          ? Math.max(
-              0,
-              Math.min(innerHeight, quickActions.bottom) -
-                Math.max(0, quickActions.top),
-            )
-          : 0,
+        languagesTop: languages?.top ?? Number.POSITIVE_INFINITY,
+        headerBottom: header?.bottom ?? Number.POSITIVE_INFINITY,
+        titleTop: title?.top ?? 0,
         overflow:
           document.documentElement.scrollWidth >
           document.documentElement.clientWidth,
       };
     });
 
-    expect(
-      metrics.heroBottom,
-      `${target.width}x${target.height}`,
-    ).toBeLessThanOrEqual(target.height);
-    expect(
-      metrics.quickActionsVisible,
-      `${target.width}x${target.height}`,
-    ).toBeGreaterThanOrEqual(target.minimumVisible);
+    expect(metrics.heroTop, `${target.width}x${target.height}`).toBeGreaterThan(
+      0,
+    );
+    expect(Math.abs(metrics.heroBottom - target.height)).toBeLessThanOrEqual(2);
+    expect(metrics.languagesTop).toBeGreaterThanOrEqual(metrics.heroBottom - 1);
+    expect(metrics.titleTop).toBeGreaterThanOrEqual(metrics.headerBottom - 1);
     expect(metrics.overflow, `${target.width}x${target.height}`).toBe(false);
   }
+});
+
+test("keeps the homepage header transparent at top and readable after scroll", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const header = page.getByRole("banner");
+  await expect(header).not.toHaveAttribute("data-scrolled", "");
+  await expect(header).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+
+  await page.evaluate(() => window.scrollTo(0, 300));
+  await expect(header).toHaveAttribute("data-scrolled", "");
+  await expect(header).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 });

@@ -23,7 +23,7 @@ export type HomepageExperiencePanel = {
 
 export type HomepageSectionId =
   | "hero"
-  | "quick-actions"
+  | "languages"
   | "why"
   | "learning-paths"
   | "experience"

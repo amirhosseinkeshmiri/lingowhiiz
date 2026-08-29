@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { announcement } from "@/config/public-site";
 
 export function AnnouncementBar() {
@@ -9,9 +7,6 @@ export function AnnouncementBar() {
     <aside className="announcement" aria-label="اطلاعیه">
       <div className="ui-container announcement__content">
         <p>{announcement.text}</p>
-        {announcement.link ? (
-          <Link href={announcement.link.href}>{announcement.link.label}</Link>
-        ) : null}
       </div>
     </aside>
   );

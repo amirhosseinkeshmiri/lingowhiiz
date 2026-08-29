@@ -9,12 +9,12 @@ import type {
 
 export const homepageSections = [
   "hero",
-  "quick-actions",
-  "why",
+  "languages",
   "learning-paths",
   "experience",
-  "trust",
   "placement",
+  "why",
+  "trust",
   "faq",
   "final-cta",
 ] as const satisfies readonly HomepageSectionId[];

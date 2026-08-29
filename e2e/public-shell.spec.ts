@@ -54,8 +54,9 @@ test("renders an accessible RTL shell without overflow", async ({ page }) => {
     await logo.evaluate((image) => (image as HTMLImageElement).naturalWidth),
   ).toBeGreaterThan(0);
   const logoBox = await logo.boundingBox();
-  expect(logoBox?.width).toBe(68);
-  expect(logoBox?.height).toBe(68);
+  const expectedLogoSize = (page.viewportSize()?.width ?? 0) >= 1024 ? 80 : 72;
+  expect(logoBox?.width).toBe(expectedLogoSize);
+  expect(logoBox?.height).toBe(expectedLogoSize);
   expect((await page.getByRole("banner").boundingBox())?.height).toBeLessThan(
     100,
   );
@@ -202,6 +203,22 @@ test("desktop navigation exposes active route and valid footer links", async ({
     return box.left + box.width / 2 - document.documentElement.clientWidth / 2;
   });
   expect(Math.abs(navigationCenterOffset)).toBeLessThanOrEqual(1);
+
+  for (const width of [1024, 1280, 1366, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const offset = await navigation.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return (
+        box.left + box.width / 2 - document.documentElement.clientWidth / 2
+      );
+    });
+    expect(Math.abs(offset), `${width}px`).toBeLessThanOrEqual(1);
+    const brandBox = await page
+      .getByRole("banner")
+      .getByRole("link", { name: /صفحهٔ اصلی/ })
+      .boundingBox();
+    expect(brandBox?.x ?? -1, `${width}px`).toBeGreaterThanOrEqual(0);
+  }
   const footerLinks = await page
     .getByRole("contentinfo")
     .locator("a")

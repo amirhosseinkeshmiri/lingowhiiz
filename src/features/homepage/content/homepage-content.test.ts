@@ -19,6 +19,17 @@ describe("homepage content", () => {
     expect(hero.title).toBe("آکادمی زبان لینگوویز");
     expect(officialBrand.englishName).toBe("Lingowhiiz");
     expect(officialBrand.persianName).toBe("لینگوویز");
+    expect(homepageSections).toEqual([
+      "hero",
+      "languages",
+      "learning-paths",
+      "experience",
+      "placement",
+      "why",
+      "trust",
+      "faq",
+      "final-cta",
+    ]);
   });
 
   it("uses only implemented routes and no placeholders", () => {
