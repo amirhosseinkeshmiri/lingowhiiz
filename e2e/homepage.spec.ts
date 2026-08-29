@@ -175,6 +175,11 @@ test("keeps the Hero copy minimal and the artwork prominent", async ({
 
   const artBox = await art.boundingBox();
   const stageBox = await hero.locator(".home-hero__stage").boundingBox();
+  const viewportWidth = page.viewportSize()?.width ?? 0;
+  expect(stageBox?.x ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(1);
+  expect(Math.abs((stageBox?.width ?? 0) - viewportWidth)).toBeLessThanOrEqual(
+    1,
+  );
   expect(artBox?.width ?? 0).toBeGreaterThan((stageBox?.width ?? 0) * 0.8);
 
   if ((page.viewportSize()?.width ?? 0) < 720) {
@@ -223,6 +228,8 @@ test("uses a complete first-viewport Hero across the responsive matrix", async (
         .querySelector("#home-title")
         ?.getBoundingClientRect();
       return {
+        heroLeft: hero?.left ?? Number.POSITIVE_INFINITY,
+        heroRight: hero?.right ?? Number.NEGATIVE_INFINITY,
         heroTop: hero?.top ?? Number.POSITIVE_INFINITY,
         heroBottom: hero?.bottom ?? Number.POSITIVE_INFINITY,
         languagesTop: languages?.top ?? Number.POSITIVE_INFINITY,
@@ -237,6 +244,14 @@ test("uses a complete first-viewport Hero across the responsive matrix", async (
     expect(metrics.heroTop, `${target.width}x${target.height}`).toBeGreaterThan(
       0,
     );
+    expect(
+      Math.abs(metrics.heroLeft),
+      `${target.width}x${target.height}`,
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(metrics.heroRight - target.width),
+      `${target.width}x${target.height}`,
+    ).toBeLessThanOrEqual(1);
     expect(Math.abs(metrics.heroBottom - target.height)).toBeLessThanOrEqual(2);
     expect(metrics.languagesTop).toBeGreaterThanOrEqual(metrics.heroBottom - 1);
     expect(metrics.titleTop).toBeGreaterThanOrEqual(metrics.headerBottom - 1);

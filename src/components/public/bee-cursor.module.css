@@ -5,7 +5,7 @@
   left: 0;
   display: none;
   inline-size: 1.75rem;
-  block-size: auto;
+  block-size: 1.75rem;
   opacity: 0;
   pointer-events: none;
   user-select: none;
@@ -17,17 +17,27 @@
 }
 
 .image {
-  display: block;
+  position: absolute;
+  inset: 0;
   inline-size: 100%;
-  block-size: auto;
+  block-size: 100%;
   filter: drop-shadow(0 0.1rem 0.12rem rgb(15 23 42 / 16%));
-  transform: translate(-72%, -48%) scale(1);
+  object-fit: contain;
+  transform: translate(-72%, -48%);
   transform-origin: 72% 48%;
-  transition: transform var(--duration-fast) var(--ease-standard);
+  transition: opacity var(--duration-fast) var(--ease-standard);
 }
 
-.cursor[data-pressed="true"] .image {
-  transform: translate(-72%, -48%) scaleX(1.08) scaleY(0.78);
+.pressedImage {
+  opacity: 0;
+}
+
+.cursor[data-pressed="true"] .defaultImage {
+  opacity: 0;
+}
+
+.cursor[data-pressed="true"] .pressedImage {
+  opacity: 1;
 }
 
 @media (pointer: fine) and (hover: hover) {

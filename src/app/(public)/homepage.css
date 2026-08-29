@@ -105,6 +105,7 @@
 /* Hero */
 
 .home-hero {
+  inline-size: 100%;
   overflow: clip;
   min-block-size: calc(100dvh - var(--public-announcement-height));
   padding: 0;
@@ -117,13 +118,9 @@
     var(--color-background);
 }
 
-.home-hero > .ui-container {
-  max-inline-size: none;
-  padding-inline: 0;
-}
-
 .home-hero__stage {
   position: relative;
+  inline-size: 100%;
   min-block-size: calc(100dvh - var(--public-announcement-height));
   overflow: hidden;
   border: 0;
@@ -139,15 +136,16 @@
 }
 
 .home-hero__picture {
-  display: block;
-  inline-size: 100%;
-  block-size: 100%;
+  position: absolute;
+  inset: 0;
 }
 
 .home-hero__image {
   display: block;
   inline-size: 100%;
   block-size: 100%;
+  min-inline-size: 100%;
+  min-block-size: 100%;
   object-fit: cover;
 }
 

@@ -5,14 +5,21 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 import beeImage from "../../../images/bee.png";
+import pressedBeeImage from "../../../images/bee_pressed.png";
 
-import { shouldShowFlyingBee } from "./flying-bee";
 import styles from "./bee-cursor.module.css";
+
+const FOCUS_ROUTE_PATTERN =
+  /^\/(?:login|account)(?:\/|$)|^\/placement-test\/(?:attempts|results|start)(?:\/|$)/;
+
+export function shouldShowBeeCursor(pathname: string) {
+  return !FOCUS_ROUTE_PATTERN.test(pathname);
+}
 
 export function BeeCursor() {
   const pathname = usePathname();
   const cursorRef = useRef<HTMLDivElement>(null);
-  const shouldShow = shouldShowFlyingBee(pathname);
+  const shouldShow = shouldShowBeeCursor(pathname);
 
   useEffect(() => {
     const cursor = cursorRef.current;
@@ -74,6 +81,7 @@ export function BeeCursor() {
     return () => {
       if (animationFrame !== undefined)
         window.cancelAnimationFrame(animationFrame);
+      resetPressedState();
       document.documentElement.classList.remove("bee-cursor-active");
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerdown", handlePointerDown);
@@ -96,8 +104,15 @@ export function BeeCursor() {
       data-testid="bee-cursor"
     >
       <Image
-        className={styles.image}
+        className={`${styles.image} ${styles.defaultImage}`}
         src={beeImage}
+        alt=""
+        sizes="28px"
+        draggable={false}
+      />
+      <Image
+        className={`${styles.image} ${styles.pressedImage}`}
+        src={pressedBeeImage}
         alt=""
         sizes="28px"
         draggable={false}

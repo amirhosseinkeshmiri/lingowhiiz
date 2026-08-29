@@ -16,11 +16,21 @@ test("follows a fine pointer and resets every pressed state", async ({
   await expect(cursor).toHaveAttribute("data-visible", "true");
   await expect(cursor).toHaveCSS("pointer-events", "none");
   await expect(page.locator("html")).toHaveClass(/bee-cursor-active/);
+  const defaultImage = cursor.locator("img").nth(0);
+  const pressedImage = cursor.locator("img").nth(1);
+  await expect(defaultImage).toHaveAttribute("src", /bee\.png/);
+  await expect(pressedImage).toHaveAttribute("src", /bee_pressed\.png/);
+  await expect(defaultImage).toHaveCSS("opacity", "1");
+  await expect(pressedImage).toHaveCSS("opacity", "0");
 
   await page.mouse.down();
   await expect(cursor).toHaveAttribute("data-pressed", "true");
+  await expect(defaultImage).toHaveCSS("opacity", "0");
+  await expect(pressedImage).toHaveCSS("opacity", "1");
   await page.mouse.up();
   await expect(cursor).not.toHaveAttribute("data-pressed", "true");
+  await expect(defaultImage).toHaveCSS("opacity", "1");
+  await expect(pressedImage).toHaveCSS("opacity", "0");
 
   await page.mouse.down();
   await page.evaluate(() => window.dispatchEvent(new Event("blur")));
@@ -34,9 +44,22 @@ test("follows a fine pointer and resets every pressed state", async ({
   await expect(cursor).not.toHaveAttribute("data-pressed", "true");
   await page.mouse.up();
 
+  await page.mouse.move(220, 260);
+  await page.mouse.down();
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      value: true,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+    Reflect.deleteProperty(document, "hidden");
+  });
+  await expect(cursor).not.toHaveAttribute("data-pressed", "true");
+  await page.mouse.up();
+
   await page.getByRole("link", { name: "دربارهٔ ما" }).first().click();
   await expect(page.getByTestId("bee-cursor")).toHaveCount(1);
-  await expect(page.getByTestId("flying-bee")).toHaveCount(1);
+  await expect(page.getByTestId("flying-bee")).toHaveCount(0);
 });
 
 test("does not activate for touch-only input or focused routes", async ({
