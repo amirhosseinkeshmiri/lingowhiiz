@@ -148,6 +148,20 @@
 .desktop-navigation a.is-active {
   color: var(--color-primary);
 }
+.desktop-navigation .reward-nav-link,
+.mobile-menu .reward-nav-link {
+  color: var(--color-primary);
+  font-weight: 800;
+}
+.reward-nav-link::before {
+  margin-inline-end: var(--space-1);
+  color: var(--color-secondary-strong);
+  content: "✦";
+}
+.desktop-navigation .reward-nav-link {
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-secondary) 14%, transparent);
+}
 .desktop-navigation a:hover::after,
 .desktop-navigation a:focus-visible::after,
 .desktop-navigation a.is-active::after {

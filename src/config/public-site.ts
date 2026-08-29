@@ -52,6 +52,12 @@ export const publicRoutes = {
     description: "آزمون‌های تعیین سطح منتشرشده با نتیجه و سابقهٔ خصوصی.",
     navigation: "primary",
   },
+  rewardWheel: {
+    href: "/wheel",
+    label: "گردونه",
+    description: "گردونه جایزه لینگوویز و نتیجه ثبت‌شده هر شرکت‌کننده.",
+    navigation: "primary",
+  },
   branches: {
     href: "/branches",
     label: "شعب",
@@ -87,6 +93,7 @@ const primaryNavigationWithBranches = [
   publicRoutes.home,
   publicRoutes.courses,
   publicRoutes.placementTest,
+  publicRoutes.rewardWheel,
   publicRoutes.instructors,
   publicRoutes.branches,
   publicRoutes.blog,

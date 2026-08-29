@@ -38,4 +38,14 @@ describe("admin navigation", () => {
       ),
     ).toEqual(["/admin/placement-attempts"]);
   });
+  it("requires explicit Reward Wheel access", () => {
+    expect(
+      filterAdminNavigation(new Set(["reward_wheels.view"])).map(
+        ({ href }) => href,
+      ),
+    ).toEqual(["/admin/reward-wheels"]);
+    expect(
+      filterAdminNavigation(new Set([])).map(({ href }) => href),
+    ).not.toContain("/admin/reward-wheels");
+  });
 });

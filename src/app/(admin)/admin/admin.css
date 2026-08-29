@@ -339,6 +339,74 @@
   }
 }
 
+.reward-admin-heading,
+.reward-admin-actions,
+.reward-results-list article,
+.reward-results-list article form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.reward-admin-section {
+  margin-block-start: var(--space-8);
+}
+.reward-admin-list {
+  display: grid;
+  gap: var(--space-4);
+}
+.reward-admin-card,
+.reward-admin-form {
+  display: grid;
+  gap: var(--space-4);
+}
+.reward-admin-card {
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  padding: var(--space-5);
+}
+.reward-admin-grid,
+.reward-result-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-4);
+}
+.reward-result-filters {
+  align-items: end;
+  margin-block-end: var(--space-6);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  padding: var(--space-4);
+}
+.reward-result-filters label {
+  display: grid;
+  gap: var(--space-2);
+  font-weight: 700;
+}
+.reward-result-filters select,
+.reward-result-filters input,
+.reward-results-list select {
+  min-block-size: 2.75rem;
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  padding-inline: var(--space-3);
+  font: inherit;
+}
+.reward-admin-success {
+  color: var(--color-success);
+}
+.reward-admin-error {
+  color: var(--color-danger);
+}
+.reward-results-list {
+  display: grid;
+  gap: var(--space-3);
+}
+
 .catalog-filters {
   display: grid;
   gap: var(--space-3);

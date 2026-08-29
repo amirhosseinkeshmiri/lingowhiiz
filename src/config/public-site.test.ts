@@ -30,6 +30,7 @@ describe("public site configuration", () => {
       ),
     ];
     expect(configured.every((href) => registered.has(href))).toBe(true);
+    expect(primaryNavigation.map(({ href }) => href)).toContain("/wheel");
   });
 
   it("matches nested routes intentionally without activating home globally", () => {

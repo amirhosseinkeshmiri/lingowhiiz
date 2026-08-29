@@ -12,6 +12,7 @@ export type AdminNavigationItem = {
     | "/admin/media"
     | "/admin/placement-tests"
     | "/admin/placement-attempts"
+    | "/admin/reward-wheels"
     | "/admin/contacts"
     | "/admin/content"
     | "/admin/audit-logs"
@@ -55,6 +56,11 @@ export const adminNavigation = [
     label: "بررسی تلاش‌های آزمون",
     href: "/admin/placement-attempts",
     requiredPermissions: ["placement_attempts.view"],
+  },
+  {
+    label: "گردونه",
+    href: "/admin/reward-wheels",
+    requiredPermissions: ["reward_wheels.view"],
   },
   {
     label: "پیام‌ها و درخواست‌ها",

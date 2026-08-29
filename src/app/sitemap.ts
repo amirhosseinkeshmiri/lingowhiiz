@@ -33,6 +33,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/instructors",
     ...(publicBranchesEnabled ? ["/branches"] : []),
     "/placement-test",
+    "/wheel",
     "/contact",
     "/faq",
     "/blog",

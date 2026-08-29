@@ -142,6 +142,25 @@ enum ContactPreferredMethod {
   NO_PREFERENCE
 }
 
+enum RewardSpinPolicy {
+  ONCE_PER_USER
+}
+
+enum RewardPrizeType {
+  DISCOUNT_PERCENT
+  DISCOUNT_FIXED
+  FREE_CONSULTATION
+  CUSTOM
+  NONE
+}
+
+enum RewardFulfillmentStatus {
+  NOT_APPLICABLE
+  AWARDED
+  FULFILLED
+  CANCELLED
+}
+
 model User {
   id                         String                       @id @default(uuid()) @db.Uuid
   phoneNumber                String                       @unique @db.VarChar(16)
@@ -166,9 +185,105 @@ model User {
   contactAssignmentChanges   ContactAssignmentHistory[]   @relation("ContactAssignmentActor")
   previousContactAssignments ContactAssignmentHistory[]   @relation("PreviousContactAssignee")
   newContactAssignments      ContactAssignmentHistory[]   @relation("NewContactAssignee")
+  rewardWheelSpins           RewardWheelSpin[]
 
   @@index([status, createdAt], map: "users_status_created_at_idx")
   @@map("users")
+}
+
+model RewardWheel {
+  id                String               @id @default(uuid()) @db.Uuid
+  internalName      String               @db.VarChar(160)
+  title             String               @db.VarChar(180)
+  slug              String               @unique @db.VarChar(120)
+  publicDescription String               @db.VarChar(500)
+  status            PublicationStatus    @default(DRAFT)
+  isActive          Boolean              @default(false)
+  startsAt          DateTime?            @db.Timestamptz(3)
+  endsAt            DateTime?            @db.Timestamptz(3)
+  spinPolicy        RewardSpinPolicy     @default(ONCE_PER_USER)
+  ctaLabel          String               @default("گردونه را بچرخان") @db.VarChar(80)
+  resultHelpText    String?              @db.VarChar(500)
+  publishedAt       DateTime?            @db.Timestamptz(3)
+  archivedAt        DateTime?            @db.Timestamptz(3)
+  createdAt         DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime             @updatedAt @db.Timestamptz(3)
+  segments          RewardWheelSegment[]
+  spins             RewardWheelSpin[]
+
+  @@index([status, isActive, startsAt, endsAt], map: "reward_wheels_public_state_idx")
+  @@map("reward_wheels")
+}
+
+model RewardPrize {
+  id               String               @id @default(uuid()) @db.Uuid
+  internalName     String               @db.VarChar(160)
+  publicTitle      String               @db.VarChar(120)
+  shortDescription String?              @db.VarChar(500)
+  type             RewardPrizeType
+  isActive         Boolean              @default(true)
+  value            Decimal?             @db.Decimal(14, 2)
+  unit             String?              @db.VarChar(40)
+  stock            Int?
+  expiresAfterDays Int?
+  createdAt        DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime             @updatedAt @db.Timestamptz(3)
+  segments         RewardWheelSegment[]
+  spins            RewardWheelSpin[]
+
+  @@index([isActive, type], map: "reward_prizes_active_type_idx")
+  @@map("reward_prizes")
+}
+
+model RewardWheelSegment {
+  id        String            @id @default(uuid()) @db.Uuid
+  wheelId   String            @db.Uuid
+  prizeId   String            @db.Uuid
+  label     String            @db.VarChar(40)
+  icon      String?           @db.VarChar(12)
+  weight    Decimal           @db.Decimal(12, 4)
+  sortOrder Int
+  isActive  Boolean           @default(true)
+  createdAt DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime          @updatedAt @db.Timestamptz(3)
+  wheel     RewardWheel       @relation(fields: [wheelId], references: [id], onDelete: Cascade)
+  prize     RewardPrize       @relation(fields: [prizeId], references: [id], onDelete: Restrict)
+  spins     RewardWheelSpin[]
+
+  @@unique([wheelId, sortOrder], map: "reward_segments_wheel_sort_key")
+  @@index([wheelId, isActive, sortOrder], map: "reward_segments_wheel_active_sort_idx")
+  @@index([prizeId], map: "reward_segments_prize_id_idx")
+  @@map("reward_wheel_segments")
+}
+
+model RewardWheelSpin {
+  id                       String                  @id @default(uuid()) @db.Uuid
+  userId                   String                  @db.Uuid
+  wheelId                  String                  @db.Uuid
+  segmentId                String                  @db.Uuid
+  prizeId                  String                  @db.Uuid
+  segmentLabelSnapshot     String                  @db.VarChar(40)
+  segmentWeightSnapshot    Decimal                 @db.Decimal(12, 4)
+  prizeTitleSnapshot       String                  @db.VarChar(120)
+  prizeDescriptionSnapshot String?                 @db.VarChar(500)
+  prizeTypeSnapshot        RewardPrizeType
+  prizeValueSnapshot       Decimal?                @db.Decimal(14, 2)
+  prizeUnitSnapshot        String?                 @db.VarChar(40)
+  fulfillmentStatus        RewardFulfillmentStatus
+  spunAt                   DateTime                @default(now()) @db.Timestamptz(3)
+  fulfilledAt              DateTime?               @db.Timestamptz(3)
+  cancelledAt              DateTime?               @db.Timestamptz(3)
+  updatedAt                DateTime                @updatedAt @db.Timestamptz(3)
+  user                     User                    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  wheel                    RewardWheel             @relation(fields: [wheelId], references: [id], onDelete: Restrict)
+  segment                  RewardWheelSegment      @relation(fields: [segmentId], references: [id], onDelete: Restrict)
+  prize                    RewardPrize             @relation(fields: [prizeId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, wheelId], map: "reward_spins_user_wheel_key")
+  @@index([wheelId, spunAt], map: "reward_spins_wheel_spun_at_idx")
+  @@index([prizeId, fulfillmentStatus, spunAt], map: "reward_spins_prize_status_idx")
+  @@index([userId, spunAt], map: "reward_spins_user_spun_at_idx")
+  @@map("reward_wheel_spins")
 }
 
 model UserProfile {

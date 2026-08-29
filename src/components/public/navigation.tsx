@@ -119,7 +119,13 @@ export function Navigation({
         <ul>
           {getPrimaryNavigation(publicBranchesEnabled).map((item) => (
             <li key={item.href}>
-              <ActiveLink href={item.href} label={item.label} />
+              <ActiveLink
+                href={item.href}
+                label={item.label}
+                className={
+                  item === publicRoutes.rewardWheel ? "reward-nav-link" : ""
+                }
+              />
             </li>
           ))}
         </ul>
@@ -177,6 +183,11 @@ export function Navigation({
                     <ActiveLink
                       href={item.href}
                       label={item.label}
+                      className={
+                        item === publicRoutes.rewardWheel
+                          ? "reward-nav-link"
+                          : ""
+                      }
                       onClick={() => setOpen(false)}
                     />
                   </li>

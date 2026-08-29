@@ -9,6 +9,7 @@ const publicPaths = [
   "/in-person-courses",
   "/instructors",
   "/placement-test",
+  "/wheel",
   "/contact",
   "/faq",
   "/blog",
