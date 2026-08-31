@@ -27,7 +27,7 @@ const environment: AppEnvironment = {
   trustProxy: "false",
   media: {
     provider: "disabled",
-    localDirectory: ".media-test",
+    publicBasePath: "/media",
     maxFileSizeBytes: 5_000_000,
   },
 };

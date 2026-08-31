@@ -16,6 +16,18 @@ function pngFile(type = "image/png", size = 24) {
   return file;
 }
 
+function imageFile(bytes: Uint8Array, type: string, name: string) {
+  const arrayBuffer = bytes.buffer.slice(
+    bytes.byteOffset,
+    bytes.byteOffset + bytes.byteLength,
+  ) as ArrayBuffer;
+  const file = new File([arrayBuffer], name, { type });
+  Object.defineProperty(file, "arrayBuffer", {
+    value: async () => arrayBuffer,
+  });
+  return file;
+}
+
 describe("media policy", () => {
   it("sanitizes filenames without retaining paths", () => {
     expect(sanitizeMediaFileName("../../unsafe name.png")).toBe(
@@ -34,6 +46,30 @@ describe("media policy", () => {
     await expect(
       validateImageFile(pngFile("image/png", 2_000), 1_000),
     ).rejects.toThrow();
+  });
+  it("accepts decodable JPEG and WebP signatures", async () => {
+    const jpeg = new Uint8Array(12);
+    jpeg.set([0xff, 0xd8, 0xff, 0xc0, 0, 8, 8, 0, 32, 0, 32], 0);
+    await expect(
+      validateImageFile(imageFile(jpeg, "image/jpeg", "photo.jpeg"), 1_000),
+    ).resolves.toMatchObject({
+      mimeType: "image/jpeg",
+      extension: "jpg",
+      width: 32,
+      height: 32,
+    });
+
+    const webp = new Uint8Array(30);
+    webp.set([...Buffer.from("RIFF"), 0, 0, 0, 0, ...Buffer.from("WEBPVP8X")]);
+    webp.set([31, 0, 0, 31, 0, 0], 24);
+    await expect(
+      validateImageFile(imageFile(webp, "image/webp", "photo.webp"), 1_000),
+    ).resolves.toMatchObject({
+      mimeType: "image/webp",
+      extension: "webp",
+      width: 32,
+      height: 32,
+    });
   });
   it("accepts an image above the former 5 MB ceiling when the configured safety limit allows it", async () => {
     const image = pngFile("image/png", 6_000_001);

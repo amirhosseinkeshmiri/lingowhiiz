@@ -2,11 +2,22 @@ import "server-only";
 
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { Buffer } from "node:buffer";
-import { mkdir, unlink, writeFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import {
+  access,
+  mkdir,
+  rename,
+  stat,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import path from "node:path";
 
 import { getEnvironment } from "@/config/env";
-import { ExternalServiceError } from "@/server/errors/app-error";
+import {
+  ExternalServiceError,
+  ValidationError,
+} from "@/server/errors/app-error";
 
 import type { ValidatedImage } from "../domain/media-policy";
 
@@ -14,53 +25,142 @@ export type StoredMedia = { storageKey: string; publicUrl: string };
 export interface MediaStorage {
   upload(image: ValidatedImage): Promise<StoredMedia>;
   delete(storageKey: string): Promise<void>;
+  available(): Promise<boolean>;
   resolveLocalPath?(storageKey: string): string;
 }
 
-function storageDirectory() {
-  return path.join(
-    /*turbopackIgnore: true*/ process.cwd(),
-    getEnvironment().media.localDirectory,
-  );
+export type MediaStorageFailure = "not_configured" | "unavailable" | "capacity";
+
+export class MediaStorageError extends ValidationError {
+  constructor(readonly reason: MediaStorageFailure) {
+    super(
+      reason === "capacity"
+        ? "فضای ذخیره‌سازی رسانه کافی نیست."
+        : "ذخیره‌سازی رسانه در سرور پیکربندی نشده است. لطفاً تنظیمات فضای ذخیره‌سازی را بررسی کنید.",
+    );
+  }
 }
 
-export function isValidLocalStorageKey(storageKey: string) {
-  return /^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\.(?:jpg|png|webp)$/.test(
-    storageKey,
-  );
+const uuidImagePattern =
+  "[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\\.(?:jpg|png|webp)";
+const mediaStorageKeyPattern = new RegExp(
+  `^(?:${uuidImagePattern}|images/[0-9]{4}/(?:0[1-9]|1[0-2])/${uuidImagePattern})$`,
+);
+
+export function isValidMediaStorageKey(storageKey: string) {
+  return mediaStorageKeyPattern.test(storageKey);
 }
 
-function safeLocalPath(storageKey: string) {
-  if (!isValidLocalStorageKey(storageKey)) throw new ExternalServiceError();
-  return path.join(storageDirectory(), storageKey);
+/** Backward-compatible validator for legacy development media records. */
+export const isValidLocalStorageKey = isValidMediaStorageKey;
+
+export function resolveMediaStoragePath(root: string, storageKey: string) {
+  if (!isValidMediaStorageKey(storageKey))
+    throw new MediaStorageError("unavailable");
+  const resolvedRoot = path.resolve(root);
+  const resolvedFile = path.resolve(resolvedRoot, ...storageKey.split("/"));
+  if (!resolvedFile.startsWith(`${resolvedRoot}${path.sep}`))
+    throw new MediaStorageError("unavailable");
+  return resolvedFile;
 }
 
-class LocalMediaStorage implements MediaStorage {
-  async upload(image: ValidatedImage) {
-    const storageKey = `${randomUUID()}.${image.extension}`;
+export function mediaStorageErrorFrom(error: unknown) {
+  const code =
+    error && typeof error === "object" && "code" in error
+      ? String(error.code)
+      : "";
+  return new MediaStorageError(code === "ENOSPC" ? "capacity" : "unavailable");
+}
+
+type FileSystemMediaStorageOptions = {
+  root: string;
+  publicBasePath?: string;
+  createRoot?: boolean;
+  now?: () => Date;
+  createId?: () => string;
+};
+
+export class FileSystemMediaStorage implements MediaStorage {
+  private readonly root: string;
+  private readonly publicBasePath: string;
+  private readonly createRoot: boolean;
+  private readonly now: () => Date;
+  private readonly createId: () => string;
+
+  constructor(options: FileSystemMediaStorageOptions) {
+    this.root = path.resolve(options.root);
+    this.publicBasePath = (options.publicBasePath ?? "/media").replace(
+      /\/$/,
+      "",
+    );
+    this.createRoot = options.createRoot ?? false;
+    this.now = options.now ?? (() => new Date());
+    this.createId = options.createId ?? randomUUID;
+  }
+
+  private async ensureRoot() {
+    if (this.createRoot)
+      await mkdir(this.root, { recursive: true, mode: 0o700 });
+    const rootStat = await stat(this.root);
+    if (!rootStat.isDirectory()) throw new MediaStorageError("unavailable");
+    await access(this.root, constants.R_OK | constants.W_OK);
+  }
+
+  async available() {
     try {
-      await mkdir(storageDirectory(), { recursive: true, mode: 0o700 });
-      await writeFile(safeLocalPath(storageKey), image.bytes, {
+      await this.ensureRoot();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async upload(image: ValidatedImage) {
+    const now = this.now();
+    const storageKey = `images/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}/${this.createId()}.${image.extension}`;
+    const finalPath = this.resolveLocalPath(storageKey);
+    const directory = path.dirname(finalPath);
+    const temporaryPath = path.join(directory, `.${this.createId()}.tmp`);
+    try {
+      await this.ensureRoot();
+      await mkdir(directory, { recursive: true, mode: 0o700 });
+      await writeFile(temporaryPath, image.bytes, {
         flag: "wx",
         mode: 0o600,
       });
+      await rename(temporaryPath, finalPath);
       return {
         storageKey,
-        publicUrl: `/api/media/assets/${storageKey}`,
+        publicUrl: `${this.publicBasePath}/${storageKey
+          .split("/")
+          .map(encodeURIComponent)
+          .join("/")}`,
       };
-    } catch {
-      throw new ExternalServiceError();
+    } catch (error) {
+      await unlink(temporaryPath).catch(() => undefined);
+      if (error instanceof MediaStorageError) throw error;
+      throw mediaStorageErrorFrom(error);
     }
   }
+
   async delete(storageKey: string) {
     try {
-      await unlink(safeLocalPath(storageKey));
-    } catch {
-      throw new ExternalServiceError();
+      await unlink(this.resolveLocalPath(storageKey));
+    } catch (error) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "code" in error &&
+        error.code === "ENOENT"
+      )
+        return;
+      if (error instanceof MediaStorageError) throw error;
+      throw mediaStorageErrorFrom(error);
     }
   }
+
   resolveLocalPath(storageKey: string) {
-    return safeLocalPath(storageKey);
+    return resolveMediaStoragePath(this.root, storageKey);
   }
 }
 
@@ -188,20 +288,36 @@ export class S3MediaStorage implements MediaStorage {
     if (!isValidLocalStorageKey(storageKey)) throw new ExternalServiceError();
     await this.request("DELETE", storageKey);
   }
+
+  async available() {
+    return true;
+  }
 }
 
 class DisabledMediaStorage implements MediaStorage {
   async upload(): Promise<never> {
-    throw new ExternalServiceError();
+    throw new MediaStorageError("not_configured");
   }
   async delete(): Promise<never> {
-    throw new ExternalServiceError();
+    throw new MediaStorageError("not_configured");
+  }
+  async available() {
+    return false;
   }
 }
 
 export function getMediaStorage(): MediaStorage {
   const media = getEnvironment().media;
-  if (media.provider === "local") return new LocalMediaStorage();
+  if (
+    (media.provider === "filesystem" || media.provider === "local") &&
+    media.storageRoot
+  )
+    return new FileSystemMediaStorage({
+      root: media.storageRoot,
+      publicBasePath: media.publicBasePath,
+      createRoot:
+        media.provider === "local" || getEnvironment().nodeEnv !== "production",
+    });
   if (media.provider === "s3" && media.s3) return new S3MediaStorage(media.s3);
   return new DisabledMediaStorage();
 }

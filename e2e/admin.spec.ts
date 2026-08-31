@@ -351,7 +351,7 @@ test("course admin preserves failed input and safely completes draft, publish, a
     const fileInput = page.locator('input[name="file"]');
     if (await mediaButton.isDisabled()) {
       await expect(
-        page.getByText("آپلود رسانه در محیط فعلی فعال نیست.", {
+        page.getByText("ذخیره‌سازی رسانه در سرور پیکربندی نشده است.", {
           exact: false,
         }),
       ).toBeVisible();
@@ -400,7 +400,9 @@ test("admin media shows the aligned limit and disabled-provider state before dat
   try {
     await page.goto("/admin/media");
     await expect(
-      page.getByText("آپلود رسانه در محیط فعلی فعال نیست.", { exact: false }),
+      page.getByText("ذخیره‌سازی رسانه در سرور پیکربندی نشده است.", {
+        exact: false,
+      }),
     ).toBeVisible();
     await expect(page.locator('input[name="file"]')).toBeDisabled();
     await expect(

@@ -16,11 +16,14 @@ import {
 } from "@/server/errors/app-error";
 import { resolveRequestId } from "@/server/security/request-id";
 import { assertSameOriginHeaders } from "@/server/security/same-origin";
+import { createLogger } from "@/server/logging/logger";
 
 import { mediaMetadataSchema, validateImageFile } from "../domain/media-policy";
-import { getMediaStorage } from "../infrastructure/storage";
+import { getMediaStorage, MediaStorageError } from "../infrastructure/storage";
+import { uploadMediaWithCompensation } from "./upload";
 
 export type MediaActionState = AdminAuthoringActionState;
+const logger = createLogger();
 
 function uploadFailure(error: unknown): MediaActionState {
   if (error instanceof z.ZodError) {
@@ -66,15 +69,11 @@ export async function uploadMediaAction(
   _state: MediaActionState,
   form: FormData,
 ): Promise<MediaActionState> {
-  let stored:
-    | Awaited<ReturnType<ReturnType<typeof getMediaStorage>["upload"]>>
-    | undefined;
   try {
     const { actor, requestId } = await secureContext("media.upload");
-    if (getEnvironment().media.provider === "disabled")
-      throw new ValidationError(
-        "بارگذاری رسانه در پیکربندی فعلی غیرفعال است. اطلاعات دوره را بدون بارگذاری فایل ذخیره کنید یا با مدیر سامانه تماس بگیرید.",
-      );
+    const storage = getMediaStorage();
+    if (!(await storage.available()))
+      throw new MediaStorageError("not_configured");
     const file = form.get("file");
     if (!(file instanceof File))
       throw new ValidationError("فایل تصویر لازم است.");
@@ -87,50 +86,51 @@ export async function uploadMediaAction(
       file,
       getEnvironment().media.maxFileSizeBytes,
     );
-    const storage = getMediaStorage();
-    stored = await storage.upload(image);
-    await getPrisma().$transaction(async (tx) => {
-      const asset = await tx.mediaAsset.create({
-        data: {
-          storageProvider: getEnvironment().media.provider,
-          storageKey: stored!.storageKey,
-          publicUrl: stored!.publicUrl,
-          fileName: image.fileName,
-          mimeType: image.mimeType,
-          fileSize: image.bytes.byteLength,
-          width: image.width,
-          height: image.height,
-          altText: metadata.altText || null,
-          caption: metadata.caption || null,
-          isDecorative: metadata.isDecorative,
-          status: "READY",
-          createdByUserId: actor.userId,
-        },
-      });
-      await tx.auditLog.create({
-        data: {
-          actorUserId: actor.userId,
-          requestId,
-          action: "catalog.media_uploaded",
-          entityType: "MediaAsset",
-          entityId: asset.id,
-          metadata: {
-            mimeType: image.mimeType,
-            fileSize: image.bytes.byteLength,
-            width: image.width,
-            height: image.height,
-          },
-        },
-      });
+    await uploadMediaWithCompensation({
+      storage,
+      image,
+      persist: (stored) =>
+        getPrisma().$transaction(async (tx) => {
+          const asset = await tx.mediaAsset.create({
+            data: {
+              storageProvider: getEnvironment().media.provider,
+              storageKey: stored.storageKey,
+              publicUrl: stored.publicUrl,
+              fileName: image.fileName,
+              mimeType: image.mimeType,
+              fileSize: image.bytes.byteLength,
+              width: image.width,
+              height: image.height,
+              altText: metadata.altText || null,
+              caption: metadata.caption || null,
+              isDecorative: metadata.isDecorative,
+              status: "READY",
+              createdByUserId: actor.userId,
+            },
+          });
+          await tx.auditLog.create({
+            data: {
+              actorUserId: actor.userId,
+              requestId,
+              action: "catalog.media_uploaded",
+              entityType: "MediaAsset",
+              entityId: asset.id,
+              metadata: {
+                mimeType: image.mimeType,
+                fileSize: image.bytes.byteLength,
+                width: image.width,
+                height: image.height,
+              },
+            },
+          });
+          return asset;
+        }),
     });
     revalidatePath("/admin/media");
     return { ok: true, message: "تصویر با موفقیت بارگذاری شد." };
   } catch (error) {
-    if (stored) {
-      try {
-        await getMediaStorage().delete(stored.storageKey);
-      } catch {}
-    }
+    if (error instanceof MediaStorageError)
+      logger.warn("media_storage_operation_failed", { reason: error.reason });
     return uploadFailure(error);
   }
 }
@@ -147,6 +147,13 @@ export async function updateMediaAction(
       caption: String(form.get("caption") ?? ""),
       isDecorative: form.get("isDecorative") === "on",
     });
+    const existing = await getPrisma().mediaAsset.findUnique({
+      where: { id },
+      select: { status: true },
+    });
+    if (!existing) throw new NotFoundError("رسانه پیدا نشد.");
+    if (existing.status === "ARCHIVED")
+      throw new ConflictError("رسانه در حال حذف است و قابل ویرایش نیست.");
     await getPrisma().$transaction(async (tx) => {
       await tx.mediaAsset.update({
         where: { id },
@@ -206,6 +213,10 @@ export async function deleteMediaAction(
     if (!asset) throw new NotFoundError("رسانه پیدا نشد.");
     if (Object.values(asset._count).some((count) => count > 0))
       throw new ConflictError("رسانه در حال استفاده است و قابل حذف نیست.");
+    await getPrisma().mediaAsset.update({
+      where: { id },
+      data: { status: "ARCHIVED" },
+    });
     await getMediaStorage().delete(asset.storageKey);
     await getPrisma().$transaction([
       getPrisma().mediaAsset.delete({ where: { id } }),

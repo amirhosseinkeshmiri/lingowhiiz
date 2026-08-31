@@ -60,7 +60,9 @@ No database, OTP, SMS, media, rate-limit, or session secret is required merely t
 | `OTP_HASH_SECRET`         | Required, 32–512 characters with at least 32 non-whitespace characters | Yes    | Generate outside the repository with `openssl rand -base64 48`             |
 | `SMS_PROVIDER`            | Required production-safe selection                                     | No     | Exactly `production`; selects MeliPayamak                                  |
 | `SMS_OTP_ENDPOINT`        | Required when the production SMS domain is exercised                   | Yes    | Newly rotated full MeliPayamak OTP API URL; never commit or log            |
-| `MEDIA_STORAGE_PROVIDER`  | Required production-safe selection                                     | No     | `s3` for durable object storage, otherwise `disabled`; never `local`       |
+| `MEDIA_STORAGE_PROVIDER`  | Required production-safe selection                                     | No     | Exactly `filesystem` for the mounted Runflare persistent disk              |
+| `MEDIA_STORAGE_ROOT`      | Required for production media uploads                                  | No     | Exactly `/data/lingowhiiz-media`                                           |
+| `MEDIA_PUBLIC_BASE_PATH`  | Required application delivery prefix                                   | No     | Exactly `/media`                                                           |
 | `PUBLIC_BRANCHES_ENABLED` | Public catalog feature gate                                            | No     | Keep `false` until public Branch launch is approved                        |
 
 The complete application environment is validated lazily when a runtime domain is used. Liveness deliberately reads only non-secret operational logging/version settings, while readiness and database-backed routes exercise database/domain validation. Configure the complete production-safe core set before exposing traffic.
@@ -87,7 +89,9 @@ The complete application environment is validated lazily when a runtime domain i
 | `RATE_LIMIT_URL`              | Optional valid URL                                              | No     | Reserved; does not enable shared limiting                                |
 | `RATE_LIMIT_TOKEN`            | Optional non-empty string                                       | Yes    | Reserved; does not enable shared limiting                                |
 | `TRUST_PROXY`                 | `false` or `loopback`; keep `false` for Runflare until verified | No     | Forwarded client-address trust                                           |
-| `MEDIA_LOCAL_DIRECTORY`       | `.media-development`; safe relative path only                   | No     | Development-only local media directory; unused when disabled             |
+| `MEDIA_STORAGE_ROOT`          | `.media-development` outside production                         | No     | Filesystem root; production uses the mounted `/data/lingowhiiz-media`    |
+| `MEDIA_PUBLIC_BASE_PATH`      | `/media`                                                        | No     | Same-origin media delivery prefix; only `/media` is accepted             |
+| `MEDIA_LOCAL_DIRECTORY`       | `.media-development`                                            | No     | Backward-compatible development-only `local` provider setting            |
 | `MEDIA_MAX_FILE_SIZE_BYTES`   | `20000000`; integer 1024–50000000                               | No     | Shared UI/domain ceiling; Server Action adds 65536 bytes multipart room  |
 | `MEDIA_S3_ENDPOINT`           | S3-compatible HTTPS endpoint                                    | Yes    | Required when media provider is `s3`                                     |
 | `MEDIA_S3_REGION`             | Provider region/signing scope                                   | No     | Required when media provider is `s3`                                     |
@@ -180,7 +184,19 @@ npm run start
 
 This is plain `next start`: it runs no migration, seed, bootstrap, or destructive hook. Next reads `PORT` before application initialization and defaults to port 3000. `next start` defaults to `0.0.0.0`; the repository does not require or rely on a `HOSTNAME` environment variable for the managed service. If Runflare supplies `PORT`, preserve it.
 
-Runflare controls the runtime user/privileges and process count; the repository Dockerfile's non-root user is not evidence about the managed service. The application writes no normal log file or temporary file. Development local-media mode can create `.media-development`; production media either uses the S3-compatible adapter or remains disabled and never relies on container filesystem persistence.
+Runflare controls the runtime user/privileges and process count; the repository Dockerfile's non-root user is not evidence about the managed service. The application writes no normal log file. Media writes temporary files only inside the configured media directory and atomically renames them into place. Development may create `.media-development`; production must use the mounted persistent disk and never the ephemeral application/container filesystem.
+
+## Runflare persistent media disk
+
+Create and attach the persistent disk before enabling production uploads:
+
+- Application: Lingowhiiz application.
+- Mount path: `/data/lingowhiiz-media`.
+- Initial size: 2 GB. Capacity may be increased later, but Runflare disks cannot be reduced in size.
+- Environment: `MEDIA_STORAGE_PROVIDER=filesystem`, `MEDIA_STORAGE_ROOT=/data/lingowhiiz-media`, and `MEDIA_PUBLIC_BASE_PATH=/media`.
+- Redeploy the application after attaching or changing the disk or its environment variables, then verify the admin media availability state and perform an owner-controlled upload/view/delete smoke test.
+
+Deleting the persistent disk permanently destroys the uploaded media stored on it. A PostgreSQL backup contains only media metadata and relative storage keys; it does not back up the image binaries. Back up the disk separately and test restoration. The filesystem provider assumes one application replica with the disk mounted read/write. Do not scale to multiple replicas unless Runflare guarantees the same disk is safely shared by all replicas and the application concurrency model has been reviewed.
 
 ## Health and readiness
 
@@ -200,12 +216,12 @@ The current limiter is bounded to 10,000 process-local entries, prunes expired e
 
 Structured JSON logs go to stdout, obey `LOG_LEVEL`, recursively redact credentials and personal/content key families, and include timestamp, severity, safe environment, optional `APP_VERSION`, message, and supplied request-ID metadata. Database/readiness errors remain generic. Use `LOG_LEVEL=info`; log collection and retention are platform/operator responsibilities. Avoid indefinite retention of sensitive operational logs.
 
-Without adding a vendor SDK, monitor at minimum process uptime/restarts, deploy state, both health endpoints, HTTP 5xx rate, latency, database readiness failures, redacted `sms_provider_request` outcomes, and initial post-deploy logs. Durable-storage monitoring remains deferred until that provider exists.
+Without adding a vendor SDK, monitor at minimum process uptime/restarts, deploy state, both health endpoints, HTTP 5xx rate, latency, database readiness failures, redacted `sms_provider_request` outcomes, initial post-deploy logs, persistent-disk attachment, and free disk capacity. Treat `ENOSPC` upload failures as an operational capacity incident.
 
 ## Authentication, storage and design-system boundaries
 
 - Production must select `SMS_PROVIDER=production` and configure the newly rotated secret `SMS_OTP_ENDPOINT`. This selects MeliPayamak; provider/configuration/response/finalization failures invalidate or avoid a usable challenge and do not fall back to development. Never use development OTP exposure in production, and do not claim production login operational until the owner completes the manual SMS smoke test.
-- Use `MEDIA_STORAGE_PROVIDER=s3` only after entering the complete S3-compatible contract and verifying the bucket/CDN mapping. The server signs path-style `PUT`/`DELETE` requests, stores opaque UUID keys, and writes only the configured public prefix to database metadata. If credentials are not ready, use `disabled`; upload/delete fail closed while ordinary Course saves continue to work. Never use local container storage for durable media.
+- Use `MEDIA_STORAGE_PROVIDER=filesystem` with the Runflare disk mounted at `/data/lingowhiiz-media`. The application stores opaque dated relative keys, writes files atomically, and serves authorized content from `/media/...`; database rows never contain absolute filesystem paths or image bytes. Missing/unwritable configuration disables upload controls and fails storage mutations closed while ordinary application routes continue to work.
 - The current upload action buffers each accepted image in application memory. Keep `MEDIA_MAX_FILE_SIZE_BYTES` finite and confirm any Runflare/upstream request-body limit is at least the configured value plus 65,536 bytes. A later browser-to-object-storage signed-upload flow may be preferable for larger-scale media.
 - `/design-system` contains no secrets or privileged operational action, has `noindex,nofollow`, and is excluded by robots. It may remain publicly reachable under the current product decision; reassess if internal/sensitive material is added.
 - `/admin` is server-authenticated/RBAC-protected, `noindex`, private/no-store, and has no default administrator, public bootstrap route, or seeded credential.
@@ -222,13 +238,14 @@ Recommended order:
 
 1. Verify the intended repository commit and green validation/build.
 2. Verify environment names and values separately in Runflare.
-3. Verify current database backup and target.
-4. Review migration status; if nothing is pending, skip migration.
-5. Manually deploy reviewed migrations.
-6. Deploy/restart the application.
-7. Verify liveness and readiness.
-8. Run read-only public/private-guard smoke checks.
-9. Review structured logs and monitor the initial period.
+3. Create/attach the 2 GB persistent disk at `/data/lingowhiiz-media`, configure the three media variables, and verify a separate media-backup procedure.
+4. Verify current database backup and target.
+5. Review migration status; if nothing is pending, skip migration.
+6. Manually deploy reviewed migrations.
+7. Deploy/restart the application.
+8. Verify liveness and readiness.
+9. Run read-only public/private-guard smoke checks.
+10. Review structured logs and monitor the initial period.
 
 Read-only smoke paths:
 
@@ -252,7 +269,8 @@ Application rollback means redeploying a known-good Git commit. Prisma productio
 
 - Launch blocker until owner verification: the production SMS adapter is implemented, but the originally shared endpoint credential must be rotated, entered as a Runflare secret, and verified with one owner-controlled manual OTP smoke test.
 - Launch blocker until owner completes it: production database/service, required environment, backup, manual migration, domain and TLS must exist and pass smoke checks.
-- High operational: uploads remain unavailable until valid durable S3-compatible storage credentials and public delivery are configured and smoke-tested.
+- High operational: production uploads remain unavailable until the Runflare persistent disk is attached read/write, the filesystem variables are configured, and upload/view/delete are smoke-tested.
+- High operational: deleting the disk loses uploaded binaries, and database backup alone cannot restore them.
 - High operational: horizontal scaling is unsafe without a shared limiter or explicit risk acceptance.
 - High operational: Runflare proxy behavior and database backup/restore are not yet owner-verified.
 - Medium operational: external monitoring/log-retention policy and purpose-built favicon/touch/OG assets remain unresolved.

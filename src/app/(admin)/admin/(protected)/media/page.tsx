@@ -9,11 +9,13 @@ import {
   updateMediaAction,
 } from "@/features/media/application/actions";
 import { MediaUploadForm } from "@/features/media/presentation/media-upload-form";
+import { getMediaStorage } from "@/features/media/infrastructure/storage";
 import { ActionForm } from "@/features/catalog/presentation/action-form";
 import { getPrisma } from "@/server/database/prisma";
 export default async function MediaPage() {
   const context = await requireAdminRoutePermission("media.view");
   const mediaEnvironment = getEnvironment().media;
+  const storageAvailable = await getMediaStorage().available();
   const media = await getPrisma().mediaAsset.findMany({
     orderBy: { createdAt: "desc" },
     take: 100,
@@ -36,15 +38,12 @@ export default async function MediaPage() {
         <div>
           <p className="admin-eyebrow">رسانه توسعه</p>
           <h1>تصاویر</h1>
-          <p>
-            ذخیره محلی فقط برای توسعه است؛ تولید تا اتصال object storage عمداً
-            fail-closed می‌ماند.
-          </p>
+          <p>فایل‌های تصویر در فضای ذخیره‌سازی پایدار سرور نگهداری می‌شوند.</p>
         </div>
       </header>
       {context.permissions.has("media.upload") ? (
         <MediaUploadForm
-          enabled={mediaEnvironment.provider !== "disabled"}
+          enabled={storageAvailable}
           maximumMegabytes={formatMediaMegabytes(
             mediaEnvironment.maxFileSizeBytes,
           )}
@@ -62,6 +61,7 @@ export default async function MediaPage() {
                 src={asset.publicUrl}
                 width={asset.width}
                 height={asset.height}
+                unoptimized
                 alt={
                   asset.isDecorative
                     ? ""

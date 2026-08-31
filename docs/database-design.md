@@ -160,7 +160,7 @@ Dates use PostgreSQL `date`; wall-clock start/end use integer minutes from midni
 
 ## Media ownership and storage
 
-Media keys are unique, opaque provider identifiers. Allowed images are JPEG, PNG, and WebP with recorded byte size and dimensions. Meaningful media requires alt text before its owning entity can publish; `isDecorative` permits an intentional empty alt. SVG and remote URL ingestion are prohibited. Development storage is isolated under a Git-ignored directory; production uses a fail-closed provider until owner-approved object storage exists.
+Media keys are unique, opaque, relative provider identifiers. Allowed images are JPEG, PNG, and WebP with recorded byte size and dimensions. Meaningful media requires alt text before its owning entity can publish; `isDecorative` permits an intentional empty alt. SVG and remote URL ingestion are prohibited. Development storage is isolated under a Git-ignored directory; production uses the configured Runflare persistent filesystem disk and fails media operations closed when that mount is unavailable.
 
 ## Index and query strategy
 

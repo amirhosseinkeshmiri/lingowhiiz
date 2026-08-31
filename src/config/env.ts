@@ -137,8 +137,22 @@ const environmentSchema = z
     RATE_LIMIT_TOKEN: z.string().min(1).optional(),
     TRUST_PROXY: z.enum(["false", "loopback"]).default("false"),
     MEDIA_STORAGE_PROVIDER: z
-      .enum(["local", "s3", "disabled"])
-      .default("local"),
+      .enum(["filesystem", "local", "s3", "disabled"])
+      .default("filesystem"),
+    MEDIA_STORAGE_ROOT: z
+      .string()
+      .trim()
+      .min(1)
+      .max(500)
+      .refine(
+        (value) =>
+          !value.includes("\\") &&
+          !value.split("/").includes("..") &&
+          !/[\u0000-\u001f\u007f]/.test(value),
+        "Media storage root is unsafe.",
+      )
+      .optional(),
+    MEDIA_PUBLIC_BASE_PATH: z.literal("/media").default("/media"),
     MEDIA_LOCAL_DIRECTORY: z
       .string()
       .trim()
@@ -232,6 +246,18 @@ const environmentSchema = z
         message: "Local media storage is unavailable in production.",
       });
     }
+    if (
+      value.NODE_ENV === "production" &&
+      value.MEDIA_STORAGE_PROVIDER === "filesystem" &&
+      value.MEDIA_STORAGE_ROOT &&
+      !value.MEDIA_STORAGE_ROOT.startsWith("/data/")
+    )
+      context.addIssue({
+        code: "custom",
+        path: ["MEDIA_STORAGE_ROOT"],
+        message:
+          "Production filesystem media storage must use a mounted /data path.",
+      });
     if (value.MEDIA_STORAGE_PROVIDER === "s3") {
       for (const field of [
         "MEDIA_S3_ENDPOINT",
@@ -292,8 +318,9 @@ export type AppEnvironment = {
   rateLimit: { provider: "memory" | "shared"; url?: string; token?: string };
   trustProxy: "false" | "loopback";
   media: {
-    provider: "local" | "s3" | "disabled";
-    localDirectory: string;
+    provider: "filesystem" | "local" | "s3" | "disabled";
+    storageRoot?: string;
+    publicBasePath: "/media";
     maxFileSizeBytes: number;
     s3?: {
       endpoint: URL;
@@ -385,6 +412,8 @@ export function parseEnvironment(input: NodeJS.ProcessEnv): AppEnvironment {
     RATE_LIMIT_TOKEN,
     TRUST_PROXY,
     MEDIA_STORAGE_PROVIDER,
+    MEDIA_STORAGE_ROOT,
+    MEDIA_PUBLIC_BASE_PATH,
     MEDIA_LOCAL_DIRECTORY,
     MEDIA_MAX_FILE_SIZE_BYTES,
     MEDIA_S3_ENDPOINT,
@@ -432,7 +461,18 @@ export function parseEnvironment(input: NodeJS.ProcessEnv): AppEnvironment {
     trustProxy: TRUST_PROXY,
     media: {
       provider: MEDIA_STORAGE_PROVIDER,
-      localDirectory: MEDIA_LOCAL_DIRECTORY,
+      ...(MEDIA_STORAGE_PROVIDER === "filesystem"
+        ? {
+            ...(MEDIA_STORAGE_ROOT
+              ? { storageRoot: MEDIA_STORAGE_ROOT }
+              : NODE_ENV === "production"
+                ? {}
+                : { storageRoot: ".media-development" }),
+          }
+        : MEDIA_STORAGE_PROVIDER === "local"
+          ? { storageRoot: MEDIA_STORAGE_ROOT ?? MEDIA_LOCAL_DIRECTORY }
+          : {}),
+      publicBasePath: MEDIA_PUBLIC_BASE_PATH,
       maxFileSizeBytes: MEDIA_MAX_FILE_SIZE_BYTES,
       ...(MEDIA_STORAGE_PROVIDER === "s3"
         ? {

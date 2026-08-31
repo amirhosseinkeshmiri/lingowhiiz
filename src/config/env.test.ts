@@ -15,7 +15,11 @@ describe("parseEnvironment", () => {
 
     expect(environment.appUrl.href).toBe("http://localhost:3000/");
     expect(environment.logLevel).toBe("debug");
-    expect(environment.media.provider).toBe("local");
+    expect(environment.media).toMatchObject({
+      provider: "filesystem",
+      storageRoot: ".media-development",
+      publicBasePath: "/media",
+    });
     expect(
       parsePublicEnvironment({ NODE_ENV: "test" }).publicBranchesEnabled,
     ).toBe(false);
@@ -23,7 +27,7 @@ describe("parseEnvironment", () => {
 
   it("fails closed when APP_URL is missing in production", () => {
     expect(() => parseEnvironment({ NODE_ENV: "production" })).toThrow(
-      "Invalid environment configuration: APP_URL, DATABASE_URL, OTP_HASH_SECRET, SMS_PROVIDER, MEDIA_STORAGE_PROVIDER",
+      "Invalid environment configuration: APP_URL, DATABASE_URL, OTP_HASH_SECRET, SMS_PROVIDER",
     );
   });
 
@@ -146,6 +150,36 @@ describe("parseEnvironment", () => {
       ).toThrow("Invalid environment configuration: MEDIA_LOCAL_DIRECTORY");
     },
   );
+
+  it("enables a configured production persistent disk and fails closed without a root", () => {
+    const base = {
+      NODE_ENV: "production",
+      APP_URL: "https://lingowhiiz.example",
+      DATABASE_URL: "postgresql://localhost/app",
+      OTP_HASH_SECRET: "production-secret-at-least-32-characters",
+      SMS_PROVIDER: "production",
+      MEDIA_STORAGE_PROVIDER: "filesystem",
+    } as const;
+    expect(parseEnvironment(base).media).toEqual({
+      provider: "filesystem",
+      publicBasePath: "/media",
+      maxFileSizeBytes: 20_000_000,
+    });
+    expect(
+      parseEnvironment({
+        ...base,
+        MEDIA_STORAGE_ROOT: "/data/lingowhiiz-media",
+        MEDIA_PUBLIC_BASE_PATH: "/media",
+      }).media,
+    ).toMatchObject({
+      provider: "filesystem",
+      storageRoot: "/data/lingowhiiz-media",
+      publicBasePath: "/media",
+    });
+    expect(() =>
+      parseEnvironment({ ...base, MEDIA_STORAGE_ROOT: "/tmp/media" }),
+    ).toThrow("Invalid environment configuration: MEDIA_STORAGE_ROOT");
+  });
 
   it("requires a complete S3 contract and accepts a production-safe one", () => {
     expect(() =>
