@@ -90,8 +90,6 @@ function parseCourseForm(form: FormData) {
     title: form.get("title"),
     coverMediaId: String(form.get("coverMediaId") ?? ""),
     descriptionDocument: form.get("descriptionDocument"),
-    placementScoreMin: form.get("placementScoreMin"),
-    placementScoreMax: form.get("placementScoreMax"),
     priceRial: form.get("priceRial"),
   });
 }

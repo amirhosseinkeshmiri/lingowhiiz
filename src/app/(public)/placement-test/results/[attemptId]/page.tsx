@@ -22,6 +22,7 @@ export default async function ResultPage({
   );
   const result = await getLearnerResult(attemptId, user.id).catch(() => null);
   if (!result) notFound();
+  const isV2 = result.correctCount !== null;
   return (
     <div className="placement-run ui-container">
       <article className="placement-run-card">
@@ -32,7 +33,12 @@ export default async function ResultPage({
           <strong>{result.score}</strong>
           <span>از {result.maximumScore}</span>
         </div>
-        <h2>{result.levelTitle}</h2>
+        <h2>{isV2 ? "سطح پیشنهادی شما" : result.levelTitle}</h2>
+        {isV2 ? (
+          <p>
+            <strong>{result.levelTitle}</strong>
+          </p>
+        ) : null}
         {result.description ? <p>{result.description}</p> : null}
         {result.status === "REVIEW_PENDING" ? (
           <div className="ui-alert ui-alert--warning" role="status">
@@ -43,33 +49,39 @@ export default async function ResultPage({
             </p>
           </div>
         ) : null}
-        <section>
-          <h2>تفکیک مهارت‌ها</h2>
-          <ul className="placement-skills">
-            {result.skills.map((skill) => (
-              <li key={skill.key}>
-                <div>
-                  <strong>{skill.title}</strong>
-                  <span>
-                    {skill.earnedScore} از {skill.maximumScore}
-                  </span>
-                </div>
-                {skill.percentage === null ? null : (
-                  <progress max={100} value={skill.percentage}>
-                    {skill.percentage}٪
-                  </progress>
-                )}
-                <small>
-                  درست {skill.correctCount}، نادرست {skill.incorrectCount}،
-                  بی‌پاسخ {skill.unansweredCount}
-                </small>
-              </li>
-            ))}
-          </ul>
-        </section>
+        {!isV2 ? (
+          <section>
+            <h2>تفکیک مهارت‌ها</h2>
+            <ul className="placement-skills">
+              {result.skills.map((skill) => (
+                <li key={skill.key}>
+                  <div>
+                    <strong>{skill.title}</strong>
+                    <span>
+                      {skill.earnedScore} از {skill.maximumScore}
+                    </span>
+                  </div>
+                  {skill.percentage === null ? null : (
+                    <progress max={100} value={skill.percentage}>
+                      {skill.percentage}٪
+                    </progress>
+                  )}
+                  <small>
+                    درست {skill.correctCount}، نادرست {skill.incorrectCount}،
+                    بی‌پاسخ {skill.unansweredCount}
+                  </small>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
         <section>
           <h2>دوره پیشنهادی</h2>
-          {result.recommendationText ? (
+          {isV2 ? (
+            <p>
+              برای تأیید نهایی سطح، منتظر تماس ما جهت انجام مصاحبه آنلاین باشید.
+            </p>
+          ) : result.recommendationText ? (
             <p>{result.recommendationText}</p>
           ) : null}
           {result.approvalRequest ? (

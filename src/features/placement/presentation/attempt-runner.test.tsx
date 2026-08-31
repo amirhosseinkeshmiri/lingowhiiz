@@ -13,27 +13,24 @@ const initialData = {
   attemptId: "attempt-1",
   status: "IN_PROGRESS",
   title: "آزمون زبان",
-  instructions: "یک گزینه را انتخاب کنید.",
-  showProgress: true,
-  allowPreviousNavigation: true,
   currentQuestionOrder: 0,
-  expiresAt: null,
-  serverNow: "2026-08-11T00:00:00.000Z",
   submitted: false,
-  questions: [
-    {
-      id: "question-1",
-      displayOrder: 0,
-      prompt: "پاسخ مناسب را انتخاب کنید.",
-      supportingText: null,
-      media: null,
-      options: [
-        { id: "option-1", label: "A", content: "گزینه یک" },
-        { id: "option-2", label: "B", content: "گزینه دو" },
-      ],
-      selectedOptionId: null,
-    },
-  ],
+  totalQuestions: 1,
+  answeredCount: 0,
+  question: {
+    id: "question-1",
+    displayOrder: 0,
+    prompt: "پاسخ مناسب را انتخاب کنید.",
+    supportingText: null,
+    media: null,
+    options: [
+      { id: "option-1", label: "1", content: "گزینه یک" },
+      { id: "option-2", label: "2", content: "گزینه دو" },
+      { id: "option-3", label: "3", content: "گزینه سه" },
+      { id: "option-4", label: "4", content: "گزینه چهار" },
+    ],
+    selectedOptionId: null,
+  },
 };
 
 describe("AttemptRunner", () => {
@@ -58,18 +55,16 @@ describe("AttemptRunner", () => {
     fireEvent.click(screen.getByRole("radio", { name: /گزینه دو/ }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "پاسخ هنوز در سرور ذخیره نشده است.",
+      "ارتباط با سرور برقرار نشد.",
     );
     expect(screen.getByRole("heading", { name: "سؤال 1 از 1" })).toBeVisible();
     expect(screen.getByRole("radio", { name: /گزینه دو/ })).toBeChecked();
-    expect(screen.getByText("پیشرفت: 1 از 1")).toBeInTheDocument();
+    expect(screen.getByText("پیشرفت: 0 از 1")).toBeInTheDocument();
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "تلاش دوباره برای ذخیره" }),
-    );
+    fireEvent.click(screen.getByRole("radio", { name: /گزینه سه/ }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
-    expect(screen.getByRole("radio", { name: /گزینه دو/ })).toBeChecked();
+    expect(screen.getByRole("radio", { name: /گزینه سه/ })).toBeChecked();
   });
 });

@@ -45,8 +45,6 @@ export function CourseEditor({
               title: course.title,
               coverMediaId: course.coverMediaId ?? "",
               descriptionDocument,
-              placementScoreMin: course.placementScoreMin?.toString() ?? "",
-              placementScoreMax: course.placementScoreMax?.toString() ?? "",
               priceRial: course.priceRial?.toString() ?? "",
             },
           }

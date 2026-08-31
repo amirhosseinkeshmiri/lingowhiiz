@@ -47,9 +47,7 @@ export async function getPlacementTests(filters: TestFilters) {
         title: true,
         slug: true,
         status: true,
-        language: true,
-        publishedVersion: { select: { versionNumber: true } },
-        _count: { select: { questions: true, versions: true, attempts: true } },
+        _count: { select: { questions: true, attempts: true } },
       },
     }),
     prisma.placementTest.count({ where }),
@@ -67,97 +65,24 @@ export function getPlacementTestEditor(testId: string) {
     include: {
       questions: {
         where: { status: "ACTIVE" },
-        select: { id: true },
-      },
-      levelRules: {
         orderBy: { sortOrder: "asc" },
-        include: { recommendations: { orderBy: { sortOrder: "asc" } } },
+        include: { options: { orderBy: { sortOrder: "asc" } } },
       },
-      versions: { orderBy: { versionNumber: "desc" } },
+      courses: { orderBy: { sortOrder: "asc" } },
       _count: { select: { questions: true, attempts: true } },
     },
   });
 }
 
 export function getPlacementEditorOptions() {
-  return Promise.all([
-    getPrisma().placementSkillCategory.findMany({
-      where: { isActive: true },
-      orderBy: { sortOrder: "asc" },
-    }),
-    getPrisma().course.findMany({
+  return getPrisma()
+    .course.findMany({
       where: { status: "PUBLISHED" },
       orderBy: { title: "asc" },
       select: { id: true, title: true, slug: true },
       take: 200,
-    }),
-    getPrisma().mediaAsset.findMany({
-      where: { status: { not: "ARCHIVED" } },
-      orderBy: { createdAt: "desc" },
-      select: { id: true, fileName: true, altText: true, status: true },
-      take: 200,
-    }),
-  ]).then(([skills, courses, media]) => ({ skills, courses, media }));
-}
-
-export function getPlacementQuestions(testId: string) {
-  return getPrisma().placementQuestion.findMany({
-    where: { testId },
-    orderBy: { sortOrder: "asc" },
-    include: {
-      skillCategory: { select: { title: true } },
-      options: { orderBy: { sortOrder: "asc" } },
-    },
-  });
-}
-
-export function getPlacementQuestion(testId: string, id: string) {
-  return getPrisma().placementQuestion.findFirst({
-    where: { id, testId },
-    include: { options: { orderBy: { sortOrder: "asc" } } },
-  });
-}
-
-export async function getPlacementPreview(testId: string) {
-  const test = await getPrisma().placementTest.findUnique({
-    where: { id: testId },
-    select: {
-      id: true,
-      title: true,
-      instructions: true,
-      timeLimitMinutes: true,
-      showProgress: true,
-      allowPreviousNavigation: true,
-      questions: {
-        where: { status: "ACTIVE" },
-        orderBy: { sortOrder: "asc" },
-        select: {
-          id: true,
-          prompt: true,
-          supportingText: true,
-          sortOrder: true,
-          explanation: true,
-          options: {
-            orderBy: { sortOrder: "asc" },
-            select: {
-              id: true,
-              label: true,
-              content: true,
-              sortOrder: true,
-              isCorrect: true,
-            },
-          },
-        },
-      },
-    },
-  });
-  return test
-    ? {
-        ...test,
-        instructions: test.instructions ?? "",
-        versionId: `draft-${test.id}`,
-      }
-    : null;
+    })
+    .then((courses) => ({ courses }));
 }
 
 export async function getPlacementAttempts(filters: AttemptFilters) {

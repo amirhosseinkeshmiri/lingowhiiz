@@ -1,13 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { Checkbox, Input, Textarea } from "@/components/ui";
-import {
-  guidanceText,
-  placementTestFieldGuidance,
-} from "@/features/admin/domain/field-guidance";
+import { Input, Textarea } from "@/components/ui";
 import { adminRecoveryKey } from "@/features/admin/domain/recovery-draft";
 import {
   AdminErrorSummary,
@@ -15,98 +11,30 @@ import {
   AdminSaveStatus,
   useAdminAuthoringForm,
 } from "@/features/admin/presentation/admin-authoring";
-
 import { savePlacementTestAction } from "../application/actions";
+import { validateCompleteCourseCoverage } from "../domain/v2";
 import type { AwaitedPlacementTestEditor } from "./types";
 
-const localDateTime = (value: Date | null | undefined) =>
-  value
-    ? new Date(value.getTime() - value.getTimezoneOffset() * 60_000)
-        .toISOString()
-        .slice(0, 16)
-    : "";
-
-const fieldLabels: Record<string, string> = {
-  key: "کلید پایدار",
-  title: "عنوان",
-  slug: "نامک",
-  language: "زبان",
-  shortDescription: "توضیح کوتاه",
-  fullDescription: "توضیح کامل",
-  instructions: "راهنمای آزمون",
-  timeLimitMinutes: "محدودیت زمان",
-  attemptLimit: "تعداد مجاز تلاش",
-  retakeCooldownHours: "فاصله تلاش مجدد",
-  activeFrom: "شروع دسترسی",
-  activeUntil: "پایان دسترسی",
-  levelRules: "قواعد سطح",
-  seoTitle: "عنوان SEO",
-  seoDescription: "توضیح SEO",
+type CourseRange = { courseId: string; scoreMin: number; scoreMax: number };
+type Question = {
+  id?: string;
+  prompt: string;
+  options: [string, string, string, string];
+  correctIndex: number;
 };
+const blankQuestion = (): Question => ({
+  prompt: "",
+  options: ["", "", "", ""],
+  correctIndex: 0,
+});
 
-function PlacementPublicationReadiness({
-  formRef,
-  questionCount,
-}: {
-  formRef: React.RefObject<HTMLFormElement | null>;
-  questionCount: number;
-}) {
-  const [ready, setReady] = useState({
-    definition: false,
-    instructions: false,
-    questions: questionCount > 0,
-    levelRules: false,
-  });
-  useEffect(() => {
-    const form = formRef.current;
-    if (!form) return;
-    const update = () => {
-      const data = new FormData(form);
-      setReady({
-        definition: ["key", "title", "slug", "language"].every((name) =>
-          Boolean(String(data.get(name) ?? "").trim()),
-        ),
-        instructions: Boolean(String(data.get("instructions") ?? "").trim()),
-        questions: questionCount > 0,
-        levelRules: Boolean(String(data.get("levelRules") ?? "").trim()),
-      });
-    };
-    update();
-    form.addEventListener("input", update);
-    form.addEventListener("change", update);
-    return () => {
-      form.removeEventListener("input", update);
-      form.removeEventListener("change", update);
-    };
-  }, [formRef, questionCount]);
-  const items = [
-    ["definition", "اطلاعات اصلی"],
-    ["instructions", "راهنمای آزمون"],
-    ["questions", "حداقل یک سؤال فعال"],
-    ["levelRules", "قواعد سطح"],
-  ] as const;
-  return (
-    <aside
-      className="admin-publication-readiness"
-      aria-labelledby="placement-readiness-title"
-    >
-      <h2 id="placement-readiness-title">آماده‌سازی انتشار</h2>
-      <ul>
-        {items.map(([key, label]) => (
-          <li
-            className={ready[key] ? "is-complete" : "is-incomplete"}
-            key={key}
-          >
-            <span aria-hidden="true">{ready[key] ? "✓" : "!"}</span> {label}
-          </li>
-        ))}
-      </ul>
-      <p>
-        هنگام انتشار، چهارگزینه‌ای‌بودن سؤال‌ها، پاسخ صحیح، مهارت فعال و پوشش
-        پیوسته بازه‌های امتیاز نیز روی سرور بررسی می‌شود.
-      </p>
-    </aside>
-  );
+function parseDraft<T>(raw: string | undefined, fallback: T): T {
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
 }
 
 export function PlacementTestEditor({
@@ -119,51 +47,92 @@ export function PlacementTestEditor({
   canPublish: boolean;
 }) {
   const router = useRouter();
-  const initialLevelRules =
-    test?.levelRules
-      .map((rule) =>
-        [
-          rule.key,
-          rule.title,
-          rule.minimumScore,
-          rule.maximumScore,
-          rule.description ?? "",
-          rule.recommendationText ?? "",
-          rule.recommendations.map((item) => item.courseId).join(","),
-        ].join(" | "),
-      )
-      .join("\n") ?? "";
-  const [levelRules, setLevelRules] = useState(initialLevelRules);
-  const updatedAt = test?.updatedAt.toISOString() ?? null;
+  const [maximumScore, setMaximumScore] = useState(
+    test?.maximumScore?.toString() ?? "",
+  );
+  const [ranges, setRanges] = useState<CourseRange[]>(
+    test?.courses.map(({ courseId, scoreMin, scoreMax }) => ({
+      courseId,
+      scoreMin,
+      scoreMax,
+    })) ?? [],
+  );
+  const [questions, setQuestions] = useState<Question[]>(
+    test?.questions.map((question) => {
+      const contents = question.options.map(({ content }) => content);
+      return {
+        id: question.id,
+        prompt: question.prompt,
+        options: [
+          contents[0] ?? "",
+          contents[1] ?? "",
+          contents[2] ?? "",
+          contents[3] ?? "",
+        ],
+        correctIndex: Math.min(
+          3,
+          Math.max(
+            0,
+            question.options.findIndex(({ isCorrect }) => isCorrect),
+          ),
+        ),
+      };
+    }) ?? [],
+  );
   const authoring = useAdminAuthoringForm({
     action: savePlacementTestAction,
     initialState: { ok: false, message: "" },
     draftKey: adminRecoveryKey("placement-test", test?.id ?? "new"),
-    serverUpdatedAt: updatedAt,
+    serverUpdatedAt: test?.updatedAt.toISOString() ?? null,
     onBeforeRestore: (draft) => {
-      setLevelRules(draft.fields.levelRules?.[0] ?? "");
+      setMaximumScore(draft.fields.maximumScore?.[0] ?? "");
+      setRanges(parseDraft(draft.fields.courses?.[0], ranges));
+      setQuestions(parseDraft(draft.fields.questions?.[0], questions));
     },
   });
-
   useEffect(() => {
     if (authoring.state.ok && authoring.state.redirectTo)
       router.replace(authoring.state.redirectTo);
-  }, [authoring.state.ok, authoring.state.redirectTo, router]);
+    else if (authoring.state.ok && authoring.state.savedStatus)
+      router.refresh();
+  }, [authoring.state, router]);
 
+  const maximum = Number(maximumScore);
+  const rangeErrors = useMemo(
+    () => validateCompleteCourseCoverage(ranges, maximum),
+    [ranges, maximum],
+  );
   const error = (name: string) => authoring.state.fieldErrors?.[name];
+  const updateQuestion = (index: number, patch: Partial<Question>) =>
+    setQuestions((current) =>
+      current.map((question, i) =>
+        i === index ? { ...question, ...patch } : question,
+      ),
+    );
+  const moveQuestion = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= questions.length) return;
+    setQuestions((current) => {
+      const copy = [...current];
+      [copy[index], copy[target]] = [copy[target]!, copy[index]!];
+      return copy;
+    });
+  };
+
   return (
     <form
       {...authoring.formProps}
-      aria-busy={authoring.pending || undefined}
-      className="catalog-editor"
+      className="catalog-editor placement-v2-editor"
       noValidate
     >
-      {test ? <input type="hidden" name="id" value={test.id} /> : null}
+      {test ? <input name="id" type="hidden" value={test.id} /> : null}
       <input
-        type="hidden"
         name="updatedAt"
+        type="hidden"
         value={authoring.effectiveServerUpdatedAt ?? ""}
       />
+      <input name="courses" type="hidden" value={JSON.stringify(ranges)} />
+      <input name="questions" type="hidden" value={JSON.stringify(questions)} />
       {authoring.recoveryDraft ? (
         <AdminRecoveryNotice
           draft={authoring.recoveryDraft}
@@ -172,278 +141,291 @@ export function PlacementTestEditor({
           onDiscard={authoring.discardRecovery}
         />
       ) : null}
-      <PlacementPublicationReadiness
-        formRef={authoring.formRef}
-        questionCount={test?.questions.length ?? 0}
-      />
+
+      {test?.scoringMode === "LEGACY" ? (
+        <div className="catalog-incomplete" role="status">
+          این آزمون با معماری قدیمی ساخته شده است. ذخیره این فرم فقط پس از تعریف
+          صریح امتیاز، دوره‌ها و سؤال‌های V2 آن را به V2 تبدیل می‌کند؛ داده
+          نتایج قبلی تغییر نمی‌کند.
+        </div>
+      ) : null}
+
       <section
         className="catalog-editor__section"
-        aria-labelledby="placement-definition"
+        aria-labelledby="placement-v2-basic"
       >
         <div className="catalog-section-heading">
           <div>
-            <h2 id="placement-definition">تعریف آزمون</h2>
-            <p>برای ساخت پیش‌نویس، چهار فیلد اصلی این بخش را تکمیل کنید.</p>
+            <h2 id="placement-v2-basic">اطلاعات آزمون</h2>
+            <p>فقط عنوان و مقیاس نهایی امتیاز را مشخص کنید.</p>
           </div>
-          <span className="catalog-section-badge">گام ۱</span>
         </div>
         <div className="catalog-form-grid">
           <Input
-            defaultValue={test?.key ?? ""}
-            description={guidanceText(placementTestFieldGuidance.key)}
-            dir="ltr"
-            error={error("key")}
-            label="کلید پایدار"
-            maxLength={80}
-            minLength={2}
-            name="key"
-            pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
-            required
-          />
-          <Input
+            autoFocus={!test}
             defaultValue={test?.title ?? ""}
-            description={guidanceText(placementTestFieldGuidance.title)}
             error={error("title")}
-            label="عنوان"
+            label="عنوان آزمون"
             maxLength={180}
             minLength={2}
             name="title"
             required
           />
           <Input
-            defaultValue={test?.slug ?? ""}
-            description={guidanceText(placementTestFieldGuidance.slug)}
-            dir="ltr"
-            error={error("slug")}
-            label="نامک"
-            maxLength={140}
-            minLength={2}
-            name="slug"
-            pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
-            required
-          />
-          <Input
-            defaultValue={test?.language ?? "fa"}
-            description={guidanceText(placementTestFieldGuidance.language)}
-            dir="ltr"
-            error={error("language")}
-            label="زبان"
-            maxLength={20}
-            minLength={2}
-            name="language"
-            required
-          />
-        </div>
-        <Textarea
-          defaultValue={test?.shortDescription ?? ""}
-          description={guidanceText(
-            placementTestFieldGuidance.shortDescription,
-          )}
-          error={error("shortDescription")}
-          label="توضیح کوتاه"
-          maxLength={420}
-          name="shortDescription"
-          optional
-        />
-        <Textarea
-          defaultValue={test?.fullDescription ?? ""}
-          description={guidanceText(placementTestFieldGuidance.fullDescription)}
-          error={error("fullDescription")}
-          label="توضیح کامل"
-          maxLength={10_000}
-          name="fullDescription"
-          optional
-        />
-        <Textarea
-          defaultValue={test?.instructions ?? ""}
-          description={guidanceText(placementTestFieldGuidance.instructions)}
-          error={error("instructions")}
-          label="راهنمای آزمون"
-          maxLength={10_000}
-          name="instructions"
-          optional
-        />
-      </section>
-      <section
-        className="catalog-editor__section"
-        aria-labelledby="placement-policy"
-      >
-        <div className="catalog-section-heading">
-          <div>
-            <h2 id="placement-policy">سیاست اجرا و دسترسی</h2>
-            <p>مقادیر خالی یعنی آن محدودیت در سامانه تعریف نشده است.</p>
-          </div>
-          <span className="catalog-section-badge">گام ۲</span>
-        </div>
-        <div className="catalog-form-grid">
-          <Input
-            defaultValue={test?.timeLimitMinutes ?? ""}
-            description={guidanceText(
-              placementTestFieldGuidance.timeLimitMinutes,
-            )}
-            error={error("timeLimitMinutes")}
-            label="محدودیت زمان (دقیقه)"
+            error={error("maximumScore")}
+            label="حداکثر امتیاز"
             min={1}
-            name="timeLimitMinutes"
-            optional
+            name="maximumScore"
+            onChange={(event) => setMaximumScore(event.currentTarget.value)}
+            required
             type="number"
-          />
-          <Input
-            defaultValue={test?.attemptLimit ?? ""}
-            description={guidanceText(placementTestFieldGuidance.attemptLimit)}
-            error={error("attemptLimit")}
-            label="تعداد مجاز تلاش"
-            min={1}
-            name="attemptLimit"
-            optional
-            type="number"
-          />
-          <Input
-            defaultValue={test?.retakeCooldownHours ?? ""}
-            description={guidanceText(
-              placementTestFieldGuidance.retakeCooldownHours,
-            )}
-            error={error("retakeCooldownHours")}
-            label="فاصله تلاش مجدد (ساعت)"
-            min={0}
-            name="retakeCooldownHours"
-            optional
-            type="number"
-          />
-          <Input
-            defaultValue={localDateTime(test?.activeFrom)}
-            description={guidanceText(placementTestFieldGuidance.activeFrom)}
-            error={error("activeFrom")}
-            label="شروع دسترسی"
-            name="activeFrom"
-            optional
-            type="datetime-local"
-          />
-          <Input
-            defaultValue={localDateTime(test?.activeUntil)}
-            description={guidanceText(placementTestFieldGuidance.activeUntil)}
-            error={error("activeUntil")}
-            label="پایان دسترسی"
-            name="activeUntil"
-            optional
-            type="datetime-local"
-          />
-        </div>
-        <div className="placement-choice-grid">
-          <Checkbox
-            defaultChecked={test?.randomizeQuestions}
-            description="ترتیب سؤال‌ها در هر تلاش می‌تواند متفاوت باشد."
-            label="ترتیب تصادفی سؤال‌ها"
-            name="randomizeQuestions"
-          />
-          <Checkbox
-            defaultChecked={test?.randomizeOptions}
-            description="ترتیب چهار گزینه برای زبان‌آموز جابه‌جا می‌شود؛ پاسخ صحیح تغییر نمی‌کند."
-            label="ترتیب تصادفی گزینه‌ها"
-            name="randomizeOptions"
-          />
-          <Checkbox
-            defaultChecked={test?.showProgress ?? true}
-            description="شماره سؤال و میزان پیشرفت را نمایش می‌دهد."
-            label="نمایش پیشرفت"
-            name="showProgress"
-          />
-          <Checkbox
-            defaultChecked={test?.allowPreviousNavigation ?? true}
-            description="اجازه بازگشت و اصلاح پاسخ سؤال‌های قبلی."
-            label="اجازه بازگشت"
-            name="allowPreviousNavigation"
-          />
-          <Checkbox
-            defaultChecked={test?.requireAuthentication ?? true}
-            description="شروع آزمون را به حساب کاربری فعال محدود می‌کند."
-            label="نیازمند ورود"
-            name="requireAuthentication"
-          />
-          <Checkbox
-            defaultChecked={test?.speakingReviewMode}
-            description="نتیجه نیازمند بررسی تکمیلی گفتاری مدیر می‌شود."
-            label="نیازمند بررسی گفتاری"
-            name="speakingReviewMode"
-          />
-          <Checkbox
-            defaultChecked={test?.writingReviewMode}
-            description="نتیجه نیازمند بررسی تکمیلی نوشتاری مدیر می‌شود."
-            label="نیازمند بررسی نوشتاری"
-            name="writingReviewMode"
+            value={maximumScore}
           />
         </div>
       </section>
+
       <section
         className="catalog-editor__section"
-        aria-labelledby="placement-levels"
+        aria-labelledby="placement-v2-courses"
       >
         <div className="catalog-section-heading">
           <div>
-            <h2 id="placement-levels">سطح‌ها و پیشنهاد دوره</h2>
-            <p>بازه‌ها نتیجه نهایی زبان‌آموز را تعیین می‌کنند.</p>
+            <h2 id="placement-v2-courses">دوره‌های مرتبط</h2>
+            <p>
+              بازه‌های شامل ابتدا و انتها باید همه امتیازهای صفر تا حداکثر را
+              دقیقاً یک‌بار پوشش دهند.
+            </p>
           </div>
-          <span className="catalog-section-badge">گام ۳</span>
         </div>
-        <Textarea
-          description={guidanceText(placementTestFieldGuidance.levelRules)}
-          error={error("levelRules")}
-          label="قواعد سطح"
-          name="levelRules"
-          onChange={(event) => setLevelRules(event.target.value)}
-          optional
-          rows={6}
-          value={levelRules}
-        />
-        {courses.length ? (
-          <details className="admin-reference-list">
-            <summary>شناسه دوره‌های منتشرشده</summary>
-            <ul>
-              {courses.map((course) => (
-                <li key={course.id}>
-                  <code>{course.id}</code> — {course.title}
-                </li>
+        <div className="placement-v2-ranges">
+          {ranges.map((range, index) => (
+            <fieldset
+              className="placement-v2-range"
+              key={`${range.courseId}-${index}`}
+            >
+              <legend>دوره {index + 1}</legend>
+              <label className="ui-label">
+                دوره
+                <select
+                  className="ui-select"
+                  value={range.courseId}
+                  onChange={(event) =>
+                    setRanges((current) =>
+                      current.map((item, i) =>
+                        i === index
+                          ? { ...item, courseId: event.currentTarget.value }
+                          : item,
+                      ),
+                    )
+                  }
+                >
+                  <option value="">انتخاب کنید</option>
+                  {courses.map((course) => (
+                    <option
+                      key={course.id}
+                      value={course.id}
+                      disabled={ranges.some(
+                        (item, i) => i !== index && item.courseId === course.id,
+                      )}
+                    >
+                      {course.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Input
+                label="از امتیاز"
+                min={0}
+                type="number"
+                value={range.scoreMin}
+                onChange={(event) =>
+                  setRanges((current) =>
+                    current.map((item, i) =>
+                      i === index
+                        ? {
+                            ...item,
+                            scoreMin: Number(event.currentTarget.value),
+                          }
+                        : item,
+                    ),
+                  )
+                }
+              />
+              <Input
+                label="تا امتیاز"
+                min={0}
+                type="number"
+                value={range.scoreMax}
+                onChange={(event) =>
+                  setRanges((current) =>
+                    current.map((item, i) =>
+                      i === index
+                        ? {
+                            ...item,
+                            scoreMax: Number(event.currentTarget.value),
+                          }
+                        : item,
+                    ),
+                  )
+                }
+              />
+              <button
+                className="ui-button ui-button--ghost ui-button--small"
+                type="button"
+                onClick={() =>
+                  setRanges((current) => current.filter((_, i) => i !== index))
+                }
+              >
+                حذف دوره
+              </button>
+            </fieldset>
+          ))}
+        </div>
+        <button
+          className="ui-button ui-button--secondary ui-button--small"
+          type="button"
+          onClick={() =>
+            setRanges((current) => [
+              ...current,
+              {
+                courseId: "",
+                scoreMin:
+                  current.at(-1)?.scoreMax !== undefined
+                    ? current.at(-1)!.scoreMax + 1
+                    : 0,
+                scoreMax: maximum || 0,
+              },
+            ])
+          }
+        >
+          افزودن دوره
+        </button>
+        {rangeErrors.length || error("courses") ? (
+          <ul className="ui-field-error" role="alert">
+            {[error("courses"), ...rangeErrors]
+              .filter(Boolean)
+              .map((message) => (
+                <li key={message}>{message}</li>
               ))}
-            </ul>
-          </details>
-        ) : (
-          <p>دورهٔ منتشرشده‌ای برای پیشنهاد وجود ندارد.</p>
-        )}
+          </ul>
+        ) : null}
       </section>
+
       <section
         className="catalog-editor__section"
-        aria-labelledby="placement-seo"
+        aria-labelledby="placement-v2-questions"
       >
-        <h2 id="placement-seo">SEO</h2>
-        <div className="catalog-form-grid">
-          <Input
-            defaultValue={test?.seoTitle ?? ""}
-            description={guidanceText(placementTestFieldGuidance.seoTitle)}
-            error={error("seoTitle")}
-            label="عنوان SEO"
-            maxLength={180}
-            name="seoTitle"
-            optional
-          />
-          <Input
-            defaultValue={test?.seoDescription ?? ""}
-            description={guidanceText(
-              placementTestFieldGuidance.seoDescription,
-            )}
-            error={error("seoDescription")}
-            label="توضیح SEO"
-            maxLength={320}
-            name="seoDescription"
-            optional
-          />
+        <div className="catalog-section-heading">
+          <div>
+            <h2 id="placement-v2-questions">سؤالات</h2>
+            <p>تعداد سؤال‌ها از همین فهرست به‌صورت خودکار تعیین می‌شود.</p>
+          </div>
         </div>
+        <div className="placement-v2-questions">
+          {questions.map((question, index) => (
+            <fieldset
+              className="placement-v2-question"
+              key={question.id ?? `new-${index}`}
+            >
+              <legend>سؤال {index + 1}</legend>
+              <Textarea
+                label="متن سؤال"
+                maxLength={10_000}
+                required
+                value={question.prompt}
+                onChange={(event) =>
+                  updateQuestion(index, { prompt: event.currentTarget.value })
+                }
+              />
+              {question.options.map((option, optionIndex) => (
+                <div className="placement-v2-option" key={optionIndex}>
+                  <Input
+                    label={`گزینه ${optionIndex + 1}`}
+                    maxLength={2_000}
+                    required
+                    value={option}
+                    onChange={(event) => {
+                      const options = [
+                        ...question.options,
+                      ] as Question["options"];
+                      options[optionIndex] = event.currentTarget.value;
+                      updateQuestion(index, { options });
+                    }}
+                  />
+                  <label className="ui-choice">
+                    <input
+                      checked={question.correctIndex === optionIndex}
+                      name={`correct-${index}`}
+                      onChange={() =>
+                        updateQuestion(index, { correctIndex: optionIndex })
+                      }
+                      type="radio"
+                    />
+                    <span>
+                      <strong>پاسخ صحیح</strong>
+                    </span>
+                  </label>
+                </div>
+              ))}
+              <div className="placement-v2-question-actions">
+                <button
+                  className="ui-button ui-button--ghost ui-button--small"
+                  disabled={index === 0}
+                  onClick={() => moveQuestion(index, -1)}
+                  type="button"
+                >
+                  انتقال به بالا
+                </button>
+                <button
+                  className="ui-button ui-button--ghost ui-button--small"
+                  disabled={index === questions.length - 1}
+                  onClick={() => moveQuestion(index, 1)}
+                  type="button"
+                >
+                  انتقال به پایین
+                </button>
+                <button
+                  className="ui-button ui-button--ghost ui-button--small"
+                  onClick={() =>
+                    setQuestions((current) =>
+                      current.filter((_, i) => i !== index),
+                    )
+                  }
+                  type="button"
+                >
+                  حذف سؤال
+                </button>
+              </div>
+            </fieldset>
+          ))}
+        </div>
+        <button
+          className="ui-button ui-button--secondary"
+          type="button"
+          onClick={() =>
+            setQuestions((current) => [...current, blankQuestion()])
+          }
+        >
+          افزودن سؤال بعدی
+        </button>
+        {error("questions") ? (
+          <p className="ui-field-error" role="alert">
+            {error("questions")}
+          </p>
+        ) : null}
       </section>
+
       <div className="catalog-editor__actions">
         {!authoring.state.ok && authoring.state.message ? (
           <AdminErrorSummary
             message={authoring.state.message}
             fieldErrors={authoring.state.fieldErrors}
-            fieldLabels={fieldLabels}
+            fieldLabels={{
+              title: "عنوان آزمون",
+              maximumScore: "حداکثر امتیاز",
+              courses: "دوره‌های مرتبط",
+              questions: "سؤالات",
+            }}
             formRef={authoring.formRef}
           />
         ) : authoring.state.message ? (
@@ -451,38 +433,23 @@ export function PlacementTestEditor({
             {authoring.state.message}
           </p>
         ) : null}
-        <div className="admin-authoring-status-block">
-          <AdminSaveStatus status={authoring.saveStatus} />
-          <p>
-            پیش‌نویس می‌تواند ناقص باشد. انتشار، سؤال‌ها و پوشش امتیاز را نیز
-            بررسی می‌کند.
-          </p>
-          {authoring.storageWarning ? (
-            <p className="catalog-incomplete" role="status">
-              مرورگر نتوانست نسخهٔ بازیابی محلی را نگه دارد.
-            </p>
-          ) : null}
-        </div>
+        <AdminSaveStatus status={authoring.saveStatus} />
         <button
-          className="ui-button ui-button--primary ui-button--medium"
+          className="ui-button ui-button--secondary"
           disabled={authoring.pending}
           name="intent"
           value="save"
         >
-          {authoring.pending ? "در حال ذخیره…" : "ذخیره پیش‌نویس"}
+          ذخیره پیش‌نویس
         </button>
-        {test && canPublish && test.status !== "ARCHIVED" ? (
+        {canPublish && test?.status !== "ARCHIVED" ? (
           <button
-            className="ui-button ui-button--secondary ui-button--medium"
-            disabled={authoring.pending}
+            className="ui-button ui-button--primary"
+            disabled={authoring.pending || rangeErrors.length > 0}
             name="intent"
             value="publish"
           >
-            {authoring.pending
-              ? "در حال بررسی…"
-              : test.status === "PUBLISHED"
-                ? "ذخیره و انتشار نسخه جدید"
-                : "ذخیره و انتشار"}
+            ذخیره و انتشار
           </button>
         ) : null}
       </div>

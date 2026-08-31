@@ -99,6 +99,8 @@ export async function getLearnerResult(attemptId: string, userId: string) {
     completedAt: result.attempt.completedAt ?? result.finalizedAt,
     score: result.totalScore,
     maximumScore: result.maximumScore,
+    correctCount: result.correctCount,
+    totalQuestions: result.totalQuestions,
     levelKey: result.levelKey,
     levelTitle: result.levelTitle,
     description: result.description,

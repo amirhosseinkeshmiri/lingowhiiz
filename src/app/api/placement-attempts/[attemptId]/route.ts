@@ -10,7 +10,17 @@ export async function GET(
   { params }: { params: Promise<{ attemptId: string }> },
 ) {
   const attemptId = attemptIdSchema.parse((await params).attemptId);
+  const rawOrder = new URL(request.url).searchParams.get("questionOrder");
+  const parsedOrder = rawOrder === null ? Number.NaN : Number(rawOrder);
   return placementApi(request, "read", false, ({ userId, requestId }) =>
-    getLearnerAttempt({ prisma: getPrisma(), attemptId, userId, requestId }),
+    getLearnerAttempt({
+      prisma: getPrisma(),
+      attemptId,
+      userId,
+      requestId,
+      ...(Number.isInteger(parsedOrder) && parsedOrder >= 0
+        ? { questionOrder: parsedOrder }
+        : {}),
+    }),
   );
 }

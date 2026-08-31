@@ -1,34 +1,40 @@
 import { describe, expect, it } from "vitest";
 
 import { containsCorrectAnswerField, toLearnerPreview } from "./learner-dto";
-import {
-  placementQuestionInputSchema,
-  validateLevelCoverage,
-} from "./validation";
+import { placementV2InputSchema, validateLevelCoverage } from "./validation";
 
 describe("placement authoring integrity", () => {
-  const question = {
-    prompt: "کدام پاسخ درست است؟",
-    supportingText: "",
-    skillCategoryId: "00000000-0000-4000-8000-000000000001",
-    difficulty: "BEGINNER",
-    scoreWeight: 2,
-    explanation: "",
-    options: ["یک", "دو", "سه", "چهار"],
-    correctIndex: 1,
-  } as const;
-
-  it("requires exactly four non-empty options and a positive score", () => {
-    expect(placementQuestionInputSchema.safeParse(question).success).toBe(true);
+  it("validates the complete simplified authoring payload", () => {
+    const input = {
+      title: "آزمون زبان",
+      maximumScore: 30,
+      courses: [
+        {
+          courseId: "00000000-0000-4000-8000-000000000001",
+          scoreMin: 0,
+          scoreMax: 30,
+        },
+      ],
+      questions: [
+        {
+          prompt: "کدام پاسخ درست است؟",
+          options: ["یک", "دو", "سه", "چهار"],
+          correctIndex: 1,
+        },
+      ],
+    };
+    expect(placementV2InputSchema.safeParse(input).success).toBe(true);
     expect(
-      placementQuestionInputSchema.safeParse({
-        ...question,
-        options: ["یک", "دو", "سه"],
+      placementV2InputSchema.safeParse({
+        ...input,
+        questions: [{ ...input.questions[0]!, options: ["یک", "دو", "سه"] }],
       }).success,
     ).toBe(false);
     expect(
-      placementQuestionInputSchema.safeParse({ ...question, scoreWeight: 0 })
-        .success,
+      placementV2InputSchema.safeParse({
+        ...input,
+        questions: [{ ...input.questions[0]!, prompt: "" }],
+      }).success,
     ).toBe(false);
   });
 

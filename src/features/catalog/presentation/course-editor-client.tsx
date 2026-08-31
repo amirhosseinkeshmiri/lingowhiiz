@@ -30,8 +30,6 @@ type CourseEditorValue = {
   title: string;
   coverMediaId: string;
   descriptionDocument: CourseDescriptionDocument;
-  placementScoreMin: string;
-  placementScoreMax: string;
   priceRial: string;
 };
 
@@ -48,8 +46,6 @@ const labels: Record<string, string> = {
   title: "عنوان دوره",
   coverMediaId: "تصویر کتاب",
   descriptionDocument: "توضیحات دوره",
-  placementScoreMin: "حداقل امتیاز",
-  placementScoreMax: "حداکثر امتیاز",
   priceRial: "قیمت (ریال)",
 };
 
@@ -351,37 +347,15 @@ export function CourseEditorClient({
       </section>
       <section
         className="catalog-editor__section"
-        aria-labelledby="course-placement"
+        aria-labelledby="course-price"
       >
         <div className="catalog-section-heading">
           <div>
-            <h2 id="course-placement">۴. امتیاز تعیین سطح و قیمت</h2>
-            <p>کران‌ها شامل ابتدا و انتها هستند؛ برای نمونه ۱ تا ۲۰.</p>
+            <h2 id="course-price">۴. قیمت دوره</h2>
+            <p>قیمت نهایی دوره را به ریال وارد کنید.</p>
           </div>
         </div>
         <div className="catalog-form-grid">
-          <Input
-            defaultValue={course?.placementScoreMin ?? ""}
-            dir="ltr"
-            error={error("placementScoreMin")}
-            inputMode="numeric"
-            label="حداقل امتیاز"
-            min={0}
-            name="placementScoreMin"
-            required
-            type="number"
-          />
-          <Input
-            defaultValue={course?.placementScoreMax ?? ""}
-            dir="ltr"
-            error={error("placementScoreMax")}
-            inputMode="numeric"
-            label="حداکثر امتیاز"
-            min={0}
-            name="placementScoreMax"
-            required
-            type="number"
-          />
           <Input
             defaultValue={course?.priceRial ?? ""}
             dir="ltr"

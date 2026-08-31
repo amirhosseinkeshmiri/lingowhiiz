@@ -21,7 +21,7 @@ export default async function PlacementTestsPage({
         <div>
           <p className="admin-eyebrow">تعیین سطح</p>
           <h1>آزمون‌ها</h1>
-          <p>تعریف قابل ویرایش و نسخه‌های منتشرشدهٔ تغییرناپذیر.</p>
+          <p>ساخت و مدیریت آزمون‌های تعیین سطح.</p>
         </div>
         {actor.permissions.has("placement_tests.create") ? (
           <Link
@@ -52,15 +52,6 @@ export default async function PlacementTestsPage({
           </select>
         </label>
         <label>
-          زبان
-          <input
-            className="ui-input"
-            name="language"
-            dir="ltr"
-            defaultValue={filters.language}
-          />
-        </label>
-        <label>
           مرتب‌سازی
           <select className="ui-select" name="sort" defaultValue={filters.sort}>
             <option value="newest">جدیدترین</option>
@@ -83,13 +74,8 @@ export default async function PlacementTestsPage({
                   {test.status}
                 </span>
                 <h2>{test.title}</h2>
-                <p>
-                  {test.language} · نسخه فعال:{" "}
-                  {test.publishedVersion?.versionNumber ?? "ندارد"}
-                </p>
                 <small>
-                  {test._count.questions} سؤال · {test._count.versions} نسخه ·{" "}
-                  {test._count.attempts} تلاش
+                  {test._count.questions} سؤال · {test._count.attempts} تلاش
                 </small>
               </div>
               {actor.permissions.has("placement_tests.edit") ? (

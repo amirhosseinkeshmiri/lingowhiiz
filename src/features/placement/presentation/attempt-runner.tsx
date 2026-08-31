@@ -1,34 +1,28 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
+
+type QuestionDto = {
+  id: string;
+  displayOrder: number;
+  prompt: string;
+  supportingText: string | null;
+  media: { url: string; alt: string } | null;
+  options: Array<{ id: string; label: string; content: string }>;
+  selectedOptionId: string | null;
+};
 
 type AttemptDto = {
   attemptId: string;
   status: string;
   title: string;
-  instructions: string;
-  showProgress: boolean;
-  allowPreviousNavigation: boolean;
   currentQuestionOrder: number;
-  expiresAt: string | null;
-  serverNow: string;
   submitted: boolean;
-  questions: Array<{
-    id: string;
-    displayOrder: number;
-    prompt: string;
-    supportingText: string | null;
-    media: { url: string; alt: string } | null;
-    options: Array<{ id: string; label: string; content: string }>;
-    selectedOptionId: string | null;
-  }>;
+  question: QuestionDto | null;
+  totalQuestions: number;
+  answeredCount: number;
 };
-
-type RetrySelection = {
-  questionId: string;
-  optionId: string;
-} | null;
 
 export function AttemptRunner({
   attemptId,
@@ -38,87 +32,68 @@ export function AttemptRunner({
   initialData: AttemptDto;
 }) {
   const router = useRouter();
-  const [data, setData] = useState<AttemptDto>(initialData);
-  const [index, setIndex] = useState(
-    Math.min(
-      initialData.currentQuestionOrder,
-      Math.max(0, initialData.questions.length - 1),
-    ),
-  );
+  const [data, setData] = useState(initialData);
   const [error, setError] = useState("");
-  const [retrySelection, setRetrySelection] = useState<RetrySelection>(null);
   const [saving, setSaving] = useState(false);
-  const [reviewing, setReviewing] = useState(false);
-  const [seconds, setSeconds] = useState<number | null>(() =>
-    initialData.expiresAt
-      ? Math.max(
-          0,
-          Math.ceil(
-            (new Date(initialData.expiresAt).getTime() -
-              new Date(initialData.serverNow).getTime()) /
-              1000,
-          ),
-        )
-      : null,
-  );
-  const timerActive = seconds !== null && seconds > 0;
-  useEffect(() => {
-    if (!timerActive) return;
-    const timer = window.setInterval(
-      () =>
-        setSeconds((value) => (value === null ? null : Math.max(0, value - 1))),
-      1000,
-    );
-    return () => window.clearInterval(timer);
-  }, [timerActive]);
+  const question = data.question;
 
-  const answered = useMemo(
-    () =>
-      data?.questions.filter((question) => question.selectedOptionId).length ??
-      0,
-    [data],
-  );
-  if (data.submitted) {
-    router.replace(`/placement-test/results/${attemptId}`);
-    return <p>در حال نمایش نتیجه…</p>;
-  }
-  if (data.status === "EXPIRED" || seconds === 0)
-    return (
-      <div className="placement-run-card">
-        <h1>زمان آزمون به پایان رسیده است</h1>
-        <p>پاسخ تازه‌ای ثبت نمی‌شود. وضعیت آزمون از سرور تأیید شده است.</p>
-      </div>
-    );
-  const question = data.questions[index];
-  if (!question) return <p role="alert">سؤالی برای این آزمون وجود ندارد.</p>;
-
-  async function select(optionId: string, questionId: string) {
+  async function loadQuestion(questionOrder: number) {
     setSaving(true);
     setError("");
-    setRetrySelection(null);
+    try {
+      const response = await fetch(
+        `/api/placement-attempts/${attemptId}?questionOrder=${questionOrder}`,
+      );
+      const payload = (await response.json()) as AttemptDto & {
+        message?: string;
+      };
+      if (!response.ok)
+        throw new Error(payload.message ?? "دریافت سؤال انجام نشد.");
+      setData(payload);
+    } catch (reason) {
+      setError(
+        reason instanceof Error ? reason.message : "دریافت سؤال انجام نشد.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function select(optionId: string) {
+    if (!question) return;
+    const previouslyAnswered = Boolean(question.selectedOptionId);
+    setSaving(true);
+    setError("");
     setData((current) => ({
       ...current,
-      questions: current.questions.map((item) =>
-        item.id === questionId ? { ...item, selectedOptionId: optionId } : item,
-      ),
+      question: current.question
+        ? { ...current.question, selectedOptionId: optionId }
+        : null,
     }));
     try {
       const response = await fetch(
-        `/api/placement-attempts/${attemptId}/answers/${questionId}`,
+        `/api/placement-attempts/${attemptId}/answers/${question.id}`,
         {
           method: "PUT",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ optionId, currentQuestionOrder: index }),
+          body: JSON.stringify({
+            optionId,
+            currentQuestionOrder: question.displayOrder,
+          }),
         },
       );
       const payload = await response.json();
       if (!response.ok)
         throw new Error(payload.message ?? "ذخیره پاسخ انجام نشد.");
+      if (!previouslyAnswered)
+        setData((current) => ({
+          ...current,
+          answeredCount: current.answeredCount + 1,
+        }));
     } catch (reason) {
       setError(
         reason instanceof Error ? reason.message : "ذخیره پاسخ انجام نشد.",
       );
-      setRetrySelection({ questionId, optionId });
     } finally {
       setSaving(false);
     }
@@ -126,6 +101,7 @@ export function AttemptRunner({
 
   async function submit() {
     setSaving(true);
+    setError("");
     try {
       const response = await fetch(
         `/api/placement-attempts/${attemptId}/submit`,
@@ -137,149 +113,87 @@ export function AttemptRunner({
       );
       const payload = await response.json();
       if (!response.ok)
-        throw new Error(payload.message ?? "ارسال آزمون انجام نشد.");
+        throw new Error(payload.message ?? "ثبت آزمون انجام نشد.");
       router.replace(`/placement-test/results/${attemptId}`);
     } catch (reason) {
       setError(
-        reason instanceof Error ? reason.message : "ارسال آزمون انجام نشد.",
+        reason instanceof Error ? reason.message : "ثبت آزمون انجام نشد.",
       );
       setSaving(false);
     }
   }
 
-  if (reviewing)
-    return (
-      <section className="placement-run-card">
-        <h1>بازبینی پیش از ارسال</h1>
-        <dl className="placement-run-summary">
-          <div>
-            <dt>پاسخ‌داده‌شده</dt>
-            <dd>{answered}</dd>
-          </div>
-          <div>
-            <dt>بی‌پاسخ</dt>
-            <dd>{data.questions.length - answered}</dd>
-          </div>
-          <div>
-            <dt>کل سؤال‌ها</dt>
-            <dd>{data.questions.length}</dd>
-          </div>
-        </dl>
-        <p>پس از تأیید نهایی، پاسخ‌ها قابل تغییر نیستند.</p>
-        {error ? <p role="alert">{error}</p> : null}
-        <div className="placement-run-actions">
-          <button
-            className="ui-button ui-button--outline ui-button--medium"
-            onClick={() => setReviewing(false)}
-          >
-            بازگشت به سؤال‌ها
-          </button>
-          <button
-            className="ui-button ui-button--primary ui-button--medium"
-            disabled={saving}
-            onClick={() => void submit()}
-          >
-            تأیید و ارسال نهایی
-          </button>
-        </div>
-      </section>
-    );
-
+  if (data.submitted) {
+    router.replace(`/placement-test/results/${attemptId}`);
+    return <p>در حال نمایش نتیجه…</p>;
+  }
+  if (!question) return <p role="alert">سؤالی برای این آزمون وجود ندارد.</p>;
+  const isFinal = question.displayOrder === data.totalQuestions - 1;
   return (
-    <section className="placement-run-card">
+    <section className="placement-run-card" aria-busy={saving}>
       <header className="placement-run-header">
         <div>
           <p className="home-eyebrow">{data.title}</p>
           <h1>
-            سؤال {index + 1} از {data.questions.length}
+            سؤال {question.displayOrder + 1} از {data.totalQuestions}
           </h1>
         </div>
-        {seconds !== null ? (
-          <p
-            className="placement-timer"
-            aria-live={seconds <= 60 ? "polite" : "off"}
-          >
-            زمان باقی‌مانده: {Math.floor(seconds / 60)}:
-            {String(seconds % 60).padStart(2, "0")}
-          </p>
-        ) : null}
       </header>
-      {data.showProgress ? (
-        <progress max={data.questions.length} value={answered}>
-          پیشرفت: {answered} از {data.questions.length}
-        </progress>
-      ) : null}
+      <progress max={data.totalQuestions} value={data.answeredCount}>
+        پیشرفت: {data.answeredCount} از {data.totalQuestions}
+      </progress>
       {error ? (
         <div className="ui-alert ui-alert--error" role="alert">
-          <span aria-hidden="true">●</span>
-          <div>
-            <p className="ui-alert__title">پاسخ هنوز در سرور ذخیره نشده است.</p>
-            <p className="ui-alert__body">{error}</p>
-            {retrySelection ? (
-              <button
-                className="ui-button ui-button--outline ui-button--small"
-                type="button"
-                disabled={saving}
-                onClick={() =>
-                  void select(
-                    retrySelection.optionId,
-                    retrySelection.questionId,
-                  )
-                }
-              >
-                تلاش دوباره برای ذخیره
-              </button>
-            ) : null}
-          </div>
+          <p>{error}</p>
         </div>
       ) : null}
       <fieldset className="placement-options" disabled={saving}>
         <legend>{question.prompt}</legend>
-        {question.supportingText ? <p>{question.supportingText}</p> : null}
         {question.options.map((option) => (
           <label key={option.id} className="placement-option">
             <input
-              type="radio"
-              name={`question-${question.id}`}
               checked={question.selectedOptionId === option.id}
-              onChange={() => void select(option.id, question.id)}
+              name={`question-${question.id}`}
+              onChange={() => void select(option.id)}
+              type="radio"
             />
-            <span>
-              <bdi>{option.label}</bdi> — {option.content}
-            </span>
+            <span>{option.content}</span>
           </label>
         ))}
       </fieldset>
       <p aria-live="polite">
         {saving
           ? "در حال ذخیره…"
-          : error
-            ? "پاسخ انتخاب شده، اما ذخیرهٔ آن تأیید نشده است."
-            : question.selectedOptionId
-              ? "پاسخ در سرور ذخیره شده است."
-              : "هنوز پاسخی ثبت نشده است."}
+          : question.selectedOptionId
+            ? "پاسخ ذخیره شده است."
+            : "برای ادامه یک پاسخ انتخاب کنید."}
       </p>
       <nav className="placement-run-actions" aria-label="پیمایش سؤال‌ها">
         <button
           className="ui-button ui-button--outline ui-button--medium"
-          disabled={!data.allowPreviousNavigation || index === 0}
-          onClick={() => setIndex((value) => value - 1)}
+          disabled={saving || question.displayOrder === 0}
+          onClick={() => void loadQuestion(question.displayOrder - 1)}
+          type="button"
         >
           سؤال قبلی
         </button>
-        {index < data.questions.length - 1 ? (
+        {isFinal ? (
           <button
             className="ui-button ui-button--primary ui-button--medium"
-            onClick={() => setIndex((value) => value + 1)}
+            disabled={saving || !question.selectedOptionId || Boolean(error)}
+            onClick={() => void submit()}
+            type="button"
           >
-            سؤال بعدی
+            ثبت آزمون و مشاهده نتیجه
           </button>
         ) : (
           <button
             className="ui-button ui-button--primary ui-button--medium"
-            onClick={() => setReviewing(true)}
+            disabled={saving || !question.selectedOptionId || Boolean(error)}
+            onClick={() => void loadQuestion(question.displayOrder + 1)}
+            type="button"
           >
-            بازبینی و ارسال
+            سؤال بعدی
           </button>
         )}
       </nav>

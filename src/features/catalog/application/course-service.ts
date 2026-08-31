@@ -8,7 +8,6 @@ import { ConflictError, NotFoundError } from "@/server/errors/app-error";
 import { CourseFieldError } from "../domain/course-errors";
 import type { CourseDescriptionDocument } from "../domain/course-rich-text";
 import {
-  findOverlappingPlacementRange,
   normalizeCourseSlug,
   type SimplifiedCourseInput,
 } from "../domain/validation";
@@ -84,91 +83,6 @@ async function validateBookImage(
     });
 }
 
-async function validateRangeOverlap(
-  tx: Prisma.TransactionClient,
-  courseId: string | undefined,
-  input: SimplifiedCourseInput,
-) {
-  if (!courseId) return;
-  const scopes = await tx.placementTest.findMany({
-    where: {
-      OR: [
-        {
-          levelRules: {
-            some: { recommendations: { some: { courseId } } },
-          },
-        },
-        {
-          publishedVersion: {
-            levelRules: {
-              some: { recommendations: { some: { courseId } } },
-            },
-          },
-        },
-      ],
-    },
-    select: { id: true },
-  });
-  if (!scopes.length) return;
-  const scopeIds = scopes.map(({ id }) => id);
-  const others = await tx.course.findMany({
-    where: {
-      id: { not: courseId },
-      placementScoreMin: { not: null },
-      placementScoreMax: { not: null },
-      OR: [
-        {
-          placementRecommendations: {
-            some: { levelRule: { testId: { in: scopeIds } } },
-          },
-        },
-        {
-          placementVersionRecommendations: {
-            some: {
-              levelRule: {
-                version: {
-                  activeForTest: { id: { in: scopeIds } },
-                },
-              },
-            },
-          },
-        },
-      ],
-    },
-    select: {
-      id: true,
-      title: true,
-      placementScoreMin: true,
-      placementScoreMax: true,
-    },
-  });
-  const conflict = findOverlappingPlacementRange(
-    {
-      id: courseId,
-      title: input.title,
-      minimum: input.placementScoreMin,
-      maximum: input.placementScoreMax,
-    },
-    others.flatMap((course) =>
-      course.placementScoreMin === null || course.placementScoreMax === null
-        ? []
-        : [
-            {
-              id: course.id,
-              title: course.title,
-              minimum: course.placementScoreMin,
-              maximum: course.placementScoreMax,
-            },
-          ],
-    ),
-  );
-  if (conflict)
-    throw new CourseFieldError({
-      placementScoreMin: `بازه واردشده با دوره «${conflict.title}» (${conflict.minimum} تا ${conflict.maximum}) هم‌پوشانی دارد.`,
-      placementScoreMax: "برای هر امتیاز فقط یک دوره می‌تواند پیشنهاد شود.",
-    });
-}
-
 export type PersistCourseInput = {
   id?: string;
   expectedUpdatedAt?: string;
@@ -184,7 +98,7 @@ export async function persistCourse(
 ) {
   return prisma.$transaction(
     async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('course-placement-ranges'))`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('course-write'))`;
       const current = command.id
         ? await tx.course.findUnique({
             where: { id: command.id },
@@ -216,7 +130,6 @@ export async function persistCourse(
         command.input.coverMediaId,
         targetStatus === "PUBLISHED",
       );
-      await validateRangeOverlap(tx, current?.id, command.input);
       const categoryId =
         current?.categoryId ??
         (
@@ -242,8 +155,6 @@ export async function persistCourse(
         descriptionDocument: command.input.descriptionDocument,
         fullDescription: description,
         shortDescription: description.slice(0, 420),
-        placementScoreMin: command.input.placementScoreMin,
-        placementScoreMax: command.input.placementScoreMax,
         priceRial: BigInt(command.input.priceRial),
         pricingType: "FIXED" as const,
         status: targetStatus,
@@ -269,7 +180,6 @@ export async function persistCourse(
               "title",
               "coverMediaId",
               "descriptionDocument",
-              "placementScoreRange",
               "priceRial",
               "status",
             ],

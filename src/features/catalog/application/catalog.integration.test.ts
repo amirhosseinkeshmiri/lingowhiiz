@@ -29,8 +29,6 @@ describe("simplified course persistence", () => {
         },
       ],
     },
-    placementScoreMin: 1,
-    placementScoreMax: 20,
     priceRial: "12000000",
     ...overrides,
   });
@@ -94,8 +92,6 @@ describe("simplified course persistence", () => {
     expect(saved.course).toMatchObject({
       status: "PUBLISHED",
       coverMediaId,
-      placementScoreMin: 1,
-      placementScoreMax: 20,
       priceRial: 12000000n,
     });
     expect(saved.course.descriptionDocument).toMatchObject({ version: 1 });

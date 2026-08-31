@@ -71,22 +71,11 @@ describe("catalog validation", () => {
           },
         ],
       }),
-      placementScoreMin: "۱",
-      placementScoreMax: "۲۰",
       priceRial: "۱۲٬۰۰۰٬۰۰۰",
     };
     expect(simplifiedCourseInputSchema.parse(base)).toMatchObject({
-      placementScoreMin: 1,
-      placementScoreMax: 20,
       priceRial: "12000000",
     });
-    expect(
-      simplifiedCourseInputSchema.safeParse({
-        ...base,
-        placementScoreMin: "21",
-        placementScoreMax: "20",
-      }).success,
-    ).toBe(false);
     expect(
       simplifiedCourseInputSchema.safeParse({
         ...base,

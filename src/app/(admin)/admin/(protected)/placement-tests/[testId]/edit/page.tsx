@@ -1,12 +1,8 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { requireAdminRoutePermission } from "@/features/authorization/application/guards";
 import { ActionForm } from "@/features/catalog/presentation/action-form";
-import {
-  duplicatePlacementTestAction,
-  placementTestLifecycleAction,
-} from "@/features/placement/application/actions";
+import { placementTestLifecycleAction } from "@/features/placement/application/actions";
 import {
   getPlacementEditorOptions,
   getPlacementTestEditor,
@@ -32,17 +28,8 @@ export default async function EditPlacementTestPage({
           <p className="admin-eyebrow">{test.status}</p>
           <h1>{test.title}</h1>
           <p>
-            {test._count.questions} سؤال · {test.versions.length} نسخه immutable
-            · {test._count.attempts} تلاش
+            {test._count.questions} سؤال · {test._count.attempts} تلاش ثبت‌شده
           </p>
-        </div>
-        <div className="placement-header-actions">
-          <Link href={`/admin/placement-tests/${test.id}/questions`}>
-            مدیریت سؤال‌ها
-          </Link>
-          <Link href={`/admin/placement-tests/${test.id}/preview`}>
-            پیش‌نمایش
-          </Link>
         </div>
       </header>
       <PlacementTestEditor
@@ -50,22 +37,6 @@ export default async function EditPlacementTestPage({
         courses={courses}
         canPublish={actor.permissions.has("placement_tests.publish")}
       />
-      <section className="catalog-editor__section">
-        <h2>نسخه‌ها</h2>
-        {test.versions.length ? (
-          <ol>
-            {test.versions.map((version) => (
-              <li key={version.id}>
-                نسخه {version.versionNumber} · حداکثر {version.maximumScore}{" "}
-                امتیاز ·{" "}
-                <time>{version.publishedAt.toLocaleString("fa-IR")}</time>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p>هنوز نسخه‌ای منتشر نشده است.</p>
-        )}
-      </section>
       {actor.permissions.has("placement_tests.publish") ? (
         <ActionForm
           action={placementTestLifecycleAction}
@@ -81,24 +52,23 @@ export default async function EditPlacementTestPage({
               غیرفعال‌سازی
             </button>
           ) : null}
-          <button
-            className="ui-button ui-button--outline ui-button--medium"
-            name="intent"
-            value="archive"
-          >
-            آرشیو
-          </button>
-        </ActionForm>
-      ) : null}
-      {actor.permissions.has("placement_tests.create") ? (
-        <ActionForm
-          action={duplicatePlacementTestAction}
-          className="placement-inline-form"
-        >
-          <input type="hidden" name="testId" value={test.id} />
-          <button className="ui-button ui-button--outline ui-button--medium">
-            ساخت کپی پیش‌نویس
-          </button>
+          {test.status === "ARCHIVED" ? (
+            <button
+              className="ui-button ui-button--outline ui-button--medium"
+              name="intent"
+              value="restore"
+            >
+              بازگردانی به پیش‌نویس
+            </button>
+          ) : (
+            <button
+              className="ui-button ui-button--outline ui-button--medium"
+              name="intent"
+              value="archive"
+            >
+              آرشیو
+            </button>
+          )}
         </ActionForm>
       ) : null}
     </section>

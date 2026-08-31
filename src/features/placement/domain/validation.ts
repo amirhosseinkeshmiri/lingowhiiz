@@ -1,151 +1,77 @@
 import { z } from "zod";
 
-import { slugSchema } from "@/features/catalog/domain/validation";
+import { validateCompleteCourseCoverage } from "./v2";
 
-const optionalText = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max)
-    .transform((value) => value || null);
-const optionalPositiveInteger = z
-  .union([z.literal(""), z.coerce.number().int().positive()])
-  .transform((value) => (value === "" ? null : value));
-const optionalNonNegativeInteger = z
-  .union([z.literal(""), z.coerce.number().int().nonnegative()])
-  .transform((value) => (value === "" ? null : value));
-
-export const placementTestInputSchema = z
-  .object({
-    key: z
-      .string()
-      .trim()
-      .min(2)
-      .max(80)
-      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-    title: z.string().trim().min(2).max(180),
-    slug: slugSchema,
-    shortDescription: optionalText(420),
-    fullDescription: optionalText(10_000),
-    instructions: optionalText(10_000),
-    language: z.string().trim().min(2).max(20),
-    timeLimitMinutes: optionalPositiveInteger,
-    attemptLimit: optionalPositiveInteger,
-    retakeCooldownHours: optionalNonNegativeInteger,
-    randomizeQuestions: z.boolean(),
-    randomizeOptions: z.boolean(),
-    showProgress: z.boolean(),
-    allowPreviousNavigation: z.boolean(),
-    requireAuthentication: z.boolean(),
-    speakingReviewMode: z.boolean(),
-    writingReviewMode: z.boolean(),
-    activeFrom: z.union([z.literal(""), z.coerce.date()]),
-    activeUntil: z.union([z.literal(""), z.coerce.date()]),
-    seoTitle: optionalText(180),
-    seoDescription: optionalText(320),
-    levelRules: z
-      .array(
-        z.object({
-          key: z
-            .string()
-            .min(1)
-            .max(80)
-            .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-          title: z.string().min(1).max(160),
-          minimumScore: z.number().int().nonnegative(),
-          maximumScore: z.number().int().nonnegative(),
-          description: z.string().max(2_000),
-          recommendationText: z.string().max(2_000),
-          courseIds: z.array(z.string().uuid()).max(20),
-        }),
-      )
-      .max(30),
-  })
-  .superRefine((value, context) => {
-    if (
-      value.activeFrom !== "" &&
-      value.activeUntil !== "" &&
-      value.activeUntil <= value.activeFrom
-    )
-      context.addIssue({
-        code: "custom",
-        path: ["activeUntil"],
-        message: "پایان دسترسی باید بعد از شروع باشد.",
-      });
-  });
-
-export type PlacementTestInput = z.infer<typeof placementTestInputSchema>;
-
-export const difficultyValues = [
-  "BEGINNER",
-  "ELEMENTARY",
-  "PRE_INTERMEDIATE",
-  "INTERMEDIATE",
-  "UPPER_INTERMEDIATE",
-  "ADVANCED",
-] as const;
-
-export const placementQuestionInputSchema = z.object({
-  prompt: z.string().trim().min(2).max(10_000),
-  supportingText: optionalText(10_000),
-  mediaId: z
-    .union([z.literal(""), z.string().uuid()])
-    .optional()
-    .transform((value) => (!value ? null : value)),
-  skillCategoryId: z.string().uuid(),
-  difficulty: z.enum(difficultyValues),
-  scoreWeight: z.coerce.number().int().positive().max(10_000),
-  explanation: optionalText(10_000),
+const placementV2DraftQuestionSchema = z.object({
+  id: z.string().uuid().optional(),
+  prompt: z.string().trim().max(10_000),
   options: z
-    .array(z.string().trim().min(1).max(2_000))
+    .array(z.string().trim().max(2_000))
     .length(4, "هر سؤال باید دقیقاً چهار گزینه داشته باشد."),
-  correctIndex: z.coerce.number().int().min(0).max(3),
+  correctIndex: z.number().int().min(0).max(3),
 });
 
-export type PlacementQuestionInput = z.infer<
-  typeof placementQuestionInputSchema
->;
+export const placementV2DraftInputSchema = z.object({
+  title: z.string().trim().max(180),
+  maximumScore: z.preprocess(
+    (value) => (String(value ?? "").trim() ? value : null),
+    z.coerce.number().int().positive().max(1_000_000).nullable(),
+  ),
+  courses: z.array(
+    z.object({
+      courseId: z.union([z.literal(""), z.string().uuid()]),
+      scoreMin: z.number().int().nonnegative(),
+      scoreMax: z.number().int().nonnegative(),
+    }),
+  ),
+  questions: z.array(placementV2DraftQuestionSchema),
+});
 
-export class LevelRuleParseError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "LevelRuleParseError";
-  }
-}
-
-export function parseLevelRuleLines(value: FormDataEntryValue | null) {
-  return String(value ?? "")
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line, index) => {
-      const [
-        key = "",
-        title = "",
-        minimumScore = "",
-        maximumScore = "",
-        description = "",
-        recommendationText = "",
-        courseIds = "",
-      ] = line.split("|").map((part) => part.trim());
-      if (!/^\d+$/.test(minimumScore) || !/^\d+$/.test(maximumScore))
-        throw new LevelRuleParseError(
-          `بازه امتیاز در خط ${index + 1} معتبر نیست؛ حداقل و حداکثر باید عدد صحیح صفر یا بیشتر باشند.`,
-        );
-      return {
-        key,
-        title,
-        minimumScore: Number(minimumScore),
-        maximumScore: Number(maximumScore),
-        description,
-        recommendationText,
-        courseIds: courseIds
-          .split(",")
-          .map((id) => id.trim())
-          .filter(Boolean),
-      };
+export const placementV2InputSchema = placementV2DraftInputSchema.superRefine(
+  (value, context) => {
+    if (value.title.length < 2)
+      context.addIssue({
+        code: "custom",
+        path: ["title"],
+        message: "عنوان آزمون لازم است.",
+      });
+    if (value.maximumScore === null)
+      context.addIssue({
+        code: "custom",
+        path: ["maximumScore"],
+        message: "حداکثر امتیاز باید عدد صحیح مثبت باشد.",
+      });
+    value.questions.forEach((question, questionIndex) => {
+      if (!question.prompt)
+        context.addIssue({
+          code: "custom",
+          path: ["questions", questionIndex, "prompt"],
+          message: "متن سؤال لازم است.",
+        });
+      question.options.forEach((option, optionIndex) => {
+        if (!option)
+          context.addIssue({
+            code: "custom",
+            path: ["questions", questionIndex, "options", optionIndex],
+            message: "متن هر چهار گزینه لازم است.",
+          });
+      });
     });
-}
+    if (value.courses.some(({ courseId }) => !courseId))
+      context.addIssue({
+        code: "custom",
+        path: ["courses"],
+        message: "برای هر بازه یک دوره انتخاب کنید.",
+      });
+    for (const message of validateCompleteCourseCoverage(
+      value.courses,
+      value.maximumScore ?? 0,
+    ))
+      context.addIssue({ code: "custom", path: ["courses"], message });
+  },
+);
+
+export type PlacementV2Input = z.infer<typeof placementV2InputSchema>;
 
 export function validateLevelCoverage(
   rules: readonly { minimumScore: number; maximumScore: number }[],

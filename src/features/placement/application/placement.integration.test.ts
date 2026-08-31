@@ -320,9 +320,11 @@ describe("placement version and review persistence", () => {
       userId: learnerUserId,
       requestId: "phase10-read-b",
     });
-    expect(secondDelivery.questions).toEqual(firstDelivery.questions);
+    expect(secondDelivery.question).toEqual(firstDelivery.question);
     expect(JSON.stringify(firstDelivery)).not.toContain("isCorrect");
-    const question = firstDelivery.questions[0]!;
+    const question = firstDelivery.question;
+    expect(question).not.toBeNull();
+    if (!question) throw new Error("Expected the first placement question.");
     const trusted = await prisma.placementVersionQuestion.findUniqueOrThrow({
       where: { id: question.id },
       include: { options: true },

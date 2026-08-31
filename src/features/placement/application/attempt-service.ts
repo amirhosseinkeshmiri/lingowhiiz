@@ -14,6 +14,7 @@ import { deliveryOrder } from "../domain/ordering";
 import { parseOptionOrder } from "../domain/attempt-validation";
 import { scorePlacement, selectPlacementLevel } from "../domain/scoring";
 import { matchPlacementCourse } from "../domain/course-matching";
+import { matchVersionCourse, normalizedPlacementScore } from "../domain/v2";
 
 const transactionOptions = {
   isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
@@ -164,7 +165,7 @@ async function startOrResumeAttemptOnce(input: {
           version.randomizeOptions,
         ),
         maximumScore: question.scoreWeight,
-        skillKeySnapshot: question.skillKeySnapshot,
+        skillKeySnapshot: question.skillKeySnapshot ?? "v2",
         questionPromptSnapshot: question.prompt,
       })),
     });
@@ -230,6 +231,7 @@ export async function getLearnerAttempt(input: {
   userId: string;
   requestId: string;
   now?: Date;
+  questionOrder?: number;
 }) {
   const now = input.now ?? new Date();
   return input.prisma.$transaction(async (tx) => {
@@ -297,6 +299,10 @@ export async function getLearnerAttempt(input: {
         selectedOptionId: answer.selectedVersionOptionId,
       };
     });
+    const requestedOrder = Math.min(
+      Math.max(input.questionOrder ?? attempt.currentQuestionOrder, 0),
+      Math.max(questions.length - 1, 0),
+    );
     return {
       attemptId: attempt.id,
       status,
@@ -309,7 +315,11 @@ export async function getLearnerAttempt(input: {
       expiresAt: attempt.expiresAt,
       serverNow: now,
       submitted: Boolean(attempt.result),
-      questions,
+      question: questions[requestedOrder] ?? null,
+      totalQuestions: questions.length,
+      answeredCount: questions.filter(
+        ({ selectedOptionId }) => selectedOptionId,
+      ).length,
     };
   }, transactionOptions);
 }
@@ -411,6 +421,7 @@ async function submitAttemptOnce(input: {
               orderBy: { sortOrder: "asc" },
               include: { recommendations: { orderBy: { sortOrder: "asc" } } },
             },
+            courses: { orderBy: { sortOrder: "asc" } },
           },
         },
         answers: true,
@@ -435,32 +446,66 @@ async function submitAttemptOnce(input: {
     const answerByQuestion = new Map(
       attempt.answers.map((answer) => [answer.versionQuestionId, answer]),
     );
-    const scored = scorePlacement(
-      attempt.testVersion.questions.map((question) => {
-        const correct = question.options.filter((option) => option.isCorrect);
-        if (correct.length !== 1)
-          throw new Error("Malformed immutable placement options.");
-        return {
-          id: question.id,
-          scoreWeight: question.scoreWeight,
-          skillCategoryId: question.skillCategoryId,
-          skillKey: question.skillKeySnapshot,
-          skillTitle: question.skillTitleSnapshot,
-          correctOptionId: correct[0]!.id,
-          selectedOptionId:
-            answerByQuestion.get(question.id)?.selectedVersionOptionId ?? null,
-        };
-      }),
-      attempt.testVersion.maximumScore,
-    );
-    const level = selectPlacementLevel(
-      attempt.testVersion.levelRules,
-      scored.automaticScore,
-    );
-    const candidateIds = level.recommendations.map((item) => item.courseId);
-    const candidates = candidateIds.length
-      ? await tx.course.findMany({
-          where: { id: { in: candidateIds }, status: "PUBLISHED" },
+    const scoredAnswers = attempt.testVersion.questions.map((question) => {
+      const correct = question.options.filter((option) => option.isCorrect);
+      if (correct.length !== 1)
+        throw new Error("Malformed immutable placement options.");
+      const selectedOptionId =
+        answerByQuestion.get(question.id)?.selectedVersionOptionId ?? null;
+      const isCorrect = selectedOptionId === correct[0]!.id;
+      return {
+        questionId: question.id,
+        isCorrect,
+        awardedScore: isCorrect ? question.scoreWeight : 0,
+        correctOptionContent: correct[0]!.content,
+      };
+    });
+    const isV2 = attempt.testVersion.scoringMode === "NORMALIZED_CORRECT_COUNT";
+    if (
+      isV2 &&
+      attempt.answers.filter(({ selectedVersionOptionId }) =>
+        Boolean(selectedVersionOptionId),
+      ).length !== attempt.testVersion.questions.length
+    )
+      throw new ConflictError("برای ثبت آزمون باید به همه سؤال‌ها پاسخ دهید.");
+    const legacyScored = isV2
+      ? null
+      : scorePlacement(
+          attempt.testVersion.questions.map((question) => ({
+            id: question.id,
+            scoreWeight: question.scoreWeight,
+            skillCategoryId: question.skillCategoryId!,
+            skillKey: question.skillKeySnapshot!,
+            skillTitle: question.skillTitleSnapshot!,
+            correctOptionId: question.options.find(
+              ({ isCorrect }) => isCorrect,
+            )!.id,
+            selectedOptionId:
+              answerByQuestion.get(question.id)?.selectedVersionOptionId ??
+              null,
+          })),
+          attempt.testVersion.maximumScore,
+        );
+    const correctCount = scoredAnswers.filter(
+      ({ isCorrect }) => isCorrect,
+    ).length;
+    const automaticScore = isV2
+      ? normalizedPlacementScore(
+          correctCount,
+          attempt.testVersion.questions.length,
+          attempt.testVersion.maximumScore,
+        )
+      : legacyScored!.automaticScore;
+    const level = isV2
+      ? null
+      : selectPlacementLevel(attempt.testVersion.levelRules, automaticScore);
+    const legacyCandidates = isV2
+      ? []
+      : await tx.course.findMany({
+          where: {
+            id: { in: level!.recommendations.map(({ courseId }) => courseId) },
+            status: "PUBLISHED",
+          },
           select: {
             id: true,
             title: true,
@@ -468,19 +513,30 @@ async function submitAttemptOnce(input: {
             placementScoreMin: true,
             placementScoreMax: true,
           },
-        })
+        });
+    const courseMatch = isV2
+      ? matchVersionCourse(attempt.testVersion.courses, automaticScore)
+      : matchPlacementCourse(legacyCandidates, automaticScore);
+    const matchedCourse =
+      courseMatch.kind === "matched" ? courseMatch.course : null;
+    const matchedCourseId = matchedCourse
+      ? "courseId" in matchedCourse
+        ? matchedCourse.courseId
+        : matchedCourse.id
+      : null;
+    const matchedTitle = matchedCourse
+      ? "courseTitleSnapshot" in matchedCourse
+        ? matchedCourse.courseTitleSnapshot
+        : matchedCourse.title
+      : "نیازمند بررسی";
+    const matchedSlug = matchedCourse
+      ? "courseSlugSnapshot" in matchedCourse
+        ? matchedCourse.courseSlugSnapshot
+        : matchedCourse.slug
+      : null;
+    const recommendations = matchedCourseId
+      ? [{ courseId: matchedCourseId, title: matchedTitle, slug: matchedSlug! }]
       : [];
-    const courseMatch = matchPlacementCourse(candidates, scored.automaticScore);
-    const recommendations =
-      courseMatch.kind === "matched"
-        ? [
-            {
-              courseId: courseMatch.course.id,
-              title: courseMatch.course.title,
-              slug: courseMatch.course.slug,
-            },
-          ]
-        : [];
     const finalStatus =
       attempt.requiresSpeakingReview || attempt.requiresWritingReview
         ? "REVIEW_PENDING"
@@ -489,11 +545,7 @@ async function submitAttemptOnce(input: {
       where: { id: attempt.id },
       data: { status: "SUBMITTED", submittedAt: now, lastActivityAt: now },
     });
-    for (const result of scored.answers) {
-      const question = attempt.testVersion.questions.find(
-        ({ id }) => id === result.questionId,
-      )!;
-      const correct = question.options.find(({ isCorrect }) => isCorrect)!;
+    for (const result of scoredAnswers) {
       await tx.placementAttemptAnswer.update({
         where: {
           attemptId_versionQuestionId: {
@@ -503,30 +555,41 @@ async function submitAttemptOnce(input: {
         },
         data: {
           isCorrect: result.isCorrect,
-          awardedScore: result.awardedScore,
-          correctOptionSnapshot: correct.content,
+          awardedScore: isV2 ? (result.isCorrect ? 1 : 0) : result.awardedScore,
+          correctOptionSnapshot: result.correctOptionContent,
         },
       });
     }
     const result = await tx.placementResult.create({
       data: {
         attemptId: attempt.id,
-        automaticScore: scored.automaticScore,
-        totalScore: scored.automaticScore,
-        maximumScore: scored.maximumScore,
-        levelKey: level.key,
-        levelTitle: level.title,
-        description: level.description,
-        recommendationText: level.recommendationText,
+        automaticScore,
+        totalScore: automaticScore,
+        maximumScore: attempt.testVersion.maximumScore,
+        levelKey: isV2 ? "course" : level!.key,
+        levelTitle: isV2 ? matchedTitle : level!.title,
+        description: isV2 ? null : level!.description,
+        recommendationText: isV2
+          ? "برای تأیید نهایی سطح، منتظر تماس ما جهت انجام مصاحبه آنلاین باشید."
+          : level!.recommendationText,
         recommendationsSnapshot: recommendations,
+        correctCount: isV2 ? correctCount : null,
+        totalQuestions: isV2 ? attempt.testVersion.questions.length : null,
+        suggestedCourseId: isV2 ? matchedCourseId : null,
         finalizedAt: now,
-        skillResults: {
-          create: scored.skills.map(({ skillTitle, ...skill }, sortOrder) => ({
-            ...skill,
-            skillTitleSnapshot: skillTitle,
-            sortOrder,
-          })),
-        },
+        ...(isV2
+          ? {}
+          : {
+              skillResults: {
+                create: legacyScored!.skills.map(
+                  ({ skillTitle, ...skill }, sortOrder) => ({
+                    ...skill,
+                    skillTitleSnapshot: skillTitle,
+                    sortOrder,
+                  }),
+                ),
+              },
+            }),
       },
     });
     if (courseMatch.kind === "matched") {
@@ -534,8 +597,8 @@ async function submitAttemptOnce(input: {
         data: {
           userId: input.userId,
           placementAttemptId: attempt.id,
-          suggestedCourseId: courseMatch.course.id,
-          score: scored.automaticScore,
+          suggestedCourseId: matchedCourseId!,
+          score: automaticScore,
         },
       });
       await tx.auditLog.create({
@@ -547,8 +610,8 @@ async function submitAttemptOnce(input: {
           entityId: approval.id,
           metadata: {
             attemptId: attempt.id,
-            courseId: courseMatch.course.id,
-            score: scored.automaticScore,
+            courseId: matchedCourseId,
+            score: automaticScore,
           },
         },
       });
@@ -561,12 +624,15 @@ async function submitAttemptOnce(input: {
           entityType: "PlacementAttempt",
           entityId: attempt.id,
           metadata: {
-            score: scored.automaticScore,
+            testVersionId: attempt.testVersion.id,
+            score: automaticScore,
             matchCount:
               courseMatch.kind === "multiple" ? courseMatch.courses.length : 0,
             courseIds:
               courseMatch.kind === "multiple"
-                ? courseMatch.courses.map(({ id }) => id)
+                ? courseMatch.courses.map((course) =>
+                    "courseId" in course ? course.courseId : course.id,
+                  )
                 : [],
           },
         },
@@ -577,12 +643,12 @@ async function submitAttemptOnce(input: {
       data: {
         status: finalStatus,
         completedAt: now,
-        automaticScore: scored.automaticScore,
-        score: scored.automaticScore,
-        maximumScore: scored.maximumScore,
-        calculatedLevelKey: level.key,
-        calculatedLevelTitle: level.title,
-        resultDescription: level.description,
+        automaticScore,
+        score: automaticScore,
+        maximumScore: attempt.testVersion.maximumScore,
+        calculatedLevelKey: isV2 ? "course" : level!.key,
+        calculatedLevelTitle: isV2 ? matchedTitle : level!.title,
+        resultDescription: isV2 ? null : level!.description,
         reviewStatus:
           finalStatus === "REVIEW_PENDING" ? "PENDING" : "NOT_REQUIRED",
       },

@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import { requireAdminRoutePermission } from "@/features/authorization/application/guards";
 import type { CatalogActionState } from "@/features/catalog/application/actions";
+import { normalizeCourseSlug } from "@/features/catalog/domain/validation";
 import { getPrisma } from "@/server/database/prisma";
 import { actionErrorMessage } from "@/server/errors/action-error";
 import { ConflictError, ValidationError } from "@/server/errors/app-error";
@@ -15,20 +16,16 @@ import { resolveRequestId } from "@/server/security/request-id";
 import { assertSameOriginHeaders } from "@/server/security/same-origin";
 
 import {
-  LevelRuleParseError,
-  parseLevelRuleLines,
-  placementQuestionInputSchema,
-  placementTestInputSchema,
+  placementV2DraftInputSchema,
+  placementV2InputSchema,
 } from "../domain/validation";
 import {
   placementFieldFailure,
-  placementQuestionFieldFailure,
   placementValidationFailure,
 } from "../domain/field-errors";
 import { publishPlacementTest } from "./publication";
 
 const fail = (message: string): CatalogActionState => ({ ok: false, message });
-const checked = (form: FormData, key: string) => form.get(key) === "on";
 
 async function context(
   permission: Parameters<typeof requireAdminRoutePermission>[0],
@@ -42,30 +39,22 @@ async function context(
   };
 }
 
-function parseTest(form: FormData) {
-  return placementTestInputSchema.parse({
-    key: form.get("key"),
+function parseJson(value: FormDataEntryValue | null) {
+  try {
+    return JSON.parse(String(value ?? "[]")) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+function parseTest(form: FormData, publishing: boolean) {
+  return (
+    publishing ? placementV2InputSchema : placementV2DraftInputSchema
+  ).parse({
     title: form.get("title"),
-    slug: form.get("slug"),
-    shortDescription: form.get("shortDescription"),
-    fullDescription: form.get("fullDescription"),
-    instructions: form.get("instructions"),
-    language: form.get("language"),
-    timeLimitMinutes: form.get("timeLimitMinutes"),
-    attemptLimit: form.get("attemptLimit"),
-    retakeCooldownHours: form.get("retakeCooldownHours"),
-    randomizeQuestions: checked(form, "randomizeQuestions"),
-    randomizeOptions: checked(form, "randomizeOptions"),
-    showProgress: checked(form, "showProgress"),
-    allowPreviousNavigation: checked(form, "allowPreviousNavigation"),
-    requireAuthentication: checked(form, "requireAuthentication"),
-    speakingReviewMode: checked(form, "speakingReviewMode"),
-    writingReviewMode: checked(form, "writingReviewMode"),
-    activeFrom: form.get("activeFrom"),
-    activeUntil: form.get("activeUntil"),
-    seoTitle: form.get("seoTitle"),
-    seoDescription: form.get("seoDescription"),
-    levelRules: parseLevelRuleLines(form.get("levelRules")),
+    maximumScore: form.get("maximumScore"),
+    courses: parseJson(form.get("courses")),
+    questions: parseJson(form.get("questions")),
   });
 }
 
@@ -93,10 +82,7 @@ function duplicatePlacementFailure(
 }
 
 function placementTestFailure(error: unknown): CatalogActionState {
-  if (error instanceof z.ZodError)
-    return placementValidationFailure(error, "test");
-  if (error instanceof LevelRuleParseError)
-    return placementFieldFailure({ levelRules: error.message });
+  if (error instanceof z.ZodError) return placementValidationFailure(error);
   if (
     error instanceof Prisma.PrismaClientKnownRequestError &&
     error.code === "P2002"
@@ -107,25 +93,15 @@ function placementTestFailure(error: unknown): CatalogActionState {
     error.code === "P2003"
   )
     return placementFieldFailure({
-      levelRules:
-        "یکی از دوره‌های پیشنهادی دیگر در دسترس نیست؛ شناسه‌ها را به‌روزرسانی کنید.",
+      courses: "یکی از دوره‌های انتخاب‌شده دیگر در دسترس نیست.",
     });
   if (error instanceof ConflictError)
     return fail(
       `${error.message} تغییرات محلی و نسخهٔ بازیابی شما حفظ شده است.`,
     );
   if (error instanceof ValidationError)
-    return placementFieldFailure({ levelRules: error.message }, error.message);
+    return placementFieldFailure({ courses: error.message }, error.message);
   return fail(actionErrorMessage(error, "ذخیره آزمون انجام نشد."));
-}
-
-function placementQuestionFailure(error: unknown): CatalogActionState {
-  if (error instanceof z.ZodError)
-    return placementValidationFailure(error, "question");
-  if (error instanceof ConflictError) return fail(error.message);
-  if (error instanceof ValidationError)
-    return placementQuestionFieldFailure({ mediaId: error.message });
-  return fail(actionErrorMessage(error, "ذخیره سؤال انجام نشد."));
 }
 
 export async function savePlacementTestAction(
@@ -137,8 +113,6 @@ export async function savePlacementTestAction(
     const intent = String(form.get("intent") ?? "save");
     if (!new Set(["save", "publish"]).has(intent))
       return fail("عملیات ذخیره آزمون معتبر نیست.");
-    if (intent === "publish" && !id)
-      return fail("ابتدا پیش‌نویس آزمون را ذخیره و سؤال‌ها را اضافه کنید.");
     const expectedUpdatedAt = String(form.get("updatedAt") ?? "");
     if (
       !z
@@ -153,98 +127,117 @@ export async function savePlacementTestAction(
     );
     if (intent === "publish")
       await requireAdminRoutePermission("placement_tests.publish");
-    const input = parseTest(form);
+    const input = parseTest(form, intent === "publish");
     const prisma = getPrisma();
-    const allCourseIds = [
-      ...new Set(input.levelRules.flatMap((rule) => rule.courseIds)),
-    ];
-    if (allCourseIds.length) {
-      const count = await prisma.course.count({
-        where: { id: { in: allCourseIds } },
-      });
-      if (count !== allCourseIds.length)
-        throw new ValidationError("یک دوره پیشنهادی معتبر نیست.");
-    }
-    const saved = await prisma.$transaction(async (tx) => {
-      const current = id
-        ? await tx.placementTest.findUnique({
-            where: { id },
-            select: { updatedAt: true },
-          })
-        : null;
-      if (id && !current)
-        throw new ConflictError("آزمون پیدا نشد یا حذف شده است.");
-      if (
-        current &&
-        expectedUpdatedAt &&
-        current.updatedAt.toISOString() !== expectedUpdatedAt
-      )
-        throw new ConflictError(
-          "این آزمون پس از بازشدن فرم توسط شخص دیگری تغییر کرده است.",
+    const saved = await prisma.$transaction(
+      async (tx) => {
+        const lockKey = id || `placement-v2:${input.title}`;
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+        const current = id
+          ? await tx.placementTest.findUnique({
+              where: { id },
+              select: { updatedAt: true, slug: true, key: true, status: true },
+            })
+          : null;
+        if (id && !current)
+          throw new ConflictError("آزمون پیدا نشد یا حذف شده است.");
+        if (
+          current &&
+          expectedUpdatedAt &&
+          current.updatedAt.toISOString() !== expectedUpdatedAt
+        )
+          throw new ConflictError(
+            "این آزمون پس از بازشدن فرم توسط شخص دیگری تغییر کرده است.",
+          );
+        if (current?.status === "ARCHIVED")
+          throw new ConflictError("آزمون آرشیوشده قابل ویرایش نیست.");
+        const selectedCourses = input.courses.filter(
+          ({ courseId }) => courseId,
         );
-      const data = {
-        key: input.key,
-        title: input.title,
-        slug: input.slug,
-        shortDescription: input.shortDescription,
-        fullDescription: input.fullDescription,
-        instructions: input.instructions,
-        language: input.language,
-        timeLimitMinutes: input.timeLimitMinutes,
-        attemptLimit: input.attemptLimit,
-        retakeCooldownHours: input.retakeCooldownHours,
-        randomizeQuestions: input.randomizeQuestions,
-        randomizeOptions: input.randomizeOptions,
-        showProgress: input.showProgress,
-        allowPreviousNavigation: input.allowPreviousNavigation,
-        requireAuthentication: input.requireAuthentication,
-        speakingReviewMode: input.speakingReviewMode,
-        writingReviewMode: input.writingReviewMode,
-        activeFrom: input.activeFrom === "" ? null : input.activeFrom,
-        activeUntil: input.activeUntil === "" ? null : input.activeUntil,
-        seoTitle: input.seoTitle,
-        seoDescription: input.seoDescription,
-      };
-      const test = id
-        ? await tx.placementTest.update({ where: { id }, data })
-        : await tx.placementTest.create({
-            data: { id: randomUUID(), ...data },
+        const selected = await tx.course.findMany({
+          where: {
+            id: { in: selectedCourses.map(({ courseId }) => courseId) },
+          },
+          select: { id: true },
+        });
+        if (selected.length !== selectedCourses.length)
+          throw new ValidationError("یکی از دوره‌های انتخاب‌شده معتبر نیست.");
+        const generated = normalizeCourseSlug(input.title) || "placement-test";
+        const suffix = randomUUID().slice(0, 8);
+        const data = {
+          key: current?.key ?? `${generated}-${suffix}`.slice(0, 80),
+          title: input.title,
+          slug: current?.slug ?? `${generated}-${suffix}`.slice(0, 140),
+          scoringMode: "NORMALIZED_CORRECT_COUNT" as const,
+          maximumScore: input.maximumScore,
+          instructions: "برای هر سؤال یک پاسخ انتخاب کنید.",
+          randomizeQuestions: false,
+          randomizeOptions: false,
+          showProgress: true,
+          allowPreviousNavigation: true,
+          requireAuthentication: true,
+          speakingReviewMode: false,
+          writingReviewMode: false,
+        };
+        const test = id
+          ? await tx.placementTest.update({ where: { id }, data })
+          : await tx.placementTest.create({
+              data: { id: randomUUID(), ...data },
+            });
+        await tx.placementTestCourse.deleteMany({
+          where: { placementTestId: test.id },
+        });
+        if (selectedCourses.length)
+          await tx.placementTestCourse.createMany({
+            data: selectedCourses.map((course, sortOrder) => ({
+              placementTestId: test.id,
+              courseId: course.courseId,
+              scoreMin: course.scoreMin,
+              scoreMax: course.scoreMax,
+              sortOrder,
+            })),
           });
-      await tx.placementLevelRule.deleteMany({ where: { testId: test.id } });
-      for (const [sortOrder, rule] of input.levelRules.entries()) {
-        await tx.placementLevelRule.create({
+        await tx.placementQuestion.deleteMany({ where: { testId: test.id } });
+        for (const [sortOrder, question] of input.questions.entries()) {
+          await tx.placementQuestion.create({
+            data: {
+              testId: test.id,
+              prompt: question.prompt,
+              sortOrder,
+              scoreWeight: 1,
+              options: {
+                create: question.options.map((content, optionIndex) => ({
+                  label: String(optionIndex + 1),
+                  content,
+                  isCorrect: optionIndex === question.correctIndex,
+                  sortOrder: optionIndex,
+                })),
+              },
+            },
+          });
+        }
+        await tx.auditLog.create({
           data: {
-            testId: test.id,
-            key: rule.key,
-            title: rule.title,
-            minimumScore: rule.minimumScore,
-            maximumScore: rule.maximumScore,
-            description: rule.description || null,
-            recommendationText: rule.recommendationText || null,
-            sortOrder,
-            recommendations: {
-              create: rule.courseIds.map((courseId, recommendationOrder) => ({
-                courseId,
-                sortOrder: recommendationOrder,
-              })),
+            actorUserId: actor.userId,
+            requestId,
+            action: id ? "placement.test_edited" : "placement.test_created",
+            entityType: "PlacementTest",
+            entityId: test.id,
+            metadata: {
+              fields: ["title", "maximumScore", "courseRanges", "questions"],
+              courseCount: input.courses.length,
+              questionCount: input.questions.length,
             },
           },
         });
-      }
-      await tx.auditLog.create({
-        data: {
-          actorUserId: actor.userId,
-          requestId,
-          action: id ? "placement.test_edited" : "placement.test_created",
-          entityType: "PlacementTest",
-          entityId: test.id,
-          metadata: {
-            fields: ["definition", "policy", "levelRules", "recommendations"],
-          },
-        },
-      });
-      return test;
-    });
+        return test;
+      },
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        maxWait: 5_000,
+        timeout: 15_000,
+      },
+    );
     revalidatePath("/admin/placement-tests");
     revalidatePath(`/admin/placement-tests/${saved.id}/edit`);
     if (intent === "publish") {
@@ -334,325 +327,6 @@ export async function placementTestLifecycleAction(
   } catch (error) {
     return fail(actionErrorMessage(error, "عملیات انتشار انجام نشد."));
   }
-}
-
-export async function duplicatePlacementTestAction(
-  _state: CatalogActionState,
-  form: FormData,
-): Promise<CatalogActionState> {
-  try {
-    const sourceId = String(form.get("testId"));
-    const { actor, requestId } = await context("placement_tests.create");
-    const prisma = getPrisma();
-    const source = await prisma.placementTest.findUniqueOrThrow({
-      where: { id: sourceId },
-      include: {
-        questions: {
-          include: { options: true },
-          orderBy: { sortOrder: "asc" },
-        },
-        levelRules: {
-          include: { recommendations: true },
-          orderBy: { sortOrder: "asc" },
-        },
-      },
-    });
-    const suffix = Date.now().toString(36);
-    const copy = await prisma.$transaction(async (tx) => {
-      const test = await tx.placementTest.create({
-        data: {
-          id: randomUUID(),
-          key: `${source.key}-copy-${suffix}`,
-          title: `${source.title} — نسخه کپی`,
-          slug: `${source.slug}-copy-${suffix}`,
-          shortDescription: source.shortDescription,
-          fullDescription: source.fullDescription,
-          instructions: source.instructions,
-          language: source.language,
-          timeLimitMinutes: source.timeLimitMinutes,
-          attemptLimit: source.attemptLimit,
-          retakeCooldownHours: source.retakeCooldownHours,
-          randomizeQuestions: source.randomizeQuestions,
-          randomizeOptions: source.randomizeOptions,
-          showProgress: source.showProgress,
-          allowPreviousNavigation: source.allowPreviousNavigation,
-          requireAuthentication: source.requireAuthentication,
-          speakingReviewMode: source.speakingReviewMode,
-          writingReviewMode: source.writingReviewMode,
-          seoTitle: source.seoTitle,
-          seoDescription: source.seoDescription,
-        },
-      });
-      for (const question of source.questions)
-        await tx.placementQuestion.create({
-          data: {
-            testId: test.id,
-            questionType: question.questionType,
-            prompt: question.prompt,
-            supportingText: question.supportingText,
-            mediaId: question.mediaId,
-            skillCategoryId: question.skillCategoryId,
-            difficulty: question.difficulty,
-            scoreWeight: question.scoreWeight,
-            explanation: question.explanation,
-            sortOrder: question.sortOrder,
-            status: question.status,
-            options: {
-              create: question.options.map((option) => ({
-                label: option.label,
-                content: option.content,
-                isCorrect: option.isCorrect,
-                sortOrder: option.sortOrder,
-              })),
-            },
-          },
-        });
-      for (const rule of source.levelRules)
-        await tx.placementLevelRule.create({
-          data: {
-            testId: test.id,
-            key: rule.key,
-            title: rule.title,
-            minimumScore: rule.minimumScore,
-            maximumScore: rule.maximumScore,
-            description: rule.description,
-            recommendationText: rule.recommendationText,
-            sortOrder: rule.sortOrder,
-            recommendations: {
-              create: rule.recommendations.map((item) => ({
-                courseId: item.courseId,
-                sortOrder: item.sortOrder,
-              })),
-            },
-          },
-        });
-      await tx.auditLog.create({
-        data: {
-          actorUserId: actor.userId,
-          requestId,
-          action: "placement.test_duplicated",
-          entityType: "PlacementTest",
-          entityId: test.id,
-          metadata: { sourceTestId: source.id },
-        },
-      });
-      return test;
-    });
-    return {
-      ok: true,
-      message: "کپی پیش‌نویس ساخته شد؛ عنوان و نامک را بازبینی کنید.",
-      redirectTo: `/admin/placement-tests/${copy.id}/edit`,
-    };
-  } catch (error) {
-    return fail(actionErrorMessage(error, "کپی آزمون انجام نشد."));
-  }
-}
-
-export async function savePlacementQuestionAction(
-  _state: CatalogActionState,
-  form: FormData,
-): Promise<CatalogActionState> {
-  try {
-    const id = String(form.get("id") ?? "");
-    const testId = String(form.get("testId"));
-    const expectedUpdatedAt = String(form.get("updatedAt") ?? "");
-    if (
-      !z
-        .union([z.literal(""), z.string().datetime()])
-        .safeParse(expectedUpdatedAt).success
-    )
-      return fail("نسخه فرم سؤال معتبر نیست. اطلاعات شما حفظ شده است.");
-    const { actor, requestId } = await context("placement_tests.edit");
-    const input = placementQuestionInputSchema.parse({
-      prompt: form.get("prompt"),
-      supportingText: form.get("supportingText"),
-      mediaId: form.get("mediaId"),
-      skillCategoryId: form.get("skillCategoryId"),
-      difficulty: form.get("difficulty"),
-      scoreWeight: form.get("scoreWeight"),
-      explanation: form.get("explanation"),
-      options: [0, 1, 2, 3].map((index) => form.get(`option${index}`)),
-      correctIndex: form.get("correctIndex"),
-    });
-    const saved = await getPrisma().$transaction(async (tx) => {
-      const test = await tx.placementTest.findUniqueOrThrow({
-        where: { id: testId },
-      });
-      if (test.status === "ARCHIVED")
-        throw new ConflictError("آزمون آرشیوشده قابل ویرایش نیست.");
-      if (input.mediaId) {
-        const media = await tx.mediaAsset.findUnique({
-          where: { id: input.mediaId },
-          select: { status: true },
-        });
-        if (!media || media.status === "ARCHIVED")
-          throw new ValidationError(
-            "رسانه انتخاب‌شده دیگر در دسترس نیست؛ رسانه دیگری انتخاب کنید.",
-          );
-      }
-      const currentQuestion = id
-        ? await tx.placementQuestion.findUniqueOrThrow({
-            where: { id, testId },
-          })
-        : null;
-      if (
-        currentQuestion &&
-        expectedUpdatedAt &&
-        currentQuestion.updatedAt.toISOString() !== expectedUpdatedAt
-      )
-        throw new ConflictError(
-          "این سؤال پس از بازشدن فرم تغییر کرده است. تغییرات محلی شما حفظ شده است.",
-        );
-      const sortOrder = currentQuestion
-        ? currentQuestion.sortOrder
-        : ((
-            await tx.placementQuestion.aggregate({
-              where: { testId },
-              _max: { sortOrder: true },
-            })
-          )._max.sortOrder ?? -1);
-      const data = {
-        testId,
-        prompt: input.prompt,
-        supportingText: input.supportingText,
-        mediaId: input.mediaId,
-        skillCategoryId: input.skillCategoryId,
-        difficulty: input.difficulty,
-        scoreWeight: input.scoreWeight,
-        explanation: input.explanation,
-        sortOrder: id ? sortOrder : sortOrder + 1,
-      };
-      const question = id
-        ? await tx.placementQuestion.update({ where: { id, testId }, data })
-        : await tx.placementQuestion.create({ data });
-      await tx.placementQuestionOption.deleteMany({
-        where: { questionId: question.id },
-      });
-      await tx.placementQuestionOption.createMany({
-        data: input.options.map((content, optionOrder) => ({
-          questionId: question.id,
-          label: String.fromCharCode(65 + optionOrder),
-          content,
-          sortOrder: optionOrder,
-          isCorrect: optionOrder === input.correctIndex,
-        })),
-      });
-      await tx.auditLog.create({
-        data: {
-          actorUserId: actor.userId,
-          requestId,
-          action: id
-            ? "placement.question_edited"
-            : "placement.question_created",
-          entityType: "PlacementQuestion",
-          entityId: question.id,
-          metadata: {
-            testId,
-            fields: [
-              "prompt",
-              "options",
-              "correctAnswer",
-              "score",
-              "skill",
-              "difficulty",
-            ],
-          },
-        },
-      });
-      return question;
-    });
-    revalidatePath(`/admin/placement-tests/${testId}/questions`);
-    return {
-      ok: true,
-      message: "سؤال و چهار گزینه ذخیره شدند.",
-      redirectTo: `/admin/placement-tests/${testId}/questions/${saved.id}/edit`,
-    };
-  } catch (error) {
-    return placementQuestionFailure(error);
-  }
-}
-
-export async function placementQuestionCommandAction(form: FormData) {
-  const questionId = String(form.get("questionId"));
-  const testId = String(form.get("testId"));
-  const command = String(form.get("command"));
-  const { actor, requestId } = await context("placement_tests.edit");
-  await getPrisma().$transaction(async (tx) => {
-    const question = await tx.placementQuestion.findUniqueOrThrow({
-      where: { id: questionId, testId },
-      include: { options: true },
-    });
-    if (command === "duplicate") {
-      const maximum = await tx.placementQuestion.aggregate({
-        where: { testId },
-        _max: { sortOrder: true },
-      });
-      await tx.placementQuestion.create({
-        data: {
-          testId,
-          prompt: `${question.prompt} — کپی`,
-          supportingText: question.supportingText,
-          mediaId: question.mediaId,
-          skillCategoryId: question.skillCategoryId,
-          difficulty: question.difficulty,
-          scoreWeight: question.scoreWeight,
-          explanation: question.explanation,
-          sortOrder: (maximum._max.sortOrder ?? -1) + 1,
-          options: {
-            create: question.options.map((option) => ({
-              label: option.label,
-              content: option.content,
-              isCorrect: option.isCorrect,
-              sortOrder: option.sortOrder,
-            })),
-          },
-        },
-      });
-    } else if (command === "archive") {
-      await tx.placementQuestion.update({
-        where: { id: questionId },
-        data: { status: "ARCHIVED" },
-      });
-    } else if (command === "up" || command === "down") {
-      const direction = command === "up" ? -1 : 1;
-      const neighbor = await tx.placementQuestion.findFirst({
-        where: {
-          testId,
-          status: "ACTIVE",
-          sortOrder:
-            direction < 0
-              ? { lt: question.sortOrder }
-              : { gt: question.sortOrder },
-        },
-        orderBy: { sortOrder: direction < 0 ? "desc" : "asc" },
-      });
-      if (neighbor) {
-        await tx.placementQuestion.update({
-          where: { id: question.id },
-          data: { sortOrder: -1 },
-        });
-        await tx.placementQuestion.update({
-          where: { id: neighbor.id },
-          data: { sortOrder: question.sortOrder },
-        });
-        await tx.placementQuestion.update({
-          where: { id: question.id },
-          data: { sortOrder: neighbor.sortOrder },
-        });
-      }
-    } else throw new ValidationError("دستور سؤال معتبر نیست.");
-    await tx.auditLog.create({
-      data: {
-        actorUserId: actor.userId,
-        requestId,
-        action: `placement.question_${command}`,
-        entityType: "PlacementQuestion",
-        entityId: questionId,
-        metadata: { testId },
-      },
-    });
-  });
-  revalidatePath(`/admin/placement-tests/${testId}/questions`);
 }
 
 export async function updatePlacementReviewStatusAction(form: FormData) {

@@ -3,9 +3,11 @@ import "server-only";
 import { Prisma, type PrismaClient } from "@prisma/client";
 
 import { ValidationError } from "@/server/errors/app-error";
-
+import {
+  validateCompleteCourseCoverage,
+  validateFourOptionQuestion,
+} from "../domain/v2";
 import { validateLevelCoverage } from "../domain/validation";
-import { validatePlacementCourseRanges } from "../domain/course-matching";
 
 export class PlacementPublicationError extends ValidationError {}
 
@@ -18,7 +20,6 @@ export async function publishPlacementTest(
   return prisma.$transaction(
     async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${testId}))`;
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('course-placement-ranges'))`;
       const test = await tx.placementTest.findUnique({
         where: { id: testId },
         include: {
@@ -28,7 +29,20 @@ export async function publishPlacementTest(
             include: {
               options: { orderBy: { sortOrder: "asc" } },
               skillCategory: true,
-              media: { select: { status: true } },
+            },
+          },
+          courses: {
+            orderBy: { sortOrder: "asc" },
+            include: {
+              course: {
+                select: {
+                  id: true,
+                  title: true,
+                  slug: true,
+                  status: true,
+                  priceRial: true,
+                },
+              },
             },
           },
           levelRules: {
@@ -36,19 +50,7 @@ export async function publishPlacementTest(
             include: {
               recommendations: {
                 orderBy: { sortOrder: "asc" },
-                include: {
-                  course: {
-                    select: {
-                      id: true,
-                      title: true,
-                      slug: true,
-                      status: true,
-                      placementScoreMin: true,
-                      placementScoreMax: true,
-                      priceRial: true,
-                    },
-                  },
-                },
+                include: { course: true },
               },
             },
           },
@@ -58,79 +60,77 @@ export async function publishPlacementTest(
       if (!test) throw new PlacementPublicationError("آزمون پیدا نشد.");
       const errors: string[] = [];
       if (!test.title.trim()) errors.push("عنوان آزمون لازم است.");
-      if (!test.instructions?.trim()) errors.push("راهنمای آزمون لازم است.");
-      if (!test.questions.length) errors.push("حداقل یک سؤال فعال لازم است.");
-      if (
-        test.activeUntil &&
-        test.activeFrom &&
-        test.activeUntil <= test.activeFrom
-      )
-        errors.push("پایان دسترسی باید بعد از شروع باشد.");
+      if (!test.questions.length) errors.push("حداقل یک سؤال لازم است.");
       for (const [index, question] of test.questions.entries()) {
-        if (question.options.length !== 4)
-          errors.push(`سؤال ${index + 1} باید دقیقاً چهار گزینه داشته باشد.`);
-        if (question.options.filter((option) => option.isCorrect).length !== 1)
-          errors.push(`سؤال ${index + 1} باید دقیقاً یک پاسخ درست داشته باشد.`);
-        if (question.scoreWeight <= 0)
-          errors.push(`امتیاز سؤال ${index + 1} باید مثبت باشد.`);
-        if (!question.skillCategory.isActive)
-          errors.push(`مهارت سؤال ${index + 1} غیرفعال است.`);
-        if (question.media && question.media.status !== "READY")
-          errors.push(`رسانه سؤال ${index + 1} آماده نیست.`);
+        for (const message of validateFourOptionQuestion(question))
+          errors.push(`سؤال ${index + 1}: ${message}`);
       }
-      const maximumScore = test.questions.reduce(
-        (sum, question) => sum + question.scoreWeight,
-        0,
-      );
-      errors.push(...validateLevelCoverage(test.levelRules, maximumScore));
-      if (
-        test.levelRules.some((rule) =>
-          rule.recommendations.some(
-            ({ course }) => course.status !== "PUBLISHED",
+
+      const isV2 = test.scoringMode === "NORMALIZED_CORRECT_COUNT";
+      const maximumScore = isV2
+        ? test.maximumScore
+        : test.questions.reduce(
+            (sum, question) => sum + question.scoreWeight,
+            0,
+          );
+      if (!maximumScore || maximumScore <= 0)
+        errors.push("حداکثر امتیاز باید عدد صحیح مثبت باشد.");
+      if (isV2) {
+        errors.push(
+          ...validateCompleteCourseCoverage(
+            test.courses.map(({ courseId, scoreMin, scoreMax }) => ({
+              courseId,
+              scoreMin,
+              scoreMax,
+            })),
+            maximumScore ?? 0,
           ),
-        )
-      )
-        errors.push("همه دوره‌های پیشنهادی باید منتشرشده باشند.");
-      const recommendedCourses = [
-        ...new Map(
-          test.levelRules.flatMap((rule) =>
-            rule.recommendations.map(
-              ({ course }) => [course.id, course] as const,
-            ),
-          ),
-        ).values(),
-      ];
-      errors.push(
-        ...validatePlacementCourseRanges(recommendedCourses, maximumScore),
-      );
-      if (recommendedCourses.some((course) => course.priceRial === null))
-        errors.push("قیمت ریالی همه دوره‌های پیشنهادی باید مشخص باشد.");
+        );
+        if (test.courses.some(({ course }) => course.status !== "PUBLISHED"))
+          errors.push("همه دوره‌های مرتبط باید منتشرشده باشند.");
+        if (test.courses.some(({ course }) => course.priceRial === null))
+          errors.push("قیمت ریالی همه دوره‌های مرتبط باید مشخص باشد.");
+      } else {
+        errors.push(
+          ...validateLevelCoverage(test.levelRules, maximumScore ?? 0),
+        );
+        for (const [index, question] of test.questions.entries()) {
+          if (!question.skillCategory?.isActive)
+            errors.push(`مهارت سؤال ${index + 1} غیرفعال یا حذف شده است.`);
+          if (question.scoreWeight <= 0)
+            errors.push(`امتیاز سؤال ${index + 1} باید مثبت باشد.`);
+        }
+      }
       if (errors.length)
         throw new PlacementPublicationError([...new Set(errors)].join(" "));
 
       const versionNumber =
-        Math.max(0, ...test.versions.map((version) => version.versionNumber)) +
-        1;
+        Math.max(
+          0,
+          ...test.versions.map(({ versionNumber }) => versionNumber),
+        ) + 1;
       const version = await tx.placementTestVersion.create({
         data: {
           testId: test.id,
           versionNumber,
+          scoringMode: test.scoringMode,
           title: test.title,
           shortDescription: test.shortDescription,
           fullDescription: test.fullDescription,
-          instructions: test.instructions!,
+          instructions:
+            test.instructions ?? "برای هر سؤال یک پاسخ انتخاب کنید.",
           language: test.language,
-          timeLimitMinutes: test.timeLimitMinutes,
-          attemptLimit: test.attemptLimit,
-          retakeCooldownHours: test.retakeCooldownHours,
-          randomizeQuestions: test.randomizeQuestions,
-          randomizeOptions: test.randomizeOptions,
-          showProgress: test.showProgress,
-          allowPreviousNavigation: test.allowPreviousNavigation,
-          requireAuthentication: test.requireAuthentication,
-          speakingReviewMode: test.speakingReviewMode,
-          writingReviewMode: test.writingReviewMode,
-          maximumScore,
+          timeLimitMinutes: isV2 ? null : test.timeLimitMinutes,
+          attemptLimit: isV2 ? null : test.attemptLimit,
+          retakeCooldownHours: isV2 ? null : test.retakeCooldownHours,
+          randomizeQuestions: isV2 ? false : test.randomizeQuestions,
+          randomizeOptions: isV2 ? false : test.randomizeOptions,
+          showProgress: true,
+          allowPreviousNavigation: true,
+          requireAuthentication: true,
+          speakingReviewMode: isV2 ? false : test.speakingReviewMode,
+          writingReviewMode: isV2 ? false : test.writingReviewMode,
+          maximumScore: maximumScore!,
           createdByUserId: actorUserId,
         },
       });
@@ -139,49 +139,71 @@ export async function publishPlacementTest(
           data: {
             versionId: version.id,
             sourceQuestionId: question.id,
-            questionType: question.questionType,
+            questionType: "MULTIPLE_CHOICE",
             prompt: question.prompt,
-            supportingText: question.supportingText,
-            mediaId: question.mediaId,
-            skillCategoryId: question.skillCategoryId,
-            skillKeySnapshot: question.skillCategory.key,
-            skillTitleSnapshot: question.skillCategory.title,
-            difficulty: question.difficulty,
-            scoreWeight: question.scoreWeight,
-            explanation: question.explanation,
+            supportingText: isV2 ? null : question.supportingText,
+            mediaId: isV2 ? null : question.mediaId,
+            skillCategoryId: isV2 ? null : question.skillCategoryId,
+            skillKeySnapshot: isV2
+              ? null
+              : (question.skillCategory?.key ?? null),
+            skillTitleSnapshot: isV2
+              ? null
+              : (question.skillCategory?.title ?? null),
+            difficulty: isV2 ? null : question.difficulty,
+            scoreWeight: isV2 ? 1 : question.scoreWeight,
+            explanation: isV2 ? null : question.explanation,
             sortOrder: question.sortOrder,
             options: {
-              create: question.options.map((option) => ({
-                label: option.label,
-                content: option.content,
-                isCorrect: option.isCorrect,
-                sortOrder: option.sortOrder,
-              })),
+              create: question.options.map(
+                ({ label, content, isCorrect, sortOrder }) => ({
+                  label,
+                  content,
+                  isCorrect,
+                  sortOrder,
+                }),
+              ),
             },
           },
         });
       }
-      for (const rule of test.levelRules) {
-        await tx.placementVersionLevelRule.create({
-          data: {
-            versionId: version.id,
-            key: rule.key,
-            title: rule.title,
-            minimumScore: rule.minimumScore,
-            maximumScore: rule.maximumScore,
-            description: rule.description,
-            recommendationText: rule.recommendationText,
-            sortOrder: rule.sortOrder,
-            recommendations: {
-              create: rule.recommendations.map(({ course, sortOrder }) => ({
-                courseId: course.id,
-                courseTitleSnapshot: course.title,
-                courseSlugSnapshot: course.slug,
-                sortOrder,
-              })),
-            },
-          },
+      if (isV2) {
+        await tx.placementVersionCourse.createMany({
+          data: test.courses.map(
+            ({ course, scoreMin, scoreMax, sortOrder }) => ({
+              versionId: version.id,
+              courseId: course.id,
+              courseTitleSnapshot: course.title,
+              courseSlugSnapshot: course.slug,
+              scoreMin,
+              scoreMax,
+              sortOrder,
+            }),
+          ),
         });
+      } else {
+        for (const rule of test.levelRules) {
+          await tx.placementVersionLevelRule.create({
+            data: {
+              versionId: version.id,
+              key: rule.key,
+              title: rule.title,
+              minimumScore: rule.minimumScore,
+              maximumScore: rule.maximumScore,
+              description: rule.description,
+              recommendationText: rule.recommendationText,
+              sortOrder: rule.sortOrder,
+              recommendations: {
+                create: rule.recommendations.map(({ course, sortOrder }) => ({
+                  courseId: course.id,
+                  courseTitleSnapshot: course.title,
+                  courseSlugSnapshot: course.slug,
+                  sortOrder,
+                })),
+              },
+            },
+          });
+        }
       }
       await tx.placementTest.update({
         where: { id: test.id },
@@ -201,8 +223,10 @@ export async function publishPlacementTest(
           entityId: version.id,
           metadata: {
             testId,
+            scoringMode: test.scoringMode,
             versionNumber,
             questionCount: test.questions.length,
+            courseCount: isV2 ? test.courses.length : undefined,
             maximumScore,
           },
         },
@@ -211,7 +235,7 @@ export async function publishPlacementTest(
     },
     {
       isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      maxWait: 3_000,
+      maxWait: 5_000,
       timeout: 15_000,
     },
   );

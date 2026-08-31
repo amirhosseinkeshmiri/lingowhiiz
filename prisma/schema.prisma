@@ -100,6 +100,11 @@ enum PlacementDifficulty {
   ADVANCED
 }
 
+enum PlacementScoringMode {
+  LEGACY
+  NORMALIZED_CORRECT_COUNT
+}
+
 enum PlacementAttemptStatus {
   STARTED
   IN_PROGRESS
@@ -486,7 +491,9 @@ model Course {
   discountPriceMinor              BigInt?
   currency                        String?                          @db.Char(3)
   descriptionDocument             Json?
+  /// Legacy placement range retained for historical V1 matching only.
   placementScoreMin               Int?
+  /// Legacy placement range retained for historical V1 matching only.
   placementScoreMax               Int?
   priceRial                       BigInt?
   registrationInstructions        String?                          @db.Text
@@ -511,6 +518,9 @@ model Course {
   placementVersionRecommendations PlacementVersionRecommendation[]
   contactSubmissions              ContactSubmission[]
   placementApprovalRequests       PlacementApprovalRequest[]
+  placementTestCourses            PlacementTestCourse[]
+  placementVersionCourses         PlacementVersionCourse[]
+  placementResults                PlacementResult[]
 
   @@index([status, publishedAt], map: "courses_status_published_at_idx")
   @@index([categoryId, status, publishedAt], map: "courses_category_status_published_at_idx")
@@ -768,6 +778,8 @@ model PlacementTest {
   instructions            String?                @db.Text
   language                String                 @default("fa") @db.VarChar(20)
   status                  PlacementTestStatus    @default(DRAFT)
+  scoringMode             PlacementScoringMode   @default(LEGACY)
+  maximumScore            Int?
   timeLimitMinutes        Int?
   attemptLimit            Int?
   retakeCooldownHours     Int?
@@ -792,11 +804,31 @@ model PlacementTest {
   versions                PlacementTestVersion[] @relation("PlacementTestVersions")
   publishedVersion        PlacementTestVersion?  @relation("PublishedPlacementVersion", fields: [publishedVersionId, id], references: [id, testId], onDelete: Restrict)
   attempts                PlacementAttempt[]
+  courses                 PlacementTestCourse[]
 
   @@unique([publishedVersionId, id], map: "placement_tests_published_version_test_key")
   @@index([status, publishedAt], map: "placement_tests_status_published_idx")
   @@index([language, status], map: "placement_tests_language_status_idx")
   @@map("placement_tests")
+}
+
+model PlacementTestCourse {
+  id              String        @id @default(uuid()) @db.Uuid
+  placementTestId String        @db.Uuid
+  courseId        String        @db.Uuid
+  scoreMin        Int
+  scoreMax        Int
+  sortOrder       Int           @default(0)
+  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @db.Timestamptz(3)
+  placementTest   PlacementTest @relation(fields: [placementTestId], references: [id], onDelete: Cascade)
+  course          Course        @relation(fields: [courseId], references: [id], onDelete: Restrict)
+
+  @@unique([placementTestId, courseId], map: "placement_test_courses_test_course_key")
+  @@unique([placementTestId, sortOrder], map: "placement_test_courses_test_sort_key")
+  @@index([placementTestId, scoreMin, scoreMax], map: "placement_test_courses_range_idx")
+  @@index([courseId], map: "placement_test_courses_course_idx")
+  @@map("placement_test_courses")
 }
 
 model PlacementQuestion {
@@ -806,8 +838,8 @@ model PlacementQuestion {
   prompt          String                    @db.Text
   supportingText  String?                   @db.Text
   mediaId         String?                   @db.Uuid
-  skillCategoryId String                    @db.Uuid
-  difficulty      PlacementDifficulty
+  skillCategoryId String?                   @db.Uuid
+  difficulty      PlacementDifficulty?
   scoreWeight     Int                       @default(1)
   explanation     String?                   @db.Text
   sortOrder       Int
@@ -816,7 +848,7 @@ model PlacementQuestion {
   updatedAt       DateTime                  @updatedAt @db.Timestamptz(3)
   test            PlacementTest             @relation(fields: [testId], references: [id], onDelete: Cascade)
   media           MediaAsset?               @relation(fields: [mediaId], references: [id], onDelete: Restrict)
-  skillCategory   PlacementSkillCategory    @relation(fields: [skillCategoryId], references: [id], onDelete: Restrict)
+  skillCategory   PlacementSkillCategory?   @relation(fields: [skillCategoryId], references: [id], onDelete: Restrict)
   options         PlacementQuestionOption[]
 
   @@unique([testId, sortOrder], map: "placement_questions_test_sort_key")
@@ -897,6 +929,7 @@ model PlacementTestVersion {
   speakingReviewMode      Boolean
   writingReviewMode       Boolean
   maximumScore            Int
+  scoringMode             PlacementScoringMode        @default(LEGACY)
   publishedAt             DateTime                    @default(now()) @db.Timestamptz(3)
   createdByUserId         String?                     @db.Uuid
   test                    PlacementTest               @relation("PlacementTestVersions", fields: [testId], references: [id], onDelete: Restrict)
@@ -905,12 +938,32 @@ model PlacementTestVersion {
   questions               PlacementVersionQuestion[]
   levelRules              PlacementVersionLevelRule[]
   attempts                PlacementAttempt[]
+  courses                 PlacementVersionCourse[]
 
   @@unique([testId, versionNumber], map: "placement_versions_test_number_key")
   @@unique([id, testId], map: "placement_versions_id_test_key")
   @@index([testId, publishedAt], map: "placement_versions_test_published_idx")
   @@index([createdByUserId], map: "placement_versions_creator_idx")
   @@map("placement_test_versions")
+}
+
+model PlacementVersionCourse {
+  id                  String               @id @default(uuid()) @db.Uuid
+  versionId           String               @db.Uuid
+  courseId            String               @db.Uuid
+  courseTitleSnapshot String               @db.VarChar(180)
+  courseSlugSnapshot  String               @db.VarChar(140)
+  scoreMin            Int
+  scoreMax            Int
+  sortOrder           Int                  @default(0)
+  version             PlacementTestVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  course              Course               @relation(fields: [courseId], references: [id], onDelete: Restrict)
+
+  @@unique([versionId, courseId], map: "placement_version_courses_version_course_key")
+  @@unique([versionId, sortOrder], map: "placement_version_courses_version_sort_key")
+  @@index([versionId, scoreMin, scoreMax], map: "placement_version_courses_range_idx")
+  @@index([courseId], map: "placement_version_courses_course_idx")
+  @@map("placement_version_courses")
 }
 
 model PlacementVersionQuestion {
@@ -921,16 +974,16 @@ model PlacementVersionQuestion {
   prompt             String                           @db.Text
   supportingText     String?                          @db.Text
   mediaId            String?                          @db.Uuid
-  skillCategoryId    String                           @db.Uuid
-  skillKeySnapshot   String                           @db.VarChar(80)
-  skillTitleSnapshot String                           @db.VarChar(160)
-  difficulty         PlacementDifficulty
+  skillCategoryId    String?                          @db.Uuid
+  skillKeySnapshot   String?                          @db.VarChar(80)
+  skillTitleSnapshot String?                          @db.VarChar(160)
+  difficulty         PlacementDifficulty?
   scoreWeight        Int
   explanation        String?                          @db.Text
   sortOrder          Int
   version            PlacementTestVersion             @relation(fields: [versionId], references: [id], onDelete: Restrict)
   media              MediaAsset?                      @relation(fields: [mediaId], references: [id], onDelete: Restrict)
-  skillCategory      PlacementSkillCategory           @relation(fields: [skillCategoryId], references: [id], onDelete: Restrict)
+  skillCategory      PlacementSkillCategory?          @relation(fields: [skillCategoryId], references: [id], onDelete: Restrict)
   options            PlacementVersionQuestionOption[]
   answers            PlacementAttemptAnswer[]
 
@@ -1100,12 +1153,17 @@ model PlacementResult {
   description             String?                @db.Text
   recommendationText      String?                @db.Text
   recommendationsSnapshot Json?
+  correctCount            Int?
+  totalQuestions          Int?
+  suggestedCourseId       String?                @db.Uuid
   finalizedAt             DateTime               @default(now()) @db.Timestamptz(3)
   createdAt               DateTime               @default(now()) @db.Timestamptz(3)
   attempt                 PlacementAttempt       @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  suggestedCourse         Course?                @relation(fields: [suggestedCourseId], references: [id], onDelete: Restrict)
   skillResults            PlacementSkillResult[]
 
   @@index([levelKey, finalizedAt], map: "placement_results_level_finalized_idx")
+  @@index([suggestedCourseId], map: "placement_results_suggested_course_idx")
   @@map("placement_results")
 }
 

@@ -76,56 +76,22 @@ const requiredMoneyText = z.preprocess(
     ),
 );
 
-const localizedNonNegativeInteger = z.preprocess(
-  (value) => normalizeNumericText(value),
-  z.coerce.number().int().nonnegative().max(MAX_POSTGRES_INTEGER),
-);
-
-export const simplifiedCourseInputSchema = z
-  .object({
-    title: z.string().trim().min(2).max(180),
-    coverMediaId: z.string().uuid(),
-    descriptionDocument: z.preprocess((value) => {
-      if (typeof value !== "string") return value;
-      try {
-        return JSON.parse(value) as unknown;
-      } catch {
-        return null;
-      }
-    }, courseDescriptionDocumentSchema),
-    placementScoreMin: localizedNonNegativeInteger,
-    placementScoreMax: localizedNonNegativeInteger,
-    priceRial: requiredMoneyText,
-  })
-  .superRefine((value, context) => {
-    if (value.placementScoreMax < value.placementScoreMin)
-      context.addIssue({
-        code: "custom",
-        path: ["placementScoreMax"],
-        message: "حداکثر امتیاز باید مساوی یا بیشتر از حداقل امتیاز باشد.",
-      });
-  });
+export const simplifiedCourseInputSchema = z.object({
+  title: z.string().trim().min(2).max(180),
+  coverMediaId: z.string().uuid(),
+  descriptionDocument: z.preprocess((value) => {
+    if (typeof value !== "string") return value;
+    try {
+      return JSON.parse(value) as unknown;
+    } catch {
+      return null;
+    }
+  }, courseDescriptionDocumentSchema),
+  priceRial: requiredMoneyText,
+});
 
 export type SimplifiedCourseInput = z.infer<typeof simplifiedCourseInputSchema>;
 
-export type PlacementRange = {
-  id?: string;
-  title: string;
-  minimum: number;
-  maximum: number;
-};
-
-export function findOverlappingPlacementRange(
-  candidate: PlacementRange,
-  existing: readonly PlacementRange[],
-) {
-  return existing.find(
-    (range) =>
-      range.id !== candidate.id &&
-      candidate.minimum <= range.maximum &&
-      candidate.maximum >= range.minimum,
-  );
-}
 const optionalCoordinate = (minimum: number, maximum: number) =>
   z.preprocess(
     (value) => value ?? "",

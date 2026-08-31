@@ -28,8 +28,9 @@ test("authenticated learner completes a private trusted placement journey", asyn
   const slug = `phase10-e2e-${suffix}`;
   await prisma.user.deleteMany({ where: { phoneNumber } });
   await prisma.placementTest.deleteMany({ where: { slug } });
-  const skill = await prisma.placementSkillCategory.findUniqueOrThrow({
-    where: { key: "grammar" },
+  const course = await prisma.course.findFirstOrThrow({
+    where: { status: "PUBLISHED", priceRial: { not: null } },
+    select: { id: true, title: true },
   });
   const user = await prisma.user.create({ data: { phoneNumber } });
   const testId = randomUUID();
@@ -40,6 +41,8 @@ test("authenticated learner completes a private trusted placement journey", asyn
       slug,
       title: `آزمون مسیر یادگیرنده ${suffix}`,
       instructions: "یک گزینه را انتخاب کنید.",
+      scoringMode: "NORMALIZED_CORRECT_COUNT",
+      maximumScore: 30,
     },
   });
   const version = await prisma.placementTestVersion.create({
@@ -59,16 +62,23 @@ test("authenticated learner completes a private trusted placement journey", asyn
       requireAuthentication: true,
       speakingReviewMode: false,
       writingReviewMode: false,
-      maximumScore: 4,
+      maximumScore: 30,
+      scoringMode: "NORMALIZED_CORRECT_COUNT",
+      courses: {
+        create: {
+          courseId: course.id,
+          courseTitleSnapshot: course.title,
+          courseSlugSnapshot: "course-snapshot",
+          scoreMin: 0,
+          scoreMax: 30,
+          sortOrder: 0,
+        },
+      },
       questions: {
         create: {
           questionType: "MULTIPLE_CHOICE",
           prompt: "کدام گزینه برای آزمون انتخاب شده است؟",
-          skillCategoryId: skill.id,
-          skillKeySnapshot: skill.key,
-          skillTitleSnapshot: skill.title,
-          difficulty: "BEGINNER",
-          scoreWeight: 4,
+          scoreWeight: 1,
           sortOrder: 0,
           options: {
             create: ["گزینه یک", "گزینه دو", "گزینه سه", "گزینه چهار"].map(
@@ -81,24 +91,6 @@ test("authenticated learner completes a private trusted placement journey", asyn
             ),
           },
         },
-      },
-      levelRules: {
-        create: [
-          {
-            key: "starter",
-            title: "شروع",
-            minimumScore: 0,
-            maximumScore: 3,
-            sortOrder: 0,
-          },
-          {
-            key: "ready",
-            title: "آماده",
-            minimumScore: 4,
-            maximumScore: 4,
-            sortOrder: 1,
-          },
-        ],
       },
     },
   });
@@ -131,6 +123,8 @@ test("authenticated learner completes a private trusted placement journey", asyn
   try {
     await page.goto(`/placement-test/start/${slug}`);
     await expect(page).toHaveURL(/\/placement-test\/attempts\/[0-9a-f-]+$/);
+    const learnerAttemptId = page.url().split("/").pop();
+    if (!learnerAttemptId) throw new Error("Placement attempt ID was missing.");
     await expect(
       page.getByRole("heading", { name: "سؤال 1 از 1" }),
     ).toBeVisible();
@@ -142,7 +136,7 @@ test("authenticated learner completes a private trusted placement journey", asyn
     expect(text).not.toContain("isCorrect");
     expect(text).not.toContain("scoreWeight");
     await page.getByLabel(/گزینه دو/).click();
-    await expect(page.getByText("پاسخ در سرور ذخیره شده است.")).toBeVisible();
+    await expect(page.getByText("پاسخ ذخیره شده است.")).toBeVisible();
     await page.reload();
     await expect(page.getByLabel(/گزینه دو/)).toBeChecked();
     await expect(
@@ -155,17 +149,26 @@ test("authenticated learner completes a private trusted placement journey", asyn
           .analyze()
       ).violations,
     ).toEqual([]);
-    await page.getByRole("button", { name: "بازبینی و ارسال" }).click();
-    await expect(page.getByText("پاسخ‌داده‌شده")).toBeVisible();
-    await page.getByRole("button", { name: "تأیید و ارسال نهایی" }).click();
+    await page
+      .getByRole("button", { name: "ثبت آزمون و مشاهده نتیجه" })
+      .click();
     await expect(page).toHaveURL(/\/placement-test\/results\//);
-    await expect(page.getByRole("heading", { name: "آماده" })).toBeVisible();
-    await expect(page.locator(".placement-score strong")).toHaveText("4");
+    await expect(
+      page.getByRole("heading", { name: "سطح پیشنهادی شما" }),
+    ).toBeVisible();
+    await expect(page.getByText(course.title, { exact: true })).toBeVisible();
+    await expect(page.locator(".placement-score strong")).toHaveText("30");
     await expect(page.getByText("پاسخ درست:")).toHaveCount(0);
     await expect(page).toHaveTitle(/نتیجه تعیین سطح/);
     await expect(
       page.getByRole("heading", { name: testDefinition.title, level: 1 }),
     ).toBeVisible();
+    await page.reload();
+    await expect(
+      prisma.placementApprovalRequest.count({
+        where: { placementAttemptId: learnerAttemptId },
+      }),
+    ).resolves.toBe(1);
     expect(
       (
         await new AxeBuilder({ page })
@@ -195,6 +198,9 @@ test("authenticated learner completes a private trusted placement journey", asyn
     await prisma.placementSkillResult.deleteMany({
       where: { resultId: { in: results.map(({ id }) => id) } },
     });
+    await prisma.placementApprovalRequest.deleteMany({
+      where: { placementAttemptId: { in: attemptIds } },
+    });
     await prisma.placementResult.deleteMany({
       where: { attemptId: { in: attemptIds } },
     });
@@ -216,6 +222,9 @@ test("authenticated learner completes a private trusted placement journey", asyn
       where: { questionId: { in: questions.map(({ id }) => id) } },
     });
     await prisma.placementVersionQuestion.deleteMany({
+      where: { versionId: version.id },
+    });
+    await prisma.placementVersionCourse.deleteMany({
       where: { versionId: version.id },
     });
     await prisma.placementVersionLevelRule.deleteMany({
