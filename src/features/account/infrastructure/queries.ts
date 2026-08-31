@@ -14,7 +14,9 @@ export async function getLearnerAccount(userId: string) {
       phoneNumber: true,
       createdAt: true,
       lastAuthenticatedAt: true,
-      profile: { select: { displayName: true } },
+      profile: {
+        select: { firstName: true, lastName: true, displayName: true },
+      },
     },
   });
   if (!account) throw new NotFoundError();

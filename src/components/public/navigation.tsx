@@ -42,8 +42,10 @@ function ActiveLink({
 
 export function Navigation({
   publicBranchesEnabled = false,
+  accountNavigation = { href: "/login", label: "ورود" },
 }: {
   publicBranchesEnabled?: boolean;
+  accountNavigation?: { href: "/login" | "/account"; label: string };
 }) {
   const [open, setOpen] = useState(false);
   const drawerId = useId();
@@ -131,8 +133,12 @@ export function Navigation({
         </ul>
       </nav>
       <div className="header-actions">
-        <Link className="header-sign-in" href={publicRoutes.login.href}>
-          {publicRoutes.login.label}
+        <Link
+          className="header-sign-in"
+          href={accountNavigation.href}
+          title={accountNavigation.label}
+        >
+          {accountNavigation.label}
         </Link>
       </div>
       <button
@@ -197,8 +203,8 @@ export function Navigation({
             <div className="mobile-menu__actions">
               <ActiveLink
                 className="ui-button ui-button--outline ui-button--medium"
-                href={publicRoutes.login.href}
-                label={publicRoutes.login.label}
+                href={accountNavigation.href}
+                label={accountNavigation.label}
                 onClick={() => setOpen(false)}
               />
             </div>

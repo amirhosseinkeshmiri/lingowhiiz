@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { getEnvironment } from "@/config/env";
+import { getSessionCookieEnvironment } from "@/config/env";
 import { getPrisma } from "@/server/database/prisma";
 import { UnauthorizedError } from "@/server/errors/app-error";
 import { hashSessionToken } from "../domain/crypto";
@@ -9,7 +9,7 @@ import { safeReturnPath } from "../domain/return-path";
 import { sessionCookieName } from "../infrastructure/cookies";
 
 export async function getSession() {
-  const environment = getEnvironment();
+  const environment = getSessionCookieEnvironment();
   const token = (await cookies()).get(sessionCookieName(environment))?.value;
   if (!token) return null;
   const session = await getPrisma().session.findUnique({

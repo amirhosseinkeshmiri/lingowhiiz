@@ -9,7 +9,13 @@ import {
   updateLearnerProfileAction,
 } from "../application/profile-actions";
 
-export function ProfileForm({ displayName }: { displayName: string }) {
+export function ProfileForm({
+  firstName,
+  lastName,
+}: {
+  firstName: string;
+  lastName: string;
+}) {
   const [state, action, pending] = useActionState(
     updateLearnerProfileAction,
     initialProfileActionState,
@@ -26,22 +32,29 @@ export function ProfileForm({ displayName }: { displayName: string }) {
         </div>
       ) : null}
       <Input
-        name="displayName"
-        label="نام نمایشی"
-        description="این نام در بخش‌های شخصی حساب به شما نمایش داده می‌شود."
-        defaultValue={displayName}
-        autoComplete="name"
+        name="firstName"
+        label="نام"
+        defaultValue={firstName}
+        autoComplete="given-name"
         minLength={2}
-        maxLength={120}
-        required
-        error={state.fieldErrors?.displayName}
+        maxLength={60}
+        error={state.fieldErrors?.firstName}
+      />
+      <Input
+        name="lastName"
+        label="نام خانوادگی"
+        defaultValue={lastName}
+        autoComplete="family-name"
+        minLength={2}
+        maxLength={60}
+        error={state.fieldErrors?.lastName}
       />
       <button
         className="ui-button ui-button--primary ui-button--medium"
         type="submit"
         disabled={pending}
       >
-        {pending ? "در حال ذخیره…" : "ذخیره نام نمایشی"}
+        {pending ? "در حال ذخیره…" : "ذخیره تغییرات"}
       </button>
     </form>
   );

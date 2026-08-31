@@ -104,6 +104,10 @@ test("learner account is private, responsive, accessible, and owner-scoped", asy
         sameSite: "Lax",
       },
     ]);
+    await page.goto("/");
+    await expect(
+      page.getByRole("link", { name: "حساب کاربری 👤", exact: true }),
+    ).toHaveAttribute("href", "/account");
     await page.goto("/account");
     await expect(
       page.getByRole("heading", { name: `یادگیرنده ${suffix}، خوش آمدید` }),
@@ -137,9 +141,17 @@ test("learner account is private, responsive, accessible, and owner-scoped", asy
     await expect(page.getByText("محتوای خصوصی کاربر دیگر")).toHaveCount(0);
 
     await page.goto("/account/profile");
-    await expect(page.getByRole("textbox", { name: "نام نمایشی" })).toHaveValue(
-      `یادگیرنده ${suffix}`,
-    );
+    await expect(
+      page.getByRole("textbox", { name: "نام", exact: true }),
+    ).toHaveValue("");
+    await expect(
+      page.getByRole("textbox", { name: "نام خانوادگی" }),
+    ).toHaveValue("");
+    await expect(page.getByText("09160000" + suffix)).toBeVisible();
+    await page.getByRole("textbox", { name: "نام", exact: true }).fill("امیر");
+    await page.getByRole("textbox", { name: "نام خانوادگی" }).fill("کشمیری");
+    await page.getByRole("button", { name: "ذخیره تغییرات" }).click();
+    await expect(page.getByText("اطلاعات حساب ذخیره شد.")).toBeVisible();
     await expect(
       page.getByText("تغییر شماره موبایل بدون تأیید دوباره هویت"),
     ).toBeVisible();
@@ -150,6 +162,23 @@ test("learner account is private, responsive, accessible, and owner-scoped", asy
           document.documentElement.clientWidth,
       ),
     ).toBe(true);
+
+    await page.goto("/");
+    const greeting = page.getByRole("link", { name: "سلام امیر 👋" });
+    await expect(greeting).toHaveAttribute("href", "/account");
+    await greeting.click();
+    await expect(page).toHaveURL(/\/account$/);
+    await page.goto("/login?returnTo=%2Faccount%2Fprofile");
+    await expect(page).toHaveURL(/\/account\/profile$/);
+    await expect(
+      page.getByRole("textbox", { name: /شماره موبایل/ }),
+    ).toHaveCount(0);
+    await page.getByRole("button", { name: "خروج امن" }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    await page.goto("/");
+    await expect(
+      page.getByRole("link", { name: "ورود", exact: true }),
+    ).toBeVisible();
   } finally {
     await prisma.contactSubmission.deleteMany({
       where: { id: { in: [ownContact.id, foreignContact.id] } },

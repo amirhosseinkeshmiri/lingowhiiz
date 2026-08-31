@@ -2,6 +2,8 @@ import "server-only";
 
 import type { Prisma } from "@prisma/client";
 
+import { getUserDisplayName } from "@/features/account/domain/identity";
+import { formatPhoneForAuthorizedAdmin } from "@/features/auth/domain/phone-display";
 import { getPrisma } from "@/server/database/prisma";
 
 import type { ContactFilters } from "../domain/filters";
@@ -91,7 +93,9 @@ export async function getAdminContacts(filters: ContactFilters) {
         assignedToUser: {
           select: {
             phoneNumber: true,
-            profile: { select: { displayName: true } },
+            profile: {
+              select: { firstName: true, lastName: true, displayName: true },
+            },
           },
         },
       },
@@ -108,9 +112,13 @@ export async function getAdminContacts(filters: ContactFilters) {
   return {
     items: items.map((item) => ({
       ...item,
-      maskedPhone: maskContactPhone(item.normalizedPhoneNumber),
+      operationalPhone: formatPhoneForAuthorizedAdmin(
+        item.normalizedPhoneNumber,
+      ),
       assignedToLabel:
-        item.assignedToUser?.profile?.displayName ??
+        (item.assignedToUser
+          ? getUserDisplayName(item.assignedToUser.profile, "")
+          : null) ||
         (item.assignedToUser
           ? maskContactPhone(item.assignedToUser.phoneNumber)
           : null),
@@ -139,13 +147,17 @@ export async function getEligibleContactAssignees() {
     select: {
       id: true,
       phoneNumber: true,
-      profile: { select: { displayName: true } },
+      profile: {
+        select: { firstName: true, lastName: true, displayName: true },
+      },
     },
     take: 200,
   });
   return users.map((user) => ({
     id: user.id,
-    label: user.profile?.displayName ?? maskContactPhone(user.phoneNumber),
+    label:
+      getUserDisplayName(user.profile, "") ||
+      maskContactPhone(user.phoneNumber),
   }));
 }
 
@@ -159,7 +171,9 @@ export async function getAdminContactDetail(id: string) {
         select: {
           id: true,
           phoneNumber: true,
-          profile: { select: { displayName: true } },
+          profile: {
+            select: { firstName: true, lastName: true, displayName: true },
+          },
         },
       },
       internalNotes: { orderBy: { createdAt: "asc" } },
@@ -197,7 +211,9 @@ export async function getContactExportRows(filters: ContactFilters) {
       assignedToUser: {
         select: {
           phoneNumber: true,
-          profile: { select: { displayName: true } },
+          profile: {
+            select: { firstName: true, lastName: true, displayName: true },
+          },
         },
       },
     },

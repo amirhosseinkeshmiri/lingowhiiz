@@ -36,7 +36,13 @@ describe("learner account ownership queries", () => {
       prisma.user.create({
         data: {
           phoneNumber: "+989141117701",
-          profile: { create: { displayName: "یادگیرنده فاز دوازده" } },
+          profile: {
+            create: {
+              displayName: "یادگیرنده فاز دوازده",
+              firstName: "یادگیرنده",
+              lastName: "آزمایشی",
+            },
+          },
         },
       }),
       prisma.user.create({ data: { phoneNumber: "+989141117702" } }),
@@ -94,7 +100,11 @@ describe("learner account ownership queries", () => {
     await expect(getLearnerAccount(ownerId)).resolves.toMatchObject({
       id: ownerId,
       phoneNumber: "+989141117701",
-      profile: { displayName: "یادگیرنده فاز دوازده" },
+      profile: {
+        displayName: "یادگیرنده فاز دوازده",
+        firstName: "یادگیرنده",
+        lastName: "آزمایشی",
+      },
     });
   });
 

@@ -20,3 +20,12 @@ export function safeReturnPath(
     return fallback;
   }
 }
+
+export function authenticatedLoginDestination(
+  returnTo: string | null | undefined,
+) {
+  const destination = safeReturnPath(returnTo);
+  return destination === "/login" || destination.startsWith("/login?")
+    ? "/account"
+    : destination;
+}

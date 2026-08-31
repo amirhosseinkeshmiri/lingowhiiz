@@ -35,7 +35,7 @@ New submissions start `NEW`, `NORMAL`, and unassigned. Allowed transitions are c
 
 ## Admin experience and privacy
 
-`/admin/contacts` is dynamic, private/no-store, noindex, and requires `contacts.view`. It supports URL-based bounded search, status, priority, assignee, course, preferred method, date range, guest/authenticated, sort, and pagination. The list selects no full message, displays masked phone, and uses responsive cards rather than an unbounded client table.
+`/admin/contacts` is dynamic, private/no-store, noindex, and requires `contacts.view`. It supports URL-based bounded search, status, priority, assignee, course, preferred method, date range, guest/authenticated, sort, and pagination. The list selects no full message, displays the full operational contact phone to authorized staff, and uses responsive cards rather than an unbounded client table.
 
 `/admin/contacts/[contactId]` requires `contacts.view` and shows operational contact fields, full escaped message, minimal linked-user state, current published/archived course context plus snapshot, UTM attribution, lifecycle timestamps, assignment, immutable histories, and notes. It never exposes roles, OTPs, sessions, SMS delivery, placement answers, or raw database JSON. Full phone/email are visible on detail to `contacts.view` because responding is the permission's purpose; list/export phone remains masked.
 
@@ -49,7 +49,7 @@ CAPTCHA is not required and no external anti-spam provider is added. A future CA
 
 ## Export
 
-`GET /admin/contacts/export` requires `contacts.export`, validated filters, and private/no-store headers. It streams a UTF-8 BOM CSV generated in memory for at most the documented row cap and creates no local/object-storage artifact. Included fields are ID, submission date, name, masked phone, email, subject, status, priority, assignee label, course snapshot, and preferred method. Message, notes, UTM, linked-user/auth/session data, and histories are excluded. Formula-leading text (`=`, `+`, `-`, `@`, including leading whitespace) is prefixed safely before CSV quoting. Every export request is audited by actor, filter summary, and row count only.
+`GET /admin/contacts/export` requires `contacts.export`, validated filters, and private/no-store headers. It streams a UTF-8 BOM CSV generated in memory for at most the documented row cap and creates no local/object-storage artifact. Included fields are ID, submission date, name, full operational phone, email, subject, status, priority, assignee label, course snapshot, and preferred method. Message, notes, UTM, linked-user/auth/session data, and histories are excluded. Formula-leading text (`=`, `+`, `-`, `@`, including leading whitespace) is prefixed safely before CSV quoting. Every export request is audited by actor, filter summary, and row count only.
 
 ## Cache, SEO, audit, and retention
 

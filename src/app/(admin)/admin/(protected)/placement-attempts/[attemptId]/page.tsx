@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { getUserDisplayName } from "@/features/account/domain/identity";
 import { requireAdminRoutePermission } from "@/features/authorization/application/guards";
 import {
   addPlacementReviewNoteAction,
@@ -166,7 +167,7 @@ export default async function PlacementAttemptDetailPage({
               <li key={note.id}>
                 <p>{note.content}</p>
                 <small>
-                  {note.authorUser.profile?.displayName ?? "مدیر مجاز"} ·{" "}
+                  {getUserDisplayName(note.authorUser.profile, "مدیر مجاز")} ·{" "}
                   {note.createdAt.toLocaleString("fa-IR")}
                 </small>
               </li>

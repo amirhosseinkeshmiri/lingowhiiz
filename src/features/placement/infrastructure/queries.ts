@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { Prisma } from "@prisma/client";
+import { getUserDisplayName } from "@/features/account/domain/identity";
 
 import { maskPhone } from "@/features/authorization/application/bootstrap-policy";
 import { getPrisma } from "@/server/database/prisma";
@@ -170,7 +171,9 @@ export async function getPlacementAttemptDetail(
       user: {
         select: {
           phoneNumber: true,
-          profile: { select: { displayName: true } },
+          profile: {
+            select: { firstName: true, lastName: true, displayName: true },
+          },
         },
       },
       test: { select: { title: true } },
@@ -193,7 +196,11 @@ export async function getPlacementAttemptDetail(
         orderBy: { createdAt: "desc" },
         include: {
           authorUser: {
-            select: { profile: { select: { displayName: true } } },
+            select: {
+              profile: {
+                select: { firstName: true, lastName: true, displayName: true },
+              },
+            },
           },
         },
       },
@@ -215,7 +222,7 @@ export async function getPlacementAttemptDetail(
   return {
     ...item,
     user: {
-      displayName: item.user.profile?.displayName ?? null,
+      displayName: getUserDisplayName(item.user.profile, "") || null,
       maskedPhone: maskPhone(item.user.phoneNumber),
     },
     answers: item.answers.map((answer) => ({

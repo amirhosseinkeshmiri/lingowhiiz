@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { z } from "zod";
 
+import { getUserDisplayName } from "@/features/account/domain/identity";
 import { requireAdminRoutePermission } from "@/features/authorization/application/guards";
+import { formatPhoneForAuthorizedAdmin } from "@/features/auth/domain/phone-display";
 import { Pagination } from "@/features/catalog/presentation/pagination";
 import { getPlacementApprovalRequests } from "@/features/placement-approval/infrastructure/queries";
 
@@ -60,8 +62,10 @@ export default async function PlacementRequestsPage({
                 </span>
                 <h2>{item.suggestedCourse.title}</h2>
                 <p>
-                  {item.user.profile?.displayName ?? "بدون نام"} ·{" "}
-                  <bdi dir="ltr">{item.user.phoneNumber}</bdi>
+                  {getUserDisplayName(item.user.profile)} ·{" "}
+                  <bdi dir="ltr">
+                    {formatPhoneForAuthorizedAdmin(item.user.phoneNumber)}
+                  </bdi>
                 </p>
                 <p>
                   امتیاز {item.score} · {item.createdAt.toLocaleString("fa-IR")}

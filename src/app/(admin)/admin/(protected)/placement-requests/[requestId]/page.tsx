@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 
+import { getUserDisplayName } from "@/features/account/domain/identity";
 import { requireAdminRoutePermission } from "@/features/authorization/application/guards";
+import { formatPhoneForAuthorizedAdmin } from "@/features/auth/domain/phone-display";
 import { formatRial } from "@/features/catalog/domain/money";
 import { approvePlacementRequestAction } from "@/features/placement-approval/application/actions";
 import { getPlacementApprovalRequest } from "@/features/placement-approval/infrastructure/queries";
@@ -29,18 +31,25 @@ export default async function PlacementRequestPage({
       </header>
       <section className="catalog-editor__section">
         <h2>زبان‌آموز</h2>
-        <p>{item.user.profile?.displayName ?? "نام ثبت نشده"}</p>
+        <p>{getUserDisplayName(item.user.profile)}</p>
         <p>
-          <bdi dir="ltr">{item.user.phoneNumber}</bdi>
+          <bdi dir="ltr">
+            {formatPhoneForAuthorizedAdmin(item.user.phoneNumber)}
+          </bdi>
         </p>
         <p>قیمت: {formatRial(item.suggestedCourse.priceRial) ?? "ثبت نشده"}</p>
         <p>ثبت درخواست: {item.createdAt.toLocaleString("fa-IR")}</p>
         {item.approvedAt ? (
           <p>
             تأیید: {item.approvedAt.toLocaleString("fa-IR")} توسط{" "}
-            {item.approvedByUser?.profile?.displayName ??
-              item.approvedByUser?.phoneNumber ??
-              "مدیر"}
+            {item.approvedByUser
+              ? getUserDisplayName(
+                  item.approvedByUser.profile,
+                  formatPhoneForAuthorizedAdmin(
+                    item.approvedByUser.phoneNumber,
+                  ),
+                )
+              : "مدیر"}
           </p>
         ) : null}
       </section>

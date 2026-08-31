@@ -14,7 +14,7 @@ The learner area has these routes:
 - `/account/placement-tests`: owner-scoped, newest-first, ten-item placement history with bounded pagination and state-appropriate actions.
 - `/account/contacts`: owner-scoped, newest-first, ten-item contact history with bounded pagination.
 - `/account/contacts/[submissionId]`: one learner-safe contact detail selected by both opaque ID and authenticated owner ID.
-- `/account/profile`: existing `displayName` editing plus read-only masked phone identity and account creation date.
+- `/account/profile`: editable nullable Persian first/last names plus the owner's read-only full phone identity and account creation date.
 
 The existing `/placement-test/results/[attemptId]` route remains the canonical result detail. Phase 12 links to it rather than duplicating scoring or result presentation under `/account`.
 
@@ -24,7 +24,7 @@ The account layout and every data-owning page resolve the user from the existing
 
 Contact queries return explicit learner allowlists. Learners may see their submitted name, masked phone, optional email, subject, message, preferred method, course-title snapshot, learner-safe status, and relevant dates. Priority, assignee, staff identity, internal notes, status/assignment histories, attribution, deduplication values, moderation decisions, and technical metadata are deliberately excluded. Administrative contact behavior remains unchanged.
 
-The only editable profile value is the already persisted `UserProfile.displayName`. Input is trimmed, whitespace-normalized, strictly validated from 2–120 characters, stored under the authenticated user ID, and audited by field name without storing the value in audit metadata. The phone number is displayed masked and cannot be edited because no verified phone-change/re-verification workflow exists.
+The editable profile values are nullable `UserProfile.firstName` and `lastName`. Input is trimmed, whitespace-normalized, bounded to 2–60 characters when present, restricted to Persian/Arabic-script letters and ordinary name separators, stored under the authenticated session user ID, and audited by field name without storing values. The owner sees the full normalized phone in local display format, but it cannot be edited because no verified phone-change/re-verification workflow exists.
 
 Session expiry and revocation continue through the established session guard: stale personal data is not rendered and unauthenticated access redirects to `/login` with a safe return path. Logout remains the existing same-origin POST, database revocation, and cookie-clearing flow.
 

@@ -182,7 +182,8 @@ export default async function ContactsPage({
               <div className="contact-admin-card-heading">
                 <div>
                   <p>
-                    {item.fullName} · <bdi dir="ltr">{item.maskedPhone}</bdi>
+                    {item.fullName} ·{" "}
+                    <bdi dir="ltr">{item.operationalPhone}</bdi>
                   </p>
                   <h2>{item.subject}</h2>
                 </div>

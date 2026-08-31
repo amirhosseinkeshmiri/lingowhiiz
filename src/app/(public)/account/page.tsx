@@ -13,8 +13,12 @@ import {
   getLearnerPlacementSummary,
   getRecentLearnerContacts,
 } from "@/features/account/infrastructure/queries";
+import {
+  getUserDisplayName,
+  isUserProfileComplete,
+} from "@/features/account/domain/identity";
 import { requireAuthenticatedUser } from "@/features/auth/application/session";
-import { maskContactPhone } from "@/features/contact/domain/privacy";
+import { formatPhoneForOwner } from "@/features/auth/domain/phone-display";
 
 export const metadata: Metadata = { title: "نمای کلی" };
 
@@ -31,7 +35,7 @@ export default async function AccountPage() {
       () => ({ ok: false as const }),
     ),
   ]);
-  const displayName = account.profile?.displayName;
+  const displayName = getUserDisplayName(account.profile, "");
   return (
     <div className="account-page">
       <section className="account-welcome" aria-labelledby="account-title">
@@ -41,9 +45,18 @@ export default async function AccountPage() {
         </h1>
         <p>
           هویت ورود شما شمارهٔ{" "}
-          <bdi dir="ltr">{maskContactPhone(account.phoneNumber)}</bdi> است. از
-          اینجا می‌توانید نتیجه‌ها و درخواست‌های خود را پیگیری کنید.
+          <bdi dir="ltr">{formatPhoneForOwner(account.phoneNumber)}</bdi> است.
+          از اینجا می‌توانید نتیجه‌ها و درخواست‌های خود را پیگیری کنید.
         </p>
+        {!isUserProfileComplete(account.profile) ? (
+          <div className="ui-alert ui-alert--information" role="note">
+            <span aria-hidden="true">●</span>
+            <p>
+              برای تکمیل پروفایل، نام و نام خانوادگی خود را ثبت کنید.{" "}
+              <Link href="/account/profile">تکمیل پروفایل</Link>
+            </p>
+          </div>
+        ) : null}
       </section>
 
       <div className="account-overview-grid">

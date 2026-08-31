@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+
+import { getUserDisplayName } from "@/features/account/domain/identity";
 import Link from "next/link";
 
 import { Breadcrumbs } from "@/components/public";
@@ -35,7 +37,9 @@ export default async function Page({
         where: { id: user.id },
         select: {
           phoneNumber: true,
-          profile: { select: { displayName: true } },
+          profile: {
+            select: { firstName: true, lastName: true, displayName: true },
+          },
         },
       })
     : null;
@@ -85,7 +89,7 @@ export default async function Page({
         <ContactForm
           courses={courses}
           defaults={{
-            fullName: profile?.profile?.displayName ?? "",
+            fullName: getUserDisplayName(profile?.profile ?? null, ""),
             phoneNumber: profile?.phoneNumber ?? "",
           }}
           attribution={attribution}

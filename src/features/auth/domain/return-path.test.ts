@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { safeReturnPath } from "./return-path";
+import { authenticatedLoginDestination, safeReturnPath } from "./return-path";
 describe("safe return paths", () => {
   it.each([
     "https://evil.test",
@@ -18,4 +18,17 @@ describe("safe return paths", () => {
     expect(safeReturnPath("/account?tab=profile")).toBe(
       "/account?tab=profile",
     ));
+});
+
+describe("authenticated login destination", () => {
+  it("preserves safe return targets and rejects open redirects", () => {
+    expect(authenticatedLoginDestination("/account/profile")).toBe(
+      "/account/profile",
+    );
+    expect(authenticatedLoginDestination("https://evil.example")).toBe(
+      "/account",
+    );
+    expect(authenticatedLoginDestination("//evil.example")).toBe("/account");
+    expect(authenticatedLoginDestination("/login")).toBe("/account");
+  });
 });

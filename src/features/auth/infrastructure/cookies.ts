@@ -1,7 +1,12 @@
 import type { ResponseCookie } from "next/dist/compiled/@edge-runtime/cookies";
-import type { AppEnvironment } from "../../../config/env";
+import type {
+  AppEnvironment,
+  SessionCookieEnvironment,
+} from "../../../config/env";
 
-export function sessionCookieName(environment: AppEnvironment): string {
+export function sessionCookieName(
+  environment: SessionCookieEnvironment,
+): string {
   return environment.nodeEnv === "production"
     ? `__Host-${environment.auth.cookieName.replace(/^__Host-/, "")}`
     : environment.auth.cookieName;

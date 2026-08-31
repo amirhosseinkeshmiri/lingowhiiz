@@ -92,6 +92,11 @@ const operationalEnvironmentSchema = z.object({
   APP_VERSION: z.string().trim().min(1).max(100).optional(),
 });
 
+const sessionCookieEnvironmentSchema = z.object({
+  NODE_ENV: nodeEnvironmentSchema,
+  AUTH_COOKIE_NAME: cookieNameSchema,
+});
+
 const environmentSchema = z
   .object({
     NODE_ENV: nodeEnvironmentSchema,
@@ -345,6 +350,11 @@ export type OperationalEnvironment = {
   appVersion?: string;
 };
 
+export type SessionCookieEnvironment = {
+  nodeEnv: "development" | "test" | "production";
+  auth: { cookieName: string };
+};
+
 function invalidEnvironmentError(error: z.ZodError) {
   const fields = error.issues.map(
     (issue) => issue.path.join(".") || "environment",
@@ -379,6 +389,17 @@ export function parseOperationalEnvironment(
     ...(result.data.APP_VERSION === undefined
       ? {}
       : { appVersion: result.data.APP_VERSION }),
+  };
+}
+
+export function parseSessionCookieEnvironment(
+  input: NodeJS.ProcessEnv,
+): SessionCookieEnvironment {
+  const result = sessionCookieEnvironmentSchema.safeParse(input);
+  if (!result.success) throw invalidEnvironmentError(result.error);
+  return {
+    nodeEnv: result.data.NODE_ENV,
+    auth: { cookieName: result.data.AUTH_COOKIE_NAME },
   };
 }
 
@@ -493,6 +514,7 @@ export function parseEnvironment(input: NodeJS.ProcessEnv): AppEnvironment {
 let cachedEnvironment: AppEnvironment | undefined;
 let cachedPublicEnvironment: PublicEnvironment | undefined;
 let cachedOperationalEnvironment: OperationalEnvironment | undefined;
+let cachedSessionCookieEnvironment: SessionCookieEnvironment | undefined;
 
 export function getPublicEnvironment(): PublicEnvironment {
   cachedPublicEnvironment ??= parsePublicEnvironment(process.env);
@@ -502,6 +524,11 @@ export function getPublicEnvironment(): PublicEnvironment {
 export function getOperationalEnvironment(): OperationalEnvironment {
   cachedOperationalEnvironment ??= parseOperationalEnvironment(process.env);
   return cachedOperationalEnvironment;
+}
+
+export function getSessionCookieEnvironment(): SessionCookieEnvironment {
+  cachedSessionCookieEnvironment ??= parseSessionCookieEnvironment(process.env);
+  return cachedSessionCookieEnvironment;
 }
 
 export function getEnvironment(): AppEnvironment {

@@ -4,6 +4,7 @@ import {
   parseEnvironment,
   parseOperationalEnvironment,
   parsePublicEnvironment,
+  parseSessionCookieEnvironment,
 } from "./env";
 
 describe("parseEnvironment", () => {
@@ -91,6 +92,18 @@ describe("parseEnvironment", () => {
       nodeEnv: "production",
       logLevel: "info",
       appVersion: "phase17-test",
+    });
+  });
+
+  it("resolves session cookie identity without unrelated domain configuration", () => {
+    expect(
+      parseSessionCookieEnvironment({
+        NODE_ENV: "production",
+        AUTH_COOKIE_NAME: "lingowhiiz_session",
+      }),
+    ).toEqual({
+      nodeEnv: "production",
+      auth: { cookieName: "lingowhiiz_session" },
     });
   });
 

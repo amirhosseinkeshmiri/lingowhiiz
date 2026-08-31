@@ -26,6 +26,12 @@ describe("admin navigation", () => {
       true,
     );
   });
+  it("exposes the user directory only with users.view", () => {
+    expect(
+      filterAdminNavigation(new Set(["users.view"])).map(({ href }) => href),
+    ).toEqual(["/admin/users"]);
+    expect(filterAdminNavigation(new Set([]))).toEqual([]);
+  });
   it("separates authoring navigation from private attempt review", () => {
     expect(
       filterAdminNavigation(new Set(["placement_tests.view"])).map(

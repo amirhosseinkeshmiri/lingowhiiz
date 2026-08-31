@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 
+import { getUserDisplayName } from "@/features/account/domain/identity";
 import { requirePermission } from "@/features/authorization/application/guards";
 import { getPrisma } from "@/server/database/prisma";
 import { normalizeError } from "@/server/errors/normalize-error";
@@ -36,12 +37,17 @@ async function actionContext() {
   assertSameOriginHeaders(incoming);
   const actorUser = await getPrisma().user.findUniqueOrThrow({
     where: { id: actor.userId },
-    select: { phoneNumber: true, profile: { select: { displayName: true } } },
+    select: {
+      phoneNumber: true,
+      profile: {
+        select: { firstName: true, lastName: true, displayName: true },
+      },
+    },
   });
   return {
     actorUserId: actor.userId,
     actorLabel:
-      actorUser.profile?.displayName ??
+      getUserDisplayName(actorUser.profile, "") ||
       contactActorLabel(actorUser.phoneNumber),
     requestId: resolveRequestId(incoming.get("x-request-id")),
   };
@@ -161,7 +167,9 @@ export async function assignContactAction(
           assignedToUser: {
             select: {
               phoneNumber: true,
-              profile: { select: { displayName: true } },
+              profile: {
+                select: { firstName: true, lastName: true, displayName: true },
+              },
             },
           },
         },
@@ -185,7 +193,9 @@ export async function assignContactAction(
             select: {
               id: true,
               phoneNumber: true,
-              profile: { select: { displayName: true } },
+              profile: {
+                select: { firstName: true, lastName: true, displayName: true },
+              },
             },
           })
         : null;
@@ -194,11 +204,12 @@ export async function assignContactAction(
           "کارشناس انتخاب‌شده برای این درخواست مجاز نیست.",
         );
       const previousLabel = current.assignedToUser
-        ? (current.assignedToUser.profile?.displayName ??
-          contactActorLabel(current.assignedToUser.phoneNumber))
+        ? getUserDisplayName(current.assignedToUser.profile, "") ||
+          contactActorLabel(current.assignedToUser.phoneNumber)
         : null;
       const nextLabel = next
-        ? (next.profile?.displayName ?? contactActorLabel(next.phoneNumber))
+        ? getUserDisplayName(next.profile, "") ||
+          contactActorLabel(next.phoneNumber)
         : null;
       await tx.contactSubmission.update({
         where: { id: input.contactId },

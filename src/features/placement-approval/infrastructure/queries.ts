@@ -25,7 +25,9 @@ export async function getPlacementApprovalRequests(input: {
         user: {
           select: {
             phoneNumber: true,
-            profile: { select: { displayName: true } },
+            profile: {
+              select: { firstName: true, lastName: true, displayName: true },
+            },
           },
         },
         suggestedCourse: { select: { title: true } },
@@ -52,7 +54,9 @@ export function getPlacementApprovalRequest(id: string) {
       user: {
         select: {
           phoneNumber: true,
-          profile: { select: { displayName: true } },
+          profile: {
+            select: { firstName: true, lastName: true, displayName: true },
+          },
         },
       },
       suggestedCourse: {
@@ -64,7 +68,9 @@ export function getPlacementApprovalRequest(id: string) {
       approvedByUser: {
         select: {
           phoneNumber: true,
-          profile: { select: { displayName: true } },
+          profile: {
+            select: { firstName: true, lastName: true, displayName: true },
+          },
         },
       },
     },

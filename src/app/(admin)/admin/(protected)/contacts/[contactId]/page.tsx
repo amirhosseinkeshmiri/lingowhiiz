@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 
+import { getUserDisplayName } from "@/features/account/domain/identity";
 import { requireAdminRoutePermission } from "@/features/authorization/application/guards";
+import { formatPhoneForAuthorizedAdmin } from "@/features/auth/domain/phone-display";
 import {
   getAdminContactDetail,
   getEligibleContactAssignees,
@@ -54,7 +56,9 @@ export default async function ContactDetailPage({
           <div>
             <dt>موبایل</dt>
             <dd>
-              <bdi dir="ltr">{contact.normalizedPhoneNumber}</bdi>
+              <bdi dir="ltr">
+                {formatPhoneForAuthorizedAdmin(contact.normalizedPhoneNumber)}
+              </bdi>
             </dd>
           </div>
           <div>
@@ -74,9 +78,14 @@ export default async function ContactDetailPage({
           <div>
             <dt>مسئول</dt>
             <dd>
-              {contact.assignedToUser?.profile?.displayName ??
-                contact.assignedToUser?.phoneNumber ??
-                "بدون مسئول"}
+              {contact.assignedToUser
+                ? getUserDisplayName(
+                    contact.assignedToUser.profile,
+                    formatPhoneForAuthorizedAdmin(
+                      contact.assignedToUser.phoneNumber,
+                    ),
+                  )
+                : "بدون مسئول"}
             </dd>
           </div>
           <div>

@@ -1,6 +1,8 @@
 import type { NextRequest } from "next/server";
 
+import { getUserDisplayName } from "@/features/account/domain/identity";
 import { requirePermission } from "@/features/authorization/application/guards";
+import { formatPhoneForAuthorizedAdmin } from "@/features/auth/domain/phone-display";
 import {
   authErrorResponse,
   privateHeaders,
@@ -8,7 +10,6 @@ import {
 } from "@/features/auth/infrastructure/http";
 import { rowsToCsv } from "@/features/contact/domain/csv";
 import { contactFilterSchema } from "@/features/contact/domain/filters";
-import { maskContactPhone } from "@/features/contact/domain/privacy";
 import {
   CONTACT_EXPORT_LIMIT,
   getContactExportRows,
@@ -33,7 +34,7 @@ export async function GET(request: NextRequest) {
         "شناسه",
         "زمان ثبت",
         "نام",
-        "موبایل ماسک‌شده",
+        "موبایل",
         "ایمیل",
         "موضوع",
         "وضعیت",
@@ -46,15 +47,17 @@ export async function GET(request: NextRequest) {
         item.id,
         item.submittedAt.toISOString(),
         item.fullName,
-        maskContactPhone(item.normalizedPhoneNumber),
+        formatPhoneForAuthorizedAdmin(item.normalizedPhoneNumber),
         item.normalizedEmail ?? "",
         item.subject,
         contactStatusLabels[item.status],
         contactPriorityLabels[item.priority],
-        item.assignedToUser?.profile?.displayName ??
-          (item.assignedToUser
-            ? maskContactPhone(item.assignedToUser.phoneNumber)
-            : ""),
+        item.assignedToUser
+          ? getUserDisplayName(
+              item.assignedToUser.profile,
+              formatPhoneForAuthorizedAdmin(item.assignedToUser.phoneNumber),
+            )
+          : "",
         item.courseTitleSnapshot ?? "",
         contactMethodLabels[item.preferredContactMethod],
       ]),

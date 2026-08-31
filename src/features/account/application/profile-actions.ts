@@ -31,12 +31,13 @@ export async function updateLearnerProfileAction(
     const incoming = await headers();
     assertSameOriginHeaders(incoming);
     const parsed = learnerProfileSchema.safeParse({
-      displayName: formData.get("displayName"),
+      firstName: formData.get("firstName"),
+      lastName: formData.get("lastName"),
     });
     if (!parsed.success)
       return {
         ok: false,
-        message: "نام نمایشی را بررسی کنید.",
+        message: "نام و نام خانوادگی را بررسی کنید.",
         fieldErrors: Object.fromEntries(
           Object.entries(parsed.error.flatten().fieldErrors).map(
             ([key, messages]) => [key, messages?.[0] ?? "مقدار معتبر نیست."],
@@ -46,8 +47,15 @@ export async function updateLearnerProfileAction(
     await getPrisma().$transaction(async (transaction) => {
       const profile = await transaction.userProfile.upsert({
         where: { userId: user.id },
-        create: { userId: user.id, displayName: parsed.data.displayName },
-        update: { displayName: parsed.data.displayName },
+        create: {
+          userId: user.id,
+          firstName: parsed.data.firstName,
+          lastName: parsed.data.lastName,
+        },
+        update: {
+          firstName: parsed.data.firstName,
+          lastName: parsed.data.lastName,
+        },
         select: { id: true },
       });
       await transaction.auditLog.create({
@@ -57,13 +65,14 @@ export async function updateLearnerProfileAction(
           entityType: "UserProfile",
           entityId: profile.id,
           requestId: resolveRequestId(incoming.get("x-request-id")),
-          metadata: { fields: ["displayName"] },
+          metadata: { fields: ["firstName", "lastName"] },
         },
       });
     });
     revalidatePath("/account");
     revalidatePath("/account/profile");
-    return { ok: true, message: "نام نمایشی ذخیره شد." };
+    revalidatePath("/", "layout");
+    return { ok: true, message: "اطلاعات حساب ذخیره شد." };
   } catch (error) {
     const normalized = normalizeError(error);
     return {

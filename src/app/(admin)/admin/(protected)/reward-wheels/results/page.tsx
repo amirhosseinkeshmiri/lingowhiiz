@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { z } from "zod";
 
+import { getUserDisplayName } from "@/features/account/domain/identity";
 import { requireAdminRoutePermission } from "@/features/authorization/application/guards";
+import { formatPhoneForAuthorizedAdmin } from "@/features/auth/domain/phone-display";
 import { updateRewardFulfillmentAction } from "@/features/rewards/application/admin-actions";
 import {
   formatRewardDate,
@@ -67,7 +69,9 @@ export default async function RewardResultsPage({
         user: {
           select: {
             phoneNumber: true,
-            profile: { select: { displayName: true } },
+            profile: {
+              select: { firstName: true, lastName: true, displayName: true },
+            },
           },
         },
         wheel: { select: { internalName: true } },
@@ -149,8 +153,10 @@ export default async function RewardResultsPage({
             <div>
               <strong>{spin.prizeTitleSnapshot}</strong>
               <p>
-                {spin.user.profile?.displayName ??
-                  maskPhone(spin.user.phoneNumber)}{" "}
+                {getUserDisplayName(spin.user.profile)} ·{" "}
+                <bdi dir="ltr">
+                  {formatPhoneForAuthorizedAdmin(spin.user.phoneNumber)}
+                </bdi>{" "}
                 · {spin.wheel.internalName}
               </p>
               <small>{formatRewardDate(spin.spunAt)}</small>
@@ -186,8 +192,4 @@ export default async function RewardResultsPage({
       </nav>
     </section>
   );
-}
-
-function maskPhone(phone: string) {
-  return `${phone.slice(0, 5)}***${phone.slice(-3)}`;
 }
