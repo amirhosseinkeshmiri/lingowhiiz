@@ -15,11 +15,9 @@ import { assertSameOriginHeaders } from "@/server/security/same-origin";
 
 import {
   branchInputSchema,
-  CourseScheduleParseError,
-  courseInputSchema,
   instructorInputSchema,
   lines,
-  parseScheduleLines,
+  simplifiedCourseInputSchema,
   validateBranchPublication,
   validateInstructorPublication,
 } from "../domain/validation";
@@ -69,10 +67,6 @@ async function requestContext() {
   return { requestId: resolveRequestId(incoming.get("x-request-id")) };
 }
 
-function booleanValue(form: FormData, key: string) {
-  return form.get(key) === "on" || form.get(key) === "true";
-}
-
 function auditData(
   actorUserId: string,
   requestId: string,
@@ -92,54 +86,13 @@ function auditData(
 }
 
 function parseCourseForm(form: FormData) {
-  const scheduleStarts = form.getAll("scheduleStartDate").map(String);
-  const scheduleLines = scheduleStarts.length
-    ? scheduleStarts
-        .map((startDate, index) =>
-          [
-            startDate,
-            String(form.getAll("scheduleEndDate")[index] ?? ""),
-            String(form.getAll("scheduleDayOfWeek")[index] ?? ""),
-            String(form.getAll("scheduleStartTime")[index] ?? ""),
-            String(form.getAll("scheduleEndTime")[index] ?? ""),
-            String(form.getAll("scheduleBranchId")[index] ?? ""),
-          ].join(" | "),
-        )
-        .filter((line) => line.replace(/[|\s]/g, ""))
-        .join("\n")
-    : form.get("schedules");
-  return courseInputSchema.parse({
+  return simplifiedCourseInputSchema.parse({
     title: form.get("title"),
-    slug: form.get("slug"),
-    categoryId: form.get("categoryId"),
-    shortDescription: form.get("shortDescription"),
-    fullDescription: form.get("fullDescription"),
-    goal: form.get("goal"),
-    audience: form.get("audience"),
-    suitableAgeText: form.get("suitableAgeText"),
-    language: form.get("language"),
-    level: form.get("level"),
-    durationText: form.get("durationText"),
-    sessionCount: form.get("sessionCount"),
-    capacity: form.get("capacity"),
-    pricingType: form.get("pricingType"),
-    priceMinor: form.get("priceMinor"),
-    discountPriceMinor: form.get("discountPriceMinor"),
-    currency: form.get("currency"),
-    registrationStatus: form.get("registrationStatus"),
-    registrationInstructions: form.get("registrationInstructions"),
-    seoTitle: form.get("seoTitle"),
-    seoDescription: form.get("seoDescription"),
-    featured: booleanValue(form, "featured"),
-    modes: form.getAll("modes").map(String),
-    books: lines(form.get("books")),
-    prerequisites: lines(form.get("prerequisites")),
-    outcomes: lines(form.get("outcomes")),
-    syllabus: lines(form.get("syllabus")),
-    instructorIds: form.getAll("instructorIds").map(String).filter(Boolean),
     coverMediaId: String(form.get("coverMediaId") ?? ""),
-    galleryMediaIds: form.getAll("galleryMediaIds").map(String).filter(Boolean),
-    schedules: parseScheduleLines(scheduleLines),
+    descriptionDocument: form.get("descriptionDocument"),
+    placementScoreMin: form.get("placementScoreMin"),
+    placementScoreMax: form.get("placementScoreMax"),
+    priceRial: form.get("priceRial"),
   });
 }
 
@@ -162,7 +115,6 @@ function courseSuccessMessage(
 function isExpectedCourseError(error: unknown) {
   return (
     error instanceof z.ZodError ||
-    error instanceof CourseScheduleParseError ||
     error instanceof CourseFieldError ||
     error instanceof AppError ||
     (error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -175,8 +127,6 @@ function courseActionFailure(
   requestId: string | undefined,
 ): CatalogActionState {
   if (error instanceof z.ZodError) return courseValidationFailure(error);
-  if (error instanceof CourseScheduleParseError)
-    return courseFieldFailure({ schedules: error.message });
   if (error instanceof CourseFieldError)
     return courseFieldFailure(error.fieldErrors, error.message);
   if (
@@ -289,9 +239,7 @@ export async function saveCourseAction(
               ? error.code
               : error instanceof z.ZodError
                 ? "ZOD_VALIDATION"
-                : error instanceof CourseScheduleParseError
-                  ? "SCHEDULE_VALIDATION"
-                  : "UNEXPECTED",
+                : "UNEXPECTED",
       },
     );
     return courseActionFailure(error, requestId);

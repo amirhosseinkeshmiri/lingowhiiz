@@ -1,23 +1,11 @@
 "use client";
 
-import type {
-  CourseMode,
-  PricingType,
-  PublicationStatus,
-  RegistrationStatus,
-} from "@prisma/client";
-import { useEffect, useRef, useState } from "react";
+import type { PublicationStatus } from "@prisma/client";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { Checkbox, Input, Select, Textarea } from "@/components/ui";
-import {
-  courseFieldGuidance,
-  guidanceText,
-} from "@/features/admin/domain/field-guidance";
-import {
-  adminRecoveryKey,
-  type AdminRecoveryDraft,
-} from "@/features/admin/domain/recovery-draft";
+import { Input, Select, Textarea } from "@/components/ui";
+import { adminRecoveryKey } from "@/features/admin/domain/recovery-draft";
 import {
   AdminErrorSummary,
   AdminRecoveryNotice,
@@ -29,78 +17,25 @@ import {
   saveCourseAction,
   type CatalogActionState,
 } from "../application/actions";
-import { normalizeCourseSlug } from "../domain/validation";
-
-const courseModeLabels: Record<CourseMode, string> = {
-  ONLINE: "آنلاین",
-  IN_PERSON: "حضوری",
-  PRIVATE: "خصوصی",
-  HYBRID: "ترکیبی",
-};
-
-type ScheduleRow = {
-  key: string;
-  startDate: string;
-  endDate: string;
-  dayOfWeek: string;
-  startTime: string;
-  endTime: string;
-  branchId: string;
-};
+import {
+  legacyDescriptionDocument,
+  parseCourseDescriptionDocument,
+  type CourseDescriptionDocument,
+} from "../domain/course-rich-text";
 
 type CourseEditorValue = {
   id: string;
   updatedAt: string;
   status: PublicationStatus;
   title: string;
-  slug: string;
-  categoryId: string;
-  shortDescription: string;
-  fullDescription: string;
-  goal: string;
-  audience: string;
-  suitableAgeText: string;
-  language: string;
-  level: string;
-  durationText: string;
-  sessionCount: string;
-  capacity: string;
-  pricingType: PricingType;
-  priceMinor: string;
-  discountPriceMinor: string;
-  currency: string;
-  registrationStatus: RegistrationStatus;
-  registrationInstructions: string;
-  seoTitle: string;
-  seoDescription: string;
-  featured: boolean;
-  modes: CourseMode[];
-  books: string;
-  prerequisites: string;
-  outcomes: string;
-  syllabus: string;
-  instructorIds: string[];
   coverMediaId: string;
-  galleryMediaIds: string[];
-  schedules: ScheduleRow[];
+  descriptionDocument: CourseDescriptionDocument;
+  placementScoreMin: string;
+  placementScoreMax: string;
+  priceRial: string;
 };
 
 type CourseEditorOptions = {
-  categories: readonly {
-    id: string;
-    title: string;
-    status: PublicationStatus;
-  }[];
-  instructors: readonly {
-    id: string;
-    displayName: string;
-    status: PublicationStatus;
-  }[];
-  branches: readonly {
-    id: string;
-    title: string;
-    status: PublicationStatus;
-  }[];
   media: readonly {
     id: string;
     fileName: string;
@@ -109,120 +44,169 @@ type CourseEditorOptions = {
   }[];
 };
 
-const weekdays = [
-  "شنبه",
-  "یکشنبه",
-  "دوشنبه",
-  "سه‌شنبه",
-  "چهارشنبه",
-  "پنجشنبه",
-  "جمعه",
-] as const;
-
-function groupError(id: string, message: string | undefined) {
-  return message ? (
-    <p className="ui-field-error" id={id} role="alert">
-      {message}
-    </p>
-  ) : null;
-}
-
-function schedulesFromRecovery(draft: AdminRecoveryDraft): ScheduleRow[] {
-  const values = draft.fields;
-  const count = values.scheduleStartDate?.length ?? 0;
-  return Array.from({ length: count }, (_, index) => ({
-    key: `recovery-${index}`,
-    startDate: values.scheduleStartDate?.[index] ?? "",
-    endDate: values.scheduleEndDate?.[index] ?? "",
-    dayOfWeek: values.scheduleDayOfWeek?.[index] ?? "0",
-    startTime: values.scheduleStartTime?.[index] ?? "",
-    endTime: values.scheduleEndTime?.[index] ?? "",
-    branchId: values.scheduleBranchId?.[index] ?? "",
-  }));
-}
-
-const courseFieldLabels: Record<string, string> = {
+const labels: Record<string, string> = {
   title: "عنوان دوره",
-  slug: "نامک و آدرس دوره",
-  categoryId: "دسته‌بندی",
-  modes: "شیوه برگزاری",
-  shortDescription: "توضیح کوتاه",
-  fullDescription: "توضیح کامل",
-  goal: "هدف دوره",
-  audience: "مخاطبان",
-  outcomes: "دستاوردهای یادگیری",
-  sessionCount: "تعداد جلسه",
-  capacity: "ظرفیت",
-  pricingType: "نوع شهریه",
-  priceMinor: "شهریه",
-  discountPriceMinor: "مبلغ تخفیف",
-  schedules: "برنامه کلاس",
-  instructorIds: "مدرس‌ها",
-  coverMediaId: "تصویر کاور",
-  galleryMediaIds: "گالری",
+  coverMediaId: "تصویر کتاب",
+  descriptionDocument: "توضیحات دوره",
+  placementScoreMin: "حداقل امتیاز",
+  placementScoreMax: "حداکثر امتیاز",
+  priceRial: "قیمت (ریال)",
 };
 
-function CoursePublicationReadiness({
-  formRef,
+function newBlock(type: CourseDescriptionDocument["blocks"][number]["type"]) {
+  const common = {
+    id: crypto.randomUUID(),
+    bold: false,
+    size: "normal" as const,
+  };
+  return type === "bulletList" || type === "orderedList"
+    ? { ...common, type, items: [""] }
+    : { ...common, type, text: "" };
+}
+
+function RichTextEditor({
+  value,
+  onChange,
+  error,
 }: {
-  formRef: React.RefObject<HTMLFormElement | null>;
+  value: CourseDescriptionDocument;
+  onChange: (value: CourseDescriptionDocument) => void;
+  error?: string | undefined;
 }) {
-  const [ready, setReady] = useState<Record<string, boolean>>({});
-  useEffect(() => {
-    const form = formRef.current;
-    if (!form) return;
-    const update = () => {
-      const data = new FormData(form);
-      setReady({
-        shortDescription: Boolean(
-          String(data.get("shortDescription") ?? "").trim(),
-        ),
-        fullDescription: Boolean(
-          String(data.get("fullDescription") ?? "").trim(),
-        ),
-        goal: Boolean(String(data.get("goal") ?? "").trim()),
-        audience: Boolean(String(data.get("audience") ?? "").trim()),
-        outcomes: Boolean(String(data.get("outcomes") ?? "").trim()),
-        pricingType: data.get("pricingType") !== "UNSET",
-      });
-    };
-    update();
-    form.addEventListener("input", update);
-    form.addEventListener("change", update);
-    return () => {
-      form.removeEventListener("input", update);
-      form.removeEventListener("change", update);
-    };
-  }, [formRef]);
-  const requirements = [
-    ["shortDescription", "توضیح کوتاه"],
-    ["fullDescription", "توضیح کامل"],
-    ["goal", "هدف دوره"],
-    ["audience", "مخاطبان"],
-    ["outcomes", "حداقل یک دستاورد"],
-    ["pricingType", "وضعیت شهریه"],
-  ] as const;
+  const updateBlock = (
+    index: number,
+    patch: Partial<CourseDescriptionDocument["blocks"][number]>,
+  ) =>
+    onChange({
+      ...value,
+      blocks: value.blocks.map((block, blockIndex) =>
+        blockIndex === index ? ({ ...block, ...patch } as typeof block) : block,
+      ),
+    });
+
   return (
-    <aside
-      className="admin-publication-readiness"
-      aria-labelledby="course-readiness-title"
+    <fieldset
+      className="catalog-rich-editor"
+      aria-invalid={Boolean(error)}
+      dir="rtl"
     >
-      <h2 id="course-readiness-title">آماده‌سازی انتشار</h2>
-      <ul>
-        {requirements.map(([key, label]) => (
-          <li
-            className={ready[key] ? "is-complete" : "is-incomplete"}
-            key={key}
-          >
-            <span aria-hidden="true">{ready[key] ? "✓" : "!"}</span> {label}
-          </li>
-        ))}
-      </ul>
-      <p>
-        پیش‌نویس با اطلاعات ناقص ذخیره می‌شود؛ انتشار به تکمیل همه موارد بالا
-        نیاز دارد.
+      <legend>
+        توضیحات دوره <span aria-label="الزامی">*</span>
+      </legend>
+      <p className="ui-field-description">
+        متن را با بند، عنوان یا فهرست بسازید. فقط قالب‌های امن و مشخص ذخیره
+        می‌شوند.
       </p>
-    </aside>
+      <input
+        name="descriptionDocument"
+        type="hidden"
+        value={JSON.stringify(value)}
+      />
+      <div
+        className="catalog-rich-editor__toolbar"
+        aria-label="افزودن بخش توضیحات"
+      >
+        {(
+          [
+            ["paragraph", "بند"],
+            ["heading", "عنوان"],
+            ["bulletList", "فهرست نشانه‌دار"],
+            ["orderedList", "فهرست شماره‌دار"],
+          ] as const
+        ).map(([type, label]) => (
+          <button
+            className="ui-button ui-button--ghost ui-button--small"
+            key={type}
+            onClick={() =>
+              onChange({ ...value, blocks: [...value.blocks, newBlock(type)] })
+            }
+            type="button"
+          >
+            + {label}
+          </button>
+        ))}
+      </div>
+      <div className="catalog-rich-editor__blocks">
+        {value.blocks.map((block, index) => (
+          <section className="catalog-rich-editor__block" key={block.id}>
+            <Textarea
+              label={
+                block.type === "heading"
+                  ? "عنوان"
+                  : block.type.includes("List")
+                    ? "موارد فهرست"
+                    : "متن بند"
+              }
+              description={
+                block.type.includes("List")
+                  ? "هر مورد را در یک خط بنویسید."
+                  : undefined
+              }
+              maxLength={block.type.includes("List") ? 5000 : 4000}
+              onChange={(event) =>
+                updateBlock(
+                  index,
+                  block.type === "bulletList" || block.type === "orderedList"
+                    ? { items: event.currentTarget.value.split("\n") }
+                    : { text: event.currentTarget.value },
+                )
+              }
+              required
+              value={"items" in block ? block.items.join("\n") : block.text}
+            />
+            <div className="catalog-rich-editor__settings">
+              <label className="ui-choice">
+                <input
+                  checked={block.bold}
+                  onChange={(event) =>
+                    updateBlock(index, { bold: event.currentTarget.checked })
+                  }
+                  type="checkbox"
+                />
+                <span>
+                  <strong>پررنگ</strong>
+                </span>
+              </label>
+              <label className="ui-label">
+                اندازه متن
+                <select
+                  className="ui-select"
+                  onChange={(event) =>
+                    updateBlock(index, {
+                      size: event.currentTarget.value as
+                        "small" | "normal" | "large",
+                    })
+                  }
+                  value={block.size}
+                >
+                  <option value="small">کوچک</option>
+                  <option value="normal">معمولی</option>
+                  <option value="large">بزرگ</option>
+                </select>
+              </label>
+              <button
+                className="ui-button ui-button--ghost ui-button--small"
+                disabled={value.blocks.length === 1}
+                onClick={() =>
+                  onChange({
+                    ...value,
+                    blocks: value.blocks.filter((_, i) => i !== index),
+                  })
+                }
+                type="button"
+              >
+                حذف بخش
+              </button>
+            </div>
+          </section>
+        ))}
+      </div>
+      {error ? (
+        <p className="ui-field-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </fieldset>
   );
 }
 
@@ -232,699 +216,252 @@ export function CourseEditorClient({
   canPublish,
   initialMessage,
 }: {
-  course?: CourseEditorValue | undefined;
+  course?: CourseEditorValue;
   options: CourseEditorOptions;
   canPublish: boolean;
-  initialMessage?: string | undefined;
+  initialMessage?: string;
 }) {
+  const [description, setDescription] = useState(
+    course?.descriptionDocument ?? legacyDescriptionDocument(""),
+  );
   const initialState: CatalogActionState = {
     ok: Boolean(initialMessage),
     message: initialMessage ?? "",
   };
-  const [title, setTitle] = useState(course?.title ?? "");
-  const [slug, setSlug] = useState(course?.slug ?? "");
-  const [schedules, setSchedules] = useState<ScheduleRow[]>(
-    course?.schedules ?? [],
-  );
-  const slugManuallyEdited = useRef(Boolean(course?.slug));
-  const nextScheduleKey = useRef(0);
   const authoring = useAdminAuthoringForm({
     action: saveCourseAction,
     initialState,
     draftKey: adminRecoveryKey("course", course?.id ?? "new"),
     serverUpdatedAt: course?.updatedAt ?? null,
     onBeforeRestore: (draft) => {
-      setTitle(draft.fields.title?.[0] ?? "");
-      setSlug(draft.fields.slug?.[0] ?? "");
-      setSchedules(schedulesFromRecovery(draft));
+      const raw = draft.fields.descriptionDocument?.[0];
+      if (!raw) return;
+      try {
+        setDescription(parseCourseDescriptionDocument(raw));
+      } catch {
+        /* Invalid drafts remain available in the recovered raw form data. */
+      }
     },
   });
-  const { state, pending, formRef } = authoring;
   const router = useRouter();
-  const currentStatus = state.savedStatus ?? course?.status ?? "DRAFT";
+  const currentStatus =
+    authoring.state.savedStatus ?? course?.status ?? "DRAFT";
 
   useEffect(() => {
-    if (state.ok && state.redirectTo) {
-      router.replace(state.redirectTo);
-      return;
-    }
-    if (state.ok && state.savedStatus) router.refresh();
-  }, [router, state.ok, state.redirectTo, state.savedStatus]);
+    if (authoring.state.ok && authoring.state.redirectTo)
+      router.replace(authoring.state.redirectTo);
+    else if (authoring.state.ok && authoring.state.savedStatus)
+      router.refresh();
+  }, [authoring.state, router]);
 
-  useEffect(() => {
-    const firstInvalidName = Object.keys(state.fieldErrors ?? {})[0];
-    if (!firstInvalidName) return;
-    const selector =
-      firstInvalidName === "schedules"
-        ? '[name="scheduleStartDate"]'
-        : `[name="${firstInvalidName}"]`;
-    const control = formRef.current?.querySelector(selector);
-    if (control instanceof HTMLElement) control.focus();
-  }, [formRef, state.fieldErrors]);
-
-  const error = (name: string) => state.fieldErrors?.[name];
-  const selectedModes = new Set(course?.modes ?? []);
-  const selectedInstructors = new Set(course?.instructorIds ?? []);
-  const selectedGallery = new Set(course?.galleryMediaIds ?? []);
-  const hasAdvancedContent = Boolean(
-    course?.books ||
-    course?.prerequisites ||
-    course?.syllabus ||
-    course?.instructorIds.length,
-  );
-  const hasMediaOrSeo = Boolean(
-    course?.coverMediaId ||
-    course?.galleryMediaIds.length ||
-    course?.seoTitle ||
-    course?.seoDescription ||
-    course?.featured,
-  );
-
-  function updateTitle(value: string) {
-    setTitle(value);
-    if (!slugManuallyEdited.current) setSlug(normalizeCourseSlug(value));
-  }
-
-  function addSchedule() {
-    if (schedules.length >= 30) return;
-    nextScheduleKey.current += 1;
-    setSchedules((rows) => [
-      ...rows,
-      {
-        key: `new-${nextScheduleKey.current}`,
-        startDate: "",
-        endDate: "",
-        dayOfWeek: "0",
-        startTime: "",
-        endTime: "",
-        branchId: "",
-      },
-    ]);
-    authoring.markDirty();
-  }
-
+  const error = (name: string) => authoring.state.fieldErrors?.[name];
   return (
     <form
       {...authoring.formProps}
-      aria-busy={pending || undefined}
       className="catalog-editor"
-      noValidate
+      aria-busy={authoring.pending}
     >
       <input name="id" type="hidden" value={course?.id ?? ""} />
-      <input name="updatedAt" type="hidden" value={course?.updatedAt ?? ""} />
-
+      <input
+        name="updatedAt"
+        type="hidden"
+        value={authoring.effectiveServerUpdatedAt ?? ""}
+      />
       {authoring.recoveryDraft ? (
         <AdminRecoveryNotice
-          draft={authoring.recoveryDraft}
           conflictsWithServer={authoring.recoveryConflictsWithServer}
-          onRestore={authoring.restoreRecovery}
+          draft={authoring.recoveryDraft}
           onDiscard={authoring.discardRecovery}
+          onRestore={authoring.restoreRecovery}
         />
       ) : null}
-
-      <CoursePublicationReadiness formRef={formRef} />
-
+      <div className="admin-authoring-status-block">
+        <span>وضعیت: {currentStatus}</span>
+        <AdminSaveStatus status={authoring.saveStatus} />
+      </div>
       <section
-        aria-labelledby="course-essential"
         className="catalog-editor__section"
+        aria-labelledby="course-basic"
       >
         <div className="catalog-section-heading">
           <div>
-            <h2 id="course-essential">اطلاعات ضروری</h2>
-            <p>برای ذخیرهٔ پیش‌نویس، همین بخش را کامل کنید.</p>
+            <h2 id="course-basic">۱. عنوان دوره</h2>
+            <p>نامی که کاربر در پیشنهاد تعیین سطح می‌بیند.</p>
           </div>
-          <span className="catalog-section-badge">گام ۱</span>
         </div>
-        <div className="catalog-form-grid">
-          <Input
-            autoFocus={!course}
-            description={guidanceText(courseFieldGuidance.title)}
-            error={error("title")}
-            label="عنوان دوره"
-            maxLength={180}
-            minLength={2}
-            name="title"
-            onChange={(event) => updateTitle(event.target.value)}
-            required
-            value={title}
-          />
-          <Input
-            description={guidanceText(courseFieldGuidance.slug)}
-            dir="ltr"
-            error={error("slug")}
-            label="نامک و آدرس دوره"
-            maxLength={140}
-            minLength={2}
-            name="slug"
-            onBlur={() => setSlug(normalizeCourseSlug(slug))}
-            onChange={(event) => {
-              slugManuallyEdited.current = true;
-              setSlug(event.target.value);
-            }}
-            pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
-            required
-            title="فقط حروف کوچک انگلیسی، عدد و خط تیره؛ بدون فاصله"
-            value={slug}
-          />
-          <Select
-            defaultValue={course?.categoryId ?? ""}
-            description={guidanceText(courseFieldGuidance.categoryId)}
-            error={error("categoryId")}
-            label="دسته‌بندی"
-            name="categoryId"
-            required
-          >
-            <option value="">انتخاب کنید</option>
-            {options.categories.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.title} · {item.status}
-              </option>
-            ))}
-          </Select>
-          <Select
-            defaultValue={course?.registrationStatus ?? "CLOSED"}
-            description={guidanceText(courseFieldGuidance.registrationStatus)}
-            error={error("registrationStatus")}
-            label="وضعیت ثبت‌نام"
-            name="registrationStatus"
-          >
-            <option value="CLOSED">بسته</option>
-            <option value="CONTACT">نیازمند تماس</option>
-            <option value="OPEN">باز</option>
-          </Select>
+        <Input
+          autoFocus={!course}
+          error={error("title")}
+          label="عنوان دوره"
+          maxLength={180}
+          minLength={2}
+          name="title"
+          required
+          defaultValue={course?.title ?? ""}
+        />
+      </section>
+      <section
+        className="catalog-editor__section"
+        aria-labelledby="course-cover"
+      >
+        <div className="catalog-section-heading">
+          <div>
+            <h2 id="course-cover">۲. تصویر کتاب</h2>
+            <p>یک تصویر آماده از کتابخانه رسانه انتخاب کنید.</p>
+          </div>
         </div>
-        <fieldset
-          aria-describedby={`course-modes-help${error("modes") ? " course-modes-error" : ""}`}
-          aria-invalid={error("modes") ? true : undefined}
-          className="catalog-check-grid catalog-fieldset"
+        <Select
+          defaultValue={course?.coverMediaId ?? ""}
+          error={error("coverMediaId")}
+          label="تصویر کتاب"
+          name="coverMediaId"
+          required
         >
-          <legend>
-            شیوهٔ برگزاری <span aria-label="الزامی">*</span>
-          </legend>
-          {Object.entries(courseModeLabels).map(([value, label]) => (
-            <Checkbox
-              defaultChecked={selectedModes.has(value as CourseMode)}
-              key={value}
-              label={label}
-              name="modes"
-              value={value}
-            />
+          <option value="">انتخاب کنید</option>
+          {options.media.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.altText || item.fileName} · {item.status}
+            </option>
           ))}
-        </fieldset>
-        <p className="catalog-help" id="course-modes-help">
-          {guidanceText(courseFieldGuidance.modes)}
-        </p>
-        {groupError("course-modes-error", error("modes"))}
-        <Textarea
-          defaultValue={course?.shortDescription ?? ""}
-          description={guidanceText(courseFieldGuidance.shortDescription)}
-          error={error("shortDescription")}
-          label="توضیح کوتاه"
-          maxLength={420}
-          name="shortDescription"
-          optional
-        />
-      </section>
-
-      <section
-        aria-labelledby="course-registration"
-        className="catalog-editor__section"
-      >
-        <div className="catalog-section-heading">
-          <div>
-            <h2 id="course-registration">مشخصات و شهریه</h2>
-            <p>اطلاعات اجرایی دوره و نحوهٔ ثبت‌نام را مشخص کنید.</p>
-          </div>
-          <span className="catalog-section-badge">گام ۲</span>
-        </div>
-        <div className="catalog-form-grid">
-          <Input
-            defaultValue={course?.language ?? ""}
-            description={guidanceText(courseFieldGuidance.language)}
-            error={error("language")}
-            label="زبان"
-            maxLength={80}
-            name="language"
-            optional
-          />
-          <Input
-            defaultValue={course?.level ?? ""}
-            description={guidanceText(courseFieldGuidance.level)}
-            error={error("level")}
-            label="سطح"
-            maxLength={120}
-            name="level"
-            optional
-          />
-          <Input
-            defaultValue={course?.suitableAgeText ?? ""}
-            description={guidanceText(courseFieldGuidance.suitableAgeText)}
-            error={error("suitableAgeText")}
-            label="سن مناسب"
-            maxLength={160}
-            name="suitableAgeText"
-            optional
-          />
-          <Input
-            defaultValue={course?.durationText ?? ""}
-            description={guidanceText(courseFieldGuidance.durationText)}
-            error={error("durationText")}
-            label="مدت دوره"
-            maxLength={160}
-            name="durationText"
-            optional
-          />
-          <Input
-            defaultValue={course?.sessionCount ?? ""}
-            description={guidanceText(courseFieldGuidance.sessionCount)}
-            dir="ltr"
-            error={error("sessionCount")}
-            inputMode="numeric"
-            label="تعداد جلسه"
-            name="sessionCount"
-            optional
-          />
-          <Input
-            defaultValue={course?.capacity ?? ""}
-            description={guidanceText(courseFieldGuidance.capacity)}
-            dir="ltr"
-            error={error("capacity")}
-            inputMode="numeric"
-            label="ظرفیت"
-            name="capacity"
-            optional
-          />
-          <Select
-            defaultValue={course?.pricingType ?? "UNSET"}
-            description={guidanceText(courseFieldGuidance.pricingType)}
-            error={error("pricingType")}
-            label="نوع شهریه"
-            name="pricingType"
-          >
-            <option value="UNSET">تعیین‌نشده</option>
-            <option value="FIXED">مبلغ ثابت</option>
-            <option value="CONTACT">تماس برای شهریه</option>
-          </Select>
-          <Input
-            defaultValue={course?.priceMinor ?? ""}
-            description={guidanceText(courseFieldGuidance.priceMinor)}
-            dir="ltr"
-            error={error("priceMinor")}
-            inputMode="numeric"
-            label="شهریه (برای IRR به ریال)"
-            name="priceMinor"
-            optional
-          />
-          <Input
-            defaultValue={course?.discountPriceMinor ?? ""}
-            description={guidanceText(courseFieldGuidance.discountPriceMinor)}
-            dir="ltr"
-            error={error("discountPriceMinor")}
-            inputMode="numeric"
-            label="مبلغ تخفیف"
-            name="discountPriceMinor"
-            optional
-          />
-          <Input
-            defaultValue={course?.currency ?? "IRR"}
-            description={guidanceText(courseFieldGuidance.currency)}
-            dir="ltr"
-            error={error("currency")}
-            label="واحد پول"
-            maxLength={3}
-            name="currency"
-            optional
-          />
-        </div>
-        <Textarea
-          defaultValue={course?.registrationInstructions ?? ""}
-          description={guidanceText(
-            courseFieldGuidance.registrationInstructions,
-          )}
-          error={error("registrationInstructions")}
-          label="راهنمای ثبت‌نام یا مشاوره"
-          maxLength={4_000}
-          name="registrationInstructions"
-          optional
-        />
-      </section>
-
-      <section
-        aria-labelledby="course-public-content"
-        className="catalog-editor__section"
-      >
-        <div className="catalog-section-heading">
-          <div>
-            <h2 id="course-public-content">محتوای لازم برای انتشار</h2>
-            <p>این اطلاعات پیش از نمایش عمومی دوره بررسی می‌شوند.</p>
-          </div>
-          <span className="catalog-section-badge">گام ۳</span>
-        </div>
-        <Textarea
-          defaultValue={course?.fullDescription ?? ""}
-          description={guidanceText(courseFieldGuidance.fullDescription)}
-          error={error("fullDescription")}
-          label="توضیح کامل"
-          maxLength={10_000}
-          name="fullDescription"
-          optional
-          rows={7}
-        />
-        <div className="catalog-form-grid">
-          <Textarea
-            defaultValue={course?.goal ?? ""}
-            description={guidanceText(courseFieldGuidance.goal)}
-            error={error("goal")}
-            label="هدف دوره"
-            maxLength={4_000}
-            name="goal"
-            optional
-            rows={4}
-          />
-          <Textarea
-            defaultValue={course?.audience ?? ""}
-            description={guidanceText(courseFieldGuidance.audience)}
-            error={error("audience")}
-            label="مخاطبان"
-            maxLength={320}
-            name="audience"
-            optional
-          />
-        </div>
-        <Textarea
-          defaultValue={course?.outcomes ?? ""}
-          description={guidanceText(courseFieldGuidance.outcomes)}
-          error={error("outcomes")}
-          label="دستاوردهای یادگیری"
-          name="outcomes"
-          optional
-        />
-      </section>
-
-      <details className="catalog-editor__disclosure" open={hasAdvancedContent}>
-        <summary>جزئیات آموزشی و مدرس‌ها</summary>
-        <div className="catalog-editor__disclosure-body">
-          <p className="catalog-help">
-            در فهرست‌های متنی، هر مورد را در یک خط بنویسید.
-          </p>
-          <Textarea
-            defaultValue={course?.books ?? ""}
-            description={guidanceText(courseFieldGuidance.books)}
-            error={error("books")}
-            label="کتاب‌ها و منابع"
-            name="books"
-            optional
-          />
-          <Textarea
-            defaultValue={course?.prerequisites ?? ""}
-            description={guidanceText(courseFieldGuidance.prerequisites)}
-            error={error("prerequisites")}
-            label="پیش‌نیازها"
-            name="prerequisites"
-            optional
-          />
-          <Textarea
-            defaultValue={course?.syllabus ?? ""}
-            description={guidanceText(courseFieldGuidance.syllabus)}
-            error={error("syllabus")}
-            label="سرفصل‌ها"
-            name="syllabus"
-            optional
-          />
-          <fieldset
-            aria-describedby={
-              error("instructorIds") ? "course-instructors-error" : undefined
-            }
-            aria-invalid={error("instructorIds") ? true : undefined}
-            className="catalog-check-grid catalog-fieldset"
-          >
-            <legend>مدرس‌های دوره (اختیاری)</legend>
-            {options.instructors.length ? (
-              options.instructors.map((item) => (
-                <Checkbox
-                  defaultChecked={selectedInstructors.has(item.id)}
-                  key={item.id}
-                  label={`${item.displayName} · ${item.status}`}
-                  name="instructorIds"
-                  value={item.id}
-                />
-              ))
-            ) : (
-              <p>هنوز مدرسی ثبت نشده است.</p>
-            )}
-          </fieldset>
-          {groupError("course-instructors-error", error("instructorIds"))}
-          <p className="catalog-help">
-            {guidanceText(courseFieldGuidance.instructorIds)}
-          </p>
-        </div>
-      </details>
-
-      <details
-        className="catalog-editor__disclosure"
-        open={Boolean(course?.schedules.length) || Boolean(error("schedules"))}
-      >
-        <summary>برنامهٔ کلاس و شعبه‌ها</summary>
-        <div className="catalog-editor__disclosure-body">
-          <p className="catalog-help">
-            {guidanceText(courseFieldGuidance.schedules)}
-          </p>
-          <div className="catalog-schedule-list">
-            {schedules.map((schedule, index) => (
-              <fieldset className="catalog-schedule-row" key={schedule.key}>
-                <legend>برنامه {index + 1}</legend>
-                <div className="catalog-form-grid">
-                  <Input
-                    defaultValue={schedule.startDate}
-                    error={index === 0 ? error("schedules") : undefined}
-                    label={`تاریخ شروع برنامه ${index + 1}`}
-                    name="scheduleStartDate"
-                    type="date"
-                  />
-                  <Input
-                    defaultValue={schedule.endDate}
-                    label={`تاریخ پایان برنامه ${index + 1}`}
-                    name="scheduleEndDate"
-                    optional
-                    type="date"
-                  />
-                  <Select
-                    defaultValue={schedule.dayOfWeek}
-                    label={`روز هفته برنامه ${index + 1}`}
-                    name="scheduleDayOfWeek"
-                  >
-                    {weekdays.map((label, value) => (
-                      <option key={label} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </Select>
-                  <Input
-                    defaultValue={schedule.startTime}
-                    label={`زمان شروع برنامه ${index + 1}`}
-                    name="scheduleStartTime"
-                    type="time"
-                  />
-                  <Input
-                    defaultValue={schedule.endTime}
-                    label={`زمان پایان برنامه ${index + 1}`}
-                    name="scheduleEndTime"
-                    type="time"
-                  />
-                  <Select
-                    defaultValue={schedule.branchId}
-                    label={`شعبه برنامه ${index + 1}`}
-                    name="scheduleBranchId"
-                    optional
-                  >
-                    <option value="">بدون شعبه</option>
-                    {options.branches.map((branch) => (
-                      <option key={branch.id} value={branch.id}>
-                        {branch.title} · {branch.status}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-                <button
-                  className="ui-button ui-button--ghost ui-button--small"
-                  onClick={() => {
-                    authoring.markDirty();
-                    setSchedules((rows) =>
-                      rows.filter((row) => row.key !== schedule.key),
-                    );
-                  }}
-                  type="button"
-                >
-                  حذف این برنامه
-                </button>
-              </fieldset>
-            ))}
-          </div>
-          {!schedules.length
-            ? groupError("course-schedules-error", error("schedules"))
-            : null}
-          <button
-            className="ui-button ui-button--outline ui-button--medium"
-            disabled={schedules.length >= 30}
-            onClick={addSchedule}
-            type="button"
-          >
-            افزودن برنامهٔ کلاس
-          </button>
-        </div>
-      </details>
-
-      <details className="catalog-editor__disclosure" open={hasMediaOrSeo}>
-        <summary>رسانه، گالری و SEO</summary>
-        <div className="catalog-editor__disclosure-body">
-          <p className="catalog-help">
-            این فرم فقط رسانهٔ موجود را به دوره متصل می‌کند و فایلی بارگذاری
-            نمی‌کند.
-          </p>
-          <Select
-            defaultValue={course?.coverMediaId ?? ""}
-            description={guidanceText(courseFieldGuidance.coverMediaId)}
-            error={error("coverMediaId")}
-            label="تصویر کاور"
-            name="coverMediaId"
-            optional
-          >
-            <option value="">بدون تصویر</option>
-            {options.media.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.fileName} · {item.status} ·{" "}
-                {item.altText ?? "بدون متن جایگزین"}
-              </option>
-            ))}
-          </Select>
-          <fieldset
-            aria-describedby={
-              error("galleryMediaIds") ? "course-gallery-error" : undefined
-            }
-            aria-invalid={error("galleryMediaIds") ? true : undefined}
-            className="catalog-check-grid catalog-fieldset"
-          >
-            <legend>گالری دوره (اختیاری)</legend>
-            {options.media.length ? (
-              options.media.map((item) => (
-                <Checkbox
-                  defaultChecked={selectedGallery.has(item.id)}
-                  description={item.altText ?? "بدون متن جایگزین"}
-                  key={item.id}
-                  label={`${item.fileName} · ${item.status}`}
-                  name="galleryMediaIds"
-                  value={item.id}
-                />
-              ))
-            ) : (
-              <p>رسانهٔ آماده‌ای برای انتخاب وجود ندارد.</p>
-            )}
-          </fieldset>
-          {groupError("course-gallery-error", error("galleryMediaIds"))}
-          <p className="catalog-help">
-            {guidanceText(courseFieldGuidance.galleryMediaIds)}
-          </p>
-          <div className="catalog-form-grid">
-            <Input
-              defaultValue={course?.seoTitle ?? ""}
-              description={guidanceText(courseFieldGuidance.seoTitle)}
-              error={error("seoTitle")}
-              label="عنوان SEO"
-              maxLength={180}
-              name="seoTitle"
-              optional
-            />
-            <Input
-              defaultValue={course?.seoDescription ?? ""}
-              description={guidanceText(courseFieldGuidance.seoDescription)}
-              error={error("seoDescription")}
-              label="توضیح SEO"
-              maxLength={320}
-              name="seoDescription"
-              optional
-            />
-          </div>
-          <Checkbox
-            defaultChecked={course?.featured}
-            label="دوره ویژه"
-            name="featured"
-          />
-        </div>
-      </details>
-
-      <div className="catalog-editor__actions">
-        {!state.ok && state.message ? (
-          <AdminErrorSummary
-            message={state.message}
-            fieldErrors={state.fieldErrors}
-            fieldLabels={courseFieldLabels}
-            formRef={formRef}
-          />
-        ) : state.message ? (
-          <p className="catalog-message is-success" role="status">
-            {state.message}
-          </p>
-        ) : null}
-        <div className="admin-authoring-status-block">
-          <AdminSaveStatus status={authoring.saveStatus} />
-          <p>
-            ذخیره پیش‌نویس اطلاعات ناقص را عمومی نمی‌کند. انتشار همه الزامات
-            مشخص‌شده را بررسی می‌کند.
-          </p>
-          {authoring.storageWarning ? (
-            <p className="catalog-incomplete" role="status">
-              مرورگر نتوانست نسخهٔ بازیابی محلی را نگه دارد؛ پیش از خروج، ذخیره
-              سمت سرور را انجام دهید.
-            </p>
-          ) : null}
-        </div>
-        <button
-          className="ui-button ui-button--primary ui-button--medium"
-          disabled={pending}
-          name="intent"
-          value={currentStatus === "ARCHIVED" ? "restore" : "save"}
+        </Select>
+        <a
+          className="ui-button ui-button--ghost ui-button--small"
+          href="/admin/media"
         >
-          {pending
-            ? "در حال ذخیره…"
-            : currentStatus === "PUBLISHED"
-              ? "ذخیره تغییرات منتشرشده"
-              : currentStatus === "ARCHIVED"
-                ? "بازگردانی به پیش‌نویس"
-                : "ذخیره پیش‌نویس"}
+          مدیریت کتابخانه رسانه
+        </a>
+      </section>
+      <section
+        className="catalog-editor__section"
+        aria-labelledby="course-description"
+      >
+        <div className="catalog-section-heading">
+          <div>
+            <h2 id="course-description">۳. توضیحات دوره</h2>
+            <p>توضیح ساختاریافته و امن صفحه دوره.</p>
+          </div>
+        </div>
+        <RichTextEditor
+          {...(error("descriptionDocument")
+            ? { error: error("descriptionDocument") }
+            : {})}
+          value={description}
+          onChange={setDescription}
+        />
+      </section>
+      <section
+        className="catalog-editor__section"
+        aria-labelledby="course-placement"
+      >
+        <div className="catalog-section-heading">
+          <div>
+            <h2 id="course-placement">۴. امتیاز تعیین سطح و قیمت</h2>
+            <p>کران‌ها شامل ابتدا و انتها هستند؛ برای نمونه ۱ تا ۲۰.</p>
+          </div>
+        </div>
+        <div className="catalog-form-grid">
+          <Input
+            defaultValue={course?.placementScoreMin ?? ""}
+            dir="ltr"
+            error={error("placementScoreMin")}
+            inputMode="numeric"
+            label="حداقل امتیاز"
+            min={0}
+            name="placementScoreMin"
+            required
+            type="number"
+          />
+          <Input
+            defaultValue={course?.placementScoreMax ?? ""}
+            dir="ltr"
+            error={error("placementScoreMax")}
+            inputMode="numeric"
+            label="حداکثر امتیاز"
+            min={0}
+            name="placementScoreMax"
+            required
+            type="number"
+          />
+          <Input
+            defaultValue={course?.priceRial ?? ""}
+            dir="ltr"
+            error={error("priceRial")}
+            inputMode="numeric"
+            label="قیمت (ریال)"
+            min={0}
+            name="priceRial"
+            required
+            type="number"
+          />
+        </div>
+      </section>
+      <div className="catalog-editor__actions">
+        <AdminErrorSummary
+          fieldErrors={authoring.state.fieldErrors}
+          fieldLabels={labels}
+          formRef={authoring.formRef}
+          message={authoring.state.ok ? "" : authoring.state.message}
+        />
+        {authoring.state.ok && authoring.state.message ? (
+          <div className="catalog-message is-success" role="status">
+            <p>{authoring.state.message}</p>
+          </div>
+        ) : null}
+        <button
+          className="ui-button ui-button--secondary"
+          disabled={authoring.pending}
+          name="intent"
+          type="submit"
+          value="save"
+        >
+          ذخیره
         </button>
-        {canPublish && currentStatus === "DRAFT" ? (
+        {canPublish &&
+        currentStatus !== "PUBLISHED" &&
+        currentStatus !== "ARCHIVED" ? (
           <button
-            className="ui-button ui-button--secondary ui-button--medium"
-            disabled={pending}
+            className="ui-button ui-button--primary"
+            disabled={authoring.pending}
             name="intent"
+            type="submit"
             value="publish"
           >
-            {pending ? "در حال بررسی…" : "انتشار"}
+            انتشار
           </button>
         ) : null}
         {canPublish && currentStatus === "PUBLISHED" ? (
           <button
-            className="ui-button ui-button--outline ui-button--medium"
-            disabled={pending}
+            className="ui-button ui-button--secondary"
+            disabled={authoring.pending}
             name="intent"
+            type="submit"
             value="unpublish"
           >
             لغو انتشار
           </button>
         ) : null}
-        {canPublish && course && currentStatus !== "ARCHIVED" ? (
+        {canPublish && currentStatus !== "ARCHIVED" ? (
           <button
-            className="ui-button ui-button--danger ui-button--medium"
-            disabled={pending}
+            className="ui-button ui-button--ghost"
+            disabled={authoring.pending}
             name="intent"
+            type="submit"
             value="archive"
           >
             آرشیو
           </button>
         ) : null}
-        <span aria-live="polite" className="catalog-action-status">
-          {pending ? "ذخیرهٔ اطلاعات دوره در حال انجام است." : ""}
-        </span>
+        {canPublish && currentStatus === "ARCHIVED" ? (
+          <button
+            className="ui-button ui-button--secondary"
+            disabled={authoring.pending}
+            name="intent"
+            type="submit"
+            value="restore"
+          >
+            بازگردانی
+          </button>
+        ) : null}
       </div>
     </form>
   );

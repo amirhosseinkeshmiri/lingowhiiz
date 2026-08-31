@@ -48,4 +48,16 @@ describe("admin navigation", () => {
       filterAdminNavigation(new Set([])).map(({ href }) => href),
     ).not.toContain("/admin/reward-wheels");
   });
+  it("keeps the private approval queue behind its own permission", () => {
+    expect(
+      filterAdminNavigation(new Set(["placement_requests.view"])).map(
+        ({ href }) => href,
+      ),
+    ).toEqual(["/admin/placement-requests"]);
+    expect(
+      filterAdminNavigation(new Set(["placement_attempts.view"])).map(
+        ({ href }) => href,
+      ),
+    ).not.toContain("/admin/placement-requests");
+  });
 });

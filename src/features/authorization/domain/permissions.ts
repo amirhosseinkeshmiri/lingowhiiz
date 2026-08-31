@@ -24,6 +24,8 @@ export const permissionRegistry = {
   "placement_attempts.review": "بررسی پاسخ‌ها و وضعیت آزمون",
   "placement_attempts.note": "ثبت یادداشت داخلی آزمون",
   "placement_results.export": "خروجی نتایج",
+  "placement_requests.view": "مشاهده درخواست‌های تأیید دوره",
+  "placement_requests.approve": "تأیید دوره پیشنهادی",
   "reward_wheels.view": "مشاهده گردونه‌ها",
   "reward_wheels.create": "ایجاد گردونه",
   "reward_wheels.edit": "ویرایش گردونه و جایزه‌ها",

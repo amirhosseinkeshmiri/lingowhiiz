@@ -68,21 +68,38 @@ export default async function ResultPage({
           </ul>
         </section>
         <section>
-          <h2>دوره‌های پیشنهادی</h2>
+          <h2>دوره پیشنهادی</h2>
           {result.recommendationText ? (
             <p>{result.recommendationText}</p>
           ) : null}
-          <ul>
-            {result.recommendations.map((course) => (
-              <li key={course.title}>
-                {course.href ? (
-                  <Link href={course.href}>{course.title}</Link>
-                ) : (
-                  <span>{course.title} — در حال حاضر منتشر نیست</span>
-                )}
-              </li>
-            ))}
-          </ul>
+          {result.approvalRequest ? (
+            <div className="ui-alert" role="status">
+              <p>
+                دوره{" "}
+                <strong>{result.approvalRequest.suggestedCourse.title}</strong>{" "}
+                برای شما پیشنهاد شده است. وضعیت:{" "}
+                {result.approvalRequest.status === "APPROVED"
+                  ? "تأییدشده"
+                  : "در انتظار تأیید مدیر"}
+                .
+              </p>
+            </div>
+          ) : (
+            <div className="ui-alert ui-alert--warning" role="status">
+              <p>
+                برای این امتیاز پیشنهاد یکتایی پیدا نشد؛ تیم آموزشی نتیجه را
+                بررسی می‌کند.
+              </p>
+            </div>
+          )}
+          {result.approvalRequest?.status === "APPROVED" ? (
+            <Link
+              className="ui-button ui-button--primary ui-button--medium"
+              href={`/account/course-payment/${result.approvalRequest.id}`}
+            >
+              ادامه به مرحله پرداخت
+            </Link>
+          ) : null}
         </section>
         <div className="placement-run-actions">
           <Link

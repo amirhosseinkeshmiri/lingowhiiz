@@ -2,10 +2,7 @@ import type { Metadata } from "next";
 
 import { officialBrand } from "@/config/brand";
 import { getPublicEnvironment } from "@/config/env";
-import {
-  getPublishedCourseCategories,
-  getPublishedCourseLanguages,
-} from "@/features/catalog/infrastructure/queries";
+import { getPublishedCourseCategories } from "@/features/catalog/infrastructure/queries";
 import {
   getPublishedFaqItems,
   getPublishedTestimonials,
@@ -28,10 +25,6 @@ import "./homepage.css";
 const getCachedHomepageCategories = cachePublicData(
   getPublishedCourseCategories,
   "homepage-course-categories",
-);
-const getCachedHomepageLanguages = cachePublicData(
-  getPublishedCourseLanguages,
-  "homepage-course-languages",
 );
 const getCachedHomepageTestimonials = cachePublicData(
   getPublishedTestimonials,
@@ -103,9 +96,8 @@ function JsonLd() {
 }
 
 export default async function Home() {
-  const [categories, languages, testimonials, faqItems] = await Promise.all([
+  const [categories, testimonials, faqItems] = await Promise.all([
     getCachedHomepageCategories(6),
-    getCachedHomepageLanguages(12),
     getCachedHomepageTestimonials(4),
     getCachedHomepageFaqs(),
   ]);
@@ -114,7 +106,7 @@ export default async function Home() {
     <>
       <JsonLd />
       <HeroSection />
-      <LanguagesRail languages={languages} />
+      <LanguagesRail />
       <LearningPaths categories={categories} />
       <LearningExperience />
       <PlacementCta />

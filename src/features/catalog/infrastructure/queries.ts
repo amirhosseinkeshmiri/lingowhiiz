@@ -61,53 +61,24 @@ export async function getAdminCourses(filters: CourseFilters) {
 }
 
 export async function getCourseEditorOptions(courseId?: string) {
-  const [categories, instructors, branches, media] = await Promise.all([
+  const [categories, media] = await Promise.all([
     getPrisma().courseCategory.findMany({
-      where: courseId
-        ? {
-            OR: [
-              { status: { not: "ARCHIVED" } },
-              { courses: { some: { id: courseId } } },
-            ],
-          }
-        : { status: { not: "ARCHIVED" } },
+      where: { status: { not: "ARCHIVED" } },
       orderBy: { sortOrder: "asc" },
       select: { id: true, title: true, slug: true, status: true },
     }),
-    getPrisma().instructor.findMany({
-      where: courseId
-        ? {
-            OR: [
-              { status: { not: "ARCHIVED" } },
-              { courses: { some: { courseId } } },
-            ],
-          }
-        : { status: { not: "ARCHIVED" } },
-      orderBy: { displayName: "asc" },
-      select: { id: true, displayName: true, status: true },
-    }),
-    getPrisma().branch.findMany({
-      where: courseId
-        ? {
-            OR: [
-              { status: { not: "ARCHIVED" } },
-              { schedules: { some: { courseId } } },
-            ],
-          }
-        : { status: { not: "ARCHIVED" } },
-      orderBy: { title: "asc" },
-      select: { id: true, title: true, status: true },
-    }),
     getPrisma().mediaAsset.findMany({
-      where: courseId
-        ? {
-            OR: [
-              { status: "READY" },
-              { courseCovers: { some: { id: courseId } } },
-              { galleryItems: { some: { courseId } } },
-            ],
-          }
-        : { status: "READY" },
+      where: {
+        mimeType: { startsWith: "image/" },
+        ...(courseId
+          ? {
+              OR: [
+                { status: "READY" as const },
+                { courseCovers: { some: { id: courseId } } },
+              ],
+            }
+          : { status: "READY" as const }),
+      },
       orderBy: { createdAt: "desc" },
       take: 100,
       select: {
@@ -119,22 +90,12 @@ export async function getCourseEditorOptions(courseId?: string) {
       },
     }),
   ]);
-  return { categories, instructors, branches, media };
+  return { categories, media };
 }
 
 export async function getCourseForEdit(id: string) {
   return getPrisma().course.findUnique({
     where: { id },
-    include: {
-      modes: { orderBy: { mode: "asc" } },
-      books: { orderBy: { sortOrder: "asc" } },
-      prerequisites: { orderBy: { sortOrder: "asc" } },
-      outcomes: { orderBy: { sortOrder: "asc" } },
-      syllabusItems: { orderBy: { sortOrder: "asc" } },
-      instructors: { orderBy: { sortOrder: "asc" } },
-      schedules: { orderBy: { startDate: "asc" } },
-      galleryItems: { orderBy: { sortOrder: "asc" } },
-    },
   });
 }
 
@@ -178,6 +139,7 @@ export async function getPublicCourses(filters: PublicCourseFilters) {
         shortDescription: true,
         level: true,
         pricingType: true,
+        priceRial: true,
         priceMinor: true,
         discountPriceMinor: true,
         currency: true,

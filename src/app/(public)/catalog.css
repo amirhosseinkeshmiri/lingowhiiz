@@ -381,3 +381,22 @@
     inline-size: 100%;
   }
 }
+.course-rich-text {
+  display: grid;
+  gap: var(--space-3);
+}
+.course-rich-text > * {
+  margin: 0;
+}
+.course-rich-text__small {
+  font-size: var(--text-small);
+}
+.course-rich-text__normal {
+  font-size: var(--text-body);
+}
+.course-rich-text__large {
+  font-size: var(--text-h3);
+}
+.course-rich-text__bold {
+  font-weight: 800;
+}

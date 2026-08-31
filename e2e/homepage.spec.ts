@@ -37,7 +37,7 @@ test("renders the truthful RTL homepage and core conversion paths", async ({
   ).toBeVisible();
 });
 
-test("uses the refined homepage order and truthful language data", async ({
+test("uses the refined homepage order and static language marquee", async ({
   page,
 }) => {
   await page.goto("/");
@@ -63,15 +63,14 @@ test("uses the refined homepage order and truthful language data", async ({
     [...Object.values(order)].sort((first, second) => first - second),
   );
 
-  const languageCards = page.locator(".home-language-card");
-  if ((await languageCards.count()) > 0) {
-    for (const card of await languageCards.all()) {
-      await expect(card).toHaveAttribute("href", /\/courses\?q=.+/);
-      await expect(card).toContainText("دورهٔ منتشرشده");
-    }
-  } else {
-    await expect(page.locator(".home-languages__empty")).toBeVisible();
+  const languageCards = page.getByLabel(/مشاهده دوره‌های زبان/);
+  await expect(languageCards).toHaveCount(8);
+  for (const card of await languageCards.all()) {
+    await expect(card).toHaveAttribute("href", "/courses");
   }
+  await expect(
+    page.locator('.home-languages__group[aria-hidden="true"]'),
+  ).toHaveCount(1);
 
   const announcement = page.getByLabel("اطلاعیه");
   await expect(announcement).toContainText("مسیر یادگیری");

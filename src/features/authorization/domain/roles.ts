@@ -48,6 +48,8 @@ export const roleRegistry = {
       "placement_attempts.review",
       "placement_attempts.note",
       "placement_results.export",
+      "placement_requests.view",
+      "placement_requests.approve",
     ],
   },
   administrator: {

@@ -5,6 +5,7 @@ import type {
   getPublicCourses,
   getPublishedInstructors,
 } from "../infrastructure/queries";
+import { formatRial } from "../domain/money";
 import { Pagination } from "./pagination";
 
 type CourseResult = Awaited<ReturnType<typeof getPublicCourses>>;
@@ -17,6 +18,7 @@ const modeLabels = {
 
 function priceLabel(course: CourseResult["items"][number]) {
   if (course.pricingType === "CONTACT") return "شهریه پس از مشاوره";
+  if (course.priceRial !== null) return formatRial(course.priceRial);
   const value = course.discountPriceMinor ?? course.priceMinor;
   if (!value || !course.currency) return null;
   return `${new Intl.NumberFormat("fa-IR").format(value)} ${course.currency}`;

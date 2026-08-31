@@ -59,6 +59,15 @@ export async function getLearnerResult(attemptId: string, userId: string) {
           completedAt: true,
           test: { select: { title: true, slug: true } },
           testVersion: { select: { retakeCooldownHours: true } },
+          approvalRequest: {
+            select: {
+              id: true,
+              status: true,
+              suggestedCourse: {
+                select: { title: true, slug: true, priceRial: true },
+              },
+            },
+          },
         },
       },
       skillResults: { orderBy: { sortOrder: "asc" } },
@@ -94,6 +103,7 @@ export async function getLearnerResult(attemptId: string, userId: string) {
     levelTitle: result.levelTitle,
     description: result.description,
     recommendationText: result.recommendationText,
+    approvalRequest: result.attempt.approvalRequest,
     skills: result.skillResults.map((skill) => ({
       key: skill.skillKey,
       title: skill.skillTitleSnapshot,

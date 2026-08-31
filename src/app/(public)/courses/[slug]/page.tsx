@@ -7,6 +7,12 @@ import { Breadcrumbs } from "@/components/public";
 import { officialBrand } from "@/config/brand";
 import { getPublicEnvironment } from "@/config/env";
 import { getPublishedCourse } from "@/features/catalog/infrastructure/queries";
+import { formatRial } from "@/features/catalog/domain/money";
+import {
+  legacyDescriptionDocument,
+  parseCourseDescriptionDocument,
+} from "@/features/catalog/domain/course-rich-text";
+import { CourseDescription } from "@/features/catalog/presentation/course-description";
 import { cachePublicData } from "@/server/cache/public-data";
 import "../../catalog.css";
 const getCachedPublishedCourse = cachePublicData(
@@ -90,9 +96,21 @@ export default async function CourseDetailPage({
   const price =
     course.pricingType === "CONTACT"
       ? "شهریه پس از مشاوره"
-      : course.priceMinor && course.currency
-        ? `${new Intl.NumberFormat("fa-IR").format(course.discountPriceMinor ?? course.priceMinor)} ${course.currency}`
-        : null;
+      : course.priceRial !== null
+        ? formatRial(course.priceRial)
+        : course.priceMinor && course.currency
+          ? `${new Intl.NumberFormat("fa-IR").format(course.discountPriceMinor ?? course.priceMinor)} ${course.currency}`
+          : null;
+  let descriptionDocument = legacyDescriptionDocument(course.fullDescription);
+  if (course.descriptionDocument) {
+    try {
+      descriptionDocument = parseCourseDescriptionDocument(
+        course.descriptionDocument,
+      );
+    } catch {
+      // Published legacy records remain readable without interpreting arbitrary markup.
+    }
+  }
   const schema = {
     "@context": "https://schema.org",
     "@type": "Course",
@@ -156,10 +174,10 @@ export default async function CourseDetailPage({
           </div>
         )}
       </header>
-      {course.fullDescription ? (
+      {descriptionDocument.blocks.length ? (
         <section className="catalog-detail__section">
           <h2>درباره دوره</h2>
-          <p>{course.fullDescription}</p>
+          <CourseDescription document={descriptionDocument} />
         </section>
       ) : null}
       {course.goal || course.audience || course.suitableAgeText ? (

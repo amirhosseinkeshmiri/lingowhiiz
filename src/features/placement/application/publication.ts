@@ -5,6 +5,7 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import { ValidationError } from "@/server/errors/app-error";
 
 import { validateLevelCoverage } from "../domain/validation";
+import { validatePlacementCourseRanges } from "../domain/course-matching";
 
 export class PlacementPublicationError extends ValidationError {}
 
@@ -17,6 +18,7 @@ export async function publishPlacementTest(
   return prisma.$transaction(
     async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${testId}))`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('course-placement-ranges'))`;
       const test = await tx.placementTest.findUnique({
         where: { id: testId },
         include: {
@@ -36,7 +38,15 @@ export async function publishPlacementTest(
                 orderBy: { sortOrder: "asc" },
                 include: {
                   course: {
-                    select: { id: true, title: true, slug: true, status: true },
+                    select: {
+                      id: true,
+                      title: true,
+                      slug: true,
+                      status: true,
+                      placementScoreMin: true,
+                      placementScoreMax: true,
+                      priceRial: true,
+                    },
                   },
                 },
               },
@@ -81,6 +91,20 @@ export async function publishPlacementTest(
         )
       )
         errors.push("همه دوره‌های پیشنهادی باید منتشرشده باشند.");
+      const recommendedCourses = [
+        ...new Map(
+          test.levelRules.flatMap((rule) =>
+            rule.recommendations.map(
+              ({ course }) => [course.id, course] as const,
+            ),
+          ),
+        ).values(),
+      ];
+      errors.push(
+        ...validatePlacementCourseRanges(recommendedCourses, maximumScore),
+      );
+      if (recommendedCourses.some((course) => course.priceRial === null))
+        errors.push("قیمت ریالی همه دوره‌های پیشنهادی باید مشخص باشد.");
       if (errors.length)
         throw new PlacementPublicationError([...new Set(errors)].join(" "));
 

@@ -11,6 +11,7 @@ import {
   normalizeCourseSlug,
   normalizeLocalizedDigits,
   parseScheduleLines,
+  simplifiedCourseInputSchema,
   slugSchema,
   validateBranchPublication,
   validateCoursePublication,
@@ -54,6 +55,45 @@ const course = {
 };
 
 describe("catalog validation", () => {
+  it("validates the simplified Rial price and inclusive score range", () => {
+    const base = {
+      title: "دوره ساده",
+      coverMediaId: "11111111-1111-4111-8111-111111111111",
+      descriptionDocument: JSON.stringify({
+        version: 1,
+        blocks: [
+          {
+            id: "description",
+            type: "paragraph",
+            text: "توضیحات",
+            bold: false,
+            size: "normal",
+          },
+        ],
+      }),
+      placementScoreMin: "۱",
+      placementScoreMax: "۲۰",
+      priceRial: "۱۲٬۰۰۰٬۰۰۰",
+    };
+    expect(simplifiedCourseInputSchema.parse(base)).toMatchObject({
+      placementScoreMin: 1,
+      placementScoreMax: 20,
+      priceRial: "12000000",
+    });
+    expect(
+      simplifiedCourseInputSchema.safeParse({
+        ...base,
+        placementScoreMin: "21",
+        placementScoreMax: "20",
+      }).success,
+    ).toBe(false);
+    expect(
+      simplifiedCourseInputSchema.safeParse({
+        ...base,
+        priceRial: "12.5",
+      }).success,
+    ).toBe(false);
+  });
   it("validates stable slugs and integer money discounts", () => {
     expect(slugSchema.safeParse("valid-slug").success).toBe(true);
     expect(slugSchema.safeParse("نامک").success).toBe(false);

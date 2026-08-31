@@ -118,6 +118,11 @@ enum PlacementReviewStatus {
   FOLLOW_UP_REQUIRED
 }
 
+enum PlacementApprovalStatus {
+  PENDING_CONFIRMATION
+  APPROVED
+}
+
 enum ContactStatus {
   NEW
   OPEN
@@ -186,6 +191,8 @@ model User {
   previousContactAssignments ContactAssignmentHistory[]   @relation("PreviousContactAssignee")
   newContactAssignments      ContactAssignmentHistory[]   @relation("NewContactAssignee")
   rewardWheelSpins           RewardWheelSpin[]
+  placementApprovalRequests  PlacementApprovalRequest[]   @relation("PlacementApprovalLearner")
+  approvedPlacementRequests  PlacementApprovalRequest[]   @relation("PlacementApprovalActor")
 
   @@index([status, createdAt], map: "users_status_created_at_idx")
   @@map("users")
@@ -478,6 +485,10 @@ model Course {
   priceMinor                      BigInt?
   discountPriceMinor              BigInt?
   currency                        String?                          @db.Char(3)
+  descriptionDocument             Json?
+  placementScoreMin               Int?
+  placementScoreMax               Int?
+  priceRial                       BigInt?
   registrationInstructions        String?                          @db.Text
   coverMediaId                    String?                          @db.Uuid
   seoTitle                        String?                          @db.VarChar(180)
@@ -499,6 +510,7 @@ model Course {
   placementRecommendations        PlacementLevelRecommendation[]
   placementVersionRecommendations PlacementVersionRecommendation[]
   contactSubmissions              ContactSubmission[]
+  placementApprovalRequests       PlacementApprovalRequest[]
 
   @@index([status, publishedAt], map: "courses_status_published_at_idx")
   @@index([categoryId, status, publishedAt], map: "courses_category_status_published_at_idx")
@@ -1010,6 +1022,7 @@ model PlacementAttempt {
   answers                PlacementAttemptAnswer[]
   result                 PlacementResult?
   reviewNotes            PlacementAttemptReviewNote[]
+  approvalRequest        PlacementApprovalRequest?
 
   @@unique([id, testVersionId], map: "placement_attempts_id_version_key")
   @@index([userId, startedAt], map: "placement_attempts_user_started_idx")
@@ -1020,6 +1033,29 @@ model PlacementAttempt {
   @@index([status, expiresAt], map: "placement_attempts_status_expires_idx")
   @@index([userId, status, startedAt], map: "placement_attempts_user_status_started_idx")
   @@map("placement_attempts")
+}
+
+model PlacementApprovalRequest {
+  id                 String                  @id @default(uuid()) @db.Uuid
+  userId             String                  @db.Uuid
+  placementAttemptId String                  @unique @db.Uuid
+  suggestedCourseId  String                  @db.Uuid
+  score              Int
+  status             PlacementApprovalStatus @default(PENDING_CONFIRMATION)
+  approvedAt         DateTime?               @db.Timestamptz(3)
+  approvedByUserId   String?                 @db.Uuid
+  createdAt          DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime                @updatedAt @db.Timestamptz(3)
+  user               User                    @relation("PlacementApprovalLearner", fields: [userId], references: [id], onDelete: Restrict)
+  placementAttempt   PlacementAttempt        @relation(fields: [placementAttemptId], references: [id], onDelete: Restrict)
+  suggestedCourse    Course                  @relation(fields: [suggestedCourseId], references: [id], onDelete: Restrict)
+  approvedByUser     User?                   @relation("PlacementApprovalActor", fields: [approvedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt], map: "placement_approval_requests_status_created_idx")
+  @@index([userId, createdAt], map: "placement_approval_requests_user_created_idx")
+  @@index([suggestedCourseId], map: "placement_approval_requests_course_idx")
+  @@index([approvedByUserId], map: "placement_approval_requests_approver_idx")
+  @@map("placement_approval_requests")
 }
 
 model PlacementAttemptAnswer {

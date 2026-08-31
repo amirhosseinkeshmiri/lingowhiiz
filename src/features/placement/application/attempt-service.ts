@@ -13,6 +13,7 @@ import {
 import { deliveryOrder } from "../domain/ordering";
 import { parseOptionOrder } from "../domain/attempt-validation";
 import { scorePlacement, selectPlacementLevel } from "../domain/scoring";
+import { matchPlacementCourse } from "../domain/course-matching";
 
 const transactionOptions = {
   isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
@@ -456,11 +457,30 @@ async function submitAttemptOnce(input: {
       attempt.testVersion.levelRules,
       scored.automaticScore,
     );
-    const recommendations = level.recommendations.map((item) => ({
-      courseId: item.courseId,
-      title: item.courseTitleSnapshot,
-      slug: item.courseSlugSnapshot,
-    }));
+    const candidateIds = level.recommendations.map((item) => item.courseId);
+    const candidates = candidateIds.length
+      ? await tx.course.findMany({
+          where: { id: { in: candidateIds }, status: "PUBLISHED" },
+          select: {
+            id: true,
+            title: true,
+            slug: true,
+            placementScoreMin: true,
+            placementScoreMax: true,
+          },
+        })
+      : [];
+    const courseMatch = matchPlacementCourse(candidates, scored.automaticScore);
+    const recommendations =
+      courseMatch.kind === "matched"
+        ? [
+            {
+              courseId: courseMatch.course.id,
+              title: courseMatch.course.title,
+              slug: courseMatch.course.slug,
+            },
+          ]
+        : [];
     const finalStatus =
       attempt.requiresSpeakingReview || attempt.requiresWritingReview
         ? "REVIEW_PENDING"
@@ -509,6 +529,49 @@ async function submitAttemptOnce(input: {
         },
       },
     });
+    if (courseMatch.kind === "matched") {
+      const approval = await tx.placementApprovalRequest.create({
+        data: {
+          userId: input.userId,
+          placementAttemptId: attempt.id,
+          suggestedCourseId: courseMatch.course.id,
+          score: scored.automaticScore,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorUserId: input.userId,
+          requestId: input.requestId,
+          action: "placement.approval_requested",
+          entityType: "PlacementApprovalRequest",
+          entityId: approval.id,
+          metadata: {
+            attemptId: attempt.id,
+            courseId: courseMatch.course.id,
+            score: scored.automaticScore,
+          },
+        },
+      });
+    } else {
+      await tx.auditLog.create({
+        data: {
+          actorUserId: input.userId,
+          requestId: input.requestId,
+          action: "placement.course_match_review_required",
+          entityType: "PlacementAttempt",
+          entityId: attempt.id,
+          metadata: {
+            score: scored.automaticScore,
+            matchCount:
+              courseMatch.kind === "multiple" ? courseMatch.courses.length : 0,
+            courseIds:
+              courseMatch.kind === "multiple"
+                ? courseMatch.courses.map(({ id }) => id)
+                : [],
+          },
+        },
+      });
+    }
     await tx.placementAttempt.update({
       where: { id: attempt.id },
       data: {

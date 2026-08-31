@@ -1,19 +1,92 @@
+import Image from "next/image";
 import Link from "next/link";
 
 import { publicRoutes } from "@/config/public-site";
 
 import { SectionHeading } from "./section-heading";
 
-export type PublishedLanguage = {
+type SupportedLanguage = {
   name: string;
-  courseCount: number;
+  flagAlt: string;
+  imagePath: `/images/langs/${string}.svg.webp`;
 };
 
-export function LanguagesRail({
-  languages,
-}: {
-  languages: readonly PublishedLanguage[];
-}) {
+export const supportedLanguages = [
+  {
+    name: "انگلیسی",
+    flagAlt: "پرچم انگلیس",
+    imagePath: "/images/langs/english.svg.webp",
+  },
+  {
+    name: "آلمانی",
+    flagAlt: "پرچم آلمان",
+    // The asset name intentionally uses "deutch".
+    imagePath: "/images/langs/deutch.svg.webp",
+  },
+  {
+    name: "چینی",
+    flagAlt: "پرچم چین",
+    imagePath: "/images/langs/chinese.svg.webp",
+  },
+  {
+    name: "ایتالیایی",
+    flagAlt: "پرچم ایتالیا",
+    imagePath: "/images/langs/italy.svg.webp",
+  },
+  {
+    name: "اسپانیایی",
+    flagAlt: "پرچم اسپانیا",
+    imagePath: "/images/langs/spanish.svg.webp",
+  },
+  {
+    name: "ژاپنی",
+    flagAlt: "پرچم ژاپن",
+    imagePath: "/images/langs/japanese.svg.webp",
+  },
+  {
+    name: "روسی",
+    flagAlt: "پرچم روسیه",
+    imagePath: "/images/langs/russian.svg.webp",
+  },
+  {
+    name: "فرانسوی",
+    flagAlt: "پرچم فرانسه",
+    imagePath: "/images/langs/french.svg.webp",
+  },
+] as const satisfies readonly SupportedLanguage[];
+
+function LanguageItems({ duplicate = false }: { duplicate?: boolean }) {
+  return (
+    <ul
+      className="home-languages__group"
+      aria-label={duplicate ? undefined : "زبان‌های آموزشی"}
+      aria-hidden={duplicate || undefined}
+    >
+      {supportedLanguages.map((language) => (
+        <li key={language.name}>
+          <Link
+            className="home-language-card"
+            href={publicRoutes.courses.href}
+            aria-label={`مشاهده دوره‌های زبان ${language.name}`}
+            tabIndex={duplicate ? -1 : undefined}
+          >
+            <Image
+              className="home-language-card__flag"
+              src={language.imagePath}
+              alt={language.flagAlt}
+              width={48}
+              height={48}
+              sizes="48px"
+            />
+            <strong>{language.name}</strong>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function LanguagesRail() {
   return (
     <section
       className="home-section home-languages"
@@ -25,54 +98,18 @@ export function LanguagesRail({
             id="languages-title"
             eyebrow="انتخاب زبان"
             title="زبان‌های ما"
-            description="زبان‌هایی را ببینید که اکنون برای آن‌ها دورهٔ منتشرشده داریم."
+            description="زبان مورد علاقه‌تان را انتخاب کنید و دوره‌های آموزشی را ببینید."
           />
           <Link className="home-text-link" href={publicRoutes.courses.href}>
             همهٔ دوره‌ها <span aria-hidden="true">←</span>
           </Link>
         </div>
-        {languages.length ? (
-          <ul className="home-languages__rail" aria-label="زبان‌های آموزشی">
-            {languages.map((language) => (
-              <li key={language.name}>
-                <Link
-                  className="home-language-card"
-                  href={{
-                    pathname: publicRoutes.courses.href,
-                    query: { q: language.name },
-                  }}
-                >
-                  <span
-                    className="home-language-card__symbol"
-                    aria-hidden="true"
-                  >
-                    {Array.from(language.name)[0]}
-                  </span>
-                  <span>
-                    <strong>{language.name}</strong>
-                    <small>
-                      {new Intl.NumberFormat("fa-IR").format(
-                        language.courseCount,
-                      )}{" "}
-                      دورهٔ منتشرشده
-                    </small>
-                  </span>
-                  <span
-                    className="home-language-card__arrow"
-                    aria-hidden="true"
-                  >
-                    ←
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="home-languages__empty">
-            زبان‌ها هم‌زمان با انتشار نخستین دورهٔ فعال در این بخش نمایش داده
-            می‌شوند.
-          </p>
-        )}
+        <div className="home-languages__viewport">
+          <div className="home-languages__track">
+            <LanguageItems />
+            <LanguageItems duplicate />
+          </div>
+        </div>
       </div>
     </section>
   );

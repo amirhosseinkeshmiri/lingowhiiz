@@ -33,6 +33,10 @@ const messages: Record<string, string> = {
   coverMediaId: "تصویر کاور انتخاب‌شده معتبر نیست.",
   galleryMediaIds: "تصاویر گالری انتخاب‌شده معتبر نیستند.",
   schedules: "اطلاعات برنامهٔ کلاس معتبر نیست.",
+  descriptionDocument: "توضیحات دوره معتبر نیست.",
+  placementScoreMin: "حداقل امتیاز تعیین سطح باید عدد صحیح صفر یا بیشتر باشد.",
+  placementScoreMax: "حداکثر امتیاز تعیین سطح معتبر نیست.",
+  priceRial: "قیمت دوره باید مبلغ صحیح و بدون علامت به ریال باشد.",
 };
 
 function failureMessage(fieldErrors: Record<string, string>) {

@@ -83,12 +83,37 @@ export default async function AccountPage() {
                       <strong>{placement.value.result.levelTitle}</strong>
                     </bdi>
                   </p>
+                  {placement.value.result.approvalRequest ? (
+                    <p>
+                      دوره پیشنهادی:{" "}
+                      <strong>
+                        {
+                          placement.value.result.approvalRequest.suggestedCourse
+                            .title
+                        }
+                      </strong>{" "}
+                      ·{" "}
+                      {placement.value.result.approvalRequest.status ===
+                      "APPROVED"
+                        ? "تأییدشده"
+                        : "در انتظار تأیید مدیر"}
+                    </p>
+                  ) : null}
                   <Link
                     className="ui-button ui-button--primary ui-button--medium"
                     href={`/placement-test/results/${placement.value.result.attemptId}`}
                   >
                     مشاهده نتیجه
                   </Link>
+                  {placement.value.result.approvalRequest?.status ===
+                  "APPROVED" ? (
+                    <Link
+                      className="ui-button ui-button--secondary ui-button--medium"
+                      href={`/account/course-payment/${placement.value.result.approvalRequest.id}`}
+                    >
+                      مرحله پرداخت
+                    </Link>
+                  ) : null}
                 </>
               ) : isResumableAttempt(placement.value.latestAttempt) ? (
                 <Link

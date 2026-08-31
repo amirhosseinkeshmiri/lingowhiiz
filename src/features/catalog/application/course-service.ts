@@ -1,13 +1,16 @@
 import "server-only";
 
+import { randomUUID } from "node:crypto";
 import type { Prisma, PrismaClient, PublicationStatus } from "@prisma/client";
 
 import { ConflictError, NotFoundError } from "@/server/errors/app-error";
 
 import { CourseFieldError } from "../domain/course-errors";
+import type { CourseDescriptionDocument } from "../domain/course-rich-text";
 import {
-  coursePublicationFieldErrors,
-  type CourseInput,
+  findOverlappingPlacementRange,
+  normalizeCourseSlug,
+  type SimplifiedCourseInput,
 } from "../domain/validation";
 
 export const courseSaveIntents = [
@@ -29,167 +32,148 @@ export function nextCourseStatus(
   return currentStatus ?? "DRAFT";
 }
 
-function courseData(input: CourseInput) {
-  return {
-    categoryId: input.categoryId,
-    title: input.title,
-    slug: input.slug,
-    shortDescription: input.shortDescription,
-    fullDescription: input.fullDescription,
-    goal: input.goal,
-    audience: input.audience,
-    suitableAgeText: input.suitableAgeText,
-    language: input.language,
-    level: input.level,
-    durationText: input.durationText,
-    sessionCount: input.sessionCount,
-    capacity: input.capacity,
-    pricingType: input.pricingType,
-    priceMinor: input.priceMinor ? BigInt(input.priceMinor) : null,
-    discountPriceMinor: input.discountPriceMinor
-      ? BigInt(input.discountPriceMinor)
-      : null,
-    currency: input.currency || null,
-    registrationStatus: input.registrationStatus,
-    registrationInstructions: input.registrationInstructions,
-    seoTitle: input.seoTitle,
-    seoDescription: input.seoDescription,
-    featured: input.featured,
-    coverMediaId: input.coverMediaId || null,
-  } satisfies Prisma.CourseUncheckedUpdateInput;
+function plainDescription(document: CourseDescriptionDocument) {
+  return document.blocks
+    .flatMap((block) => ("text" in block ? [block.text] : block.items))
+    .join("\n")
+    .slice(0, 10_000);
 }
 
-async function validateRelations(
+async function uniqueCourseSlug(
   tx: Prisma.TransactionClient,
-  input: CourseInput,
-  targetStatus: PublicationStatus,
+  title: string,
+  currentId?: string,
 ) {
-  const publishing = targetStatus === "PUBLISHED";
-  const category = await tx.courseCategory.findUnique({
-    where: { id: input.categoryId },
-    select: { status: true },
+  const base = normalizeCourseSlug(title) || "course";
+  const existing = await tx.course.findFirst({
+    where: { slug: base, ...(currentId ? { id: { not: currentId } } : {}) },
+    select: { id: true },
   });
-  if (!category || category.status === "ARCHIVED")
-    throw new CourseFieldError({
-      categoryId: "دسته‌بندی انتخاب‌شده دیگر قابل استفاده نیست.",
-    });
-  if (publishing && category.status !== "PUBLISHED")
-    throw new CourseFieldError({
-      categoryId: "برای انتشار دوره، ابتدا دسته‌بندی را منتشر کنید.",
-    });
+  return existing ? `${base}-${randomUUID().slice(0, 8)}` : base;
+}
 
-  if (input.instructorIds.length) {
-    const eligible = await tx.instructor.count({
-      where: {
-        id: { in: input.instructorIds },
-        status: publishing ? "PUBLISHED" : { not: "ARCHIVED" },
-      },
-    });
-    if (eligible !== input.instructorIds.length)
-      throw new CourseFieldError({
-        instructorIds: publishing
-          ? "همهٔ مدرس‌های انتخاب‌شده باید پیش از انتشار دوره منتشر شده باشند."
-          : "یک مدرس انتخاب‌شده دیگر قابل استفاده نیست.",
-      });
-  }
-
+async function validateBookImage(
+  tx: Prisma.TransactionClient,
+  mediaId: string,
+  publishing: boolean,
+) {
+  const media = await tx.mediaAsset.findUnique({
+    where: { id: mediaId },
+    select: {
+      status: true,
+      mimeType: true,
+      altText: true,
+      isDecorative: true,
+    },
+  });
   if (
-    publishing &&
-    input.modes.includes("IN_PERSON") &&
-    input.schedules.some((schedule) => !schedule.branchId)
+    !media ||
+    media.status === "ARCHIVED" ||
+    !media.mimeType.startsWith("image/")
   )
     throw new CourseFieldError({
-      schedules: "برای هر برنامهٔ حضوری یک شعبه انتخاب کنید.",
+      coverMediaId: "تصویر کتاب انتخاب‌شده معتبر یا در دسترس نیست.",
     });
-
-  const branchIds = [
-    ...new Set(
-      input.schedules.flatMap((schedule) =>
-        schedule.branchId ? [schedule.branchId] : [],
-      ),
-    ),
-  ];
-  if (branchIds.length) {
-    const eligibleBranches = await tx.branch.count({
-      where: {
-        id: { in: branchIds },
-        status: publishing ? "PUBLISHED" : { not: "ARCHIVED" },
-      },
+  if (
+    publishing &&
+    (media.status !== "READY" || (!media.isDecorative && !media.altText))
+  )
+    throw new CourseFieldError({
+      coverMediaId:
+        "برای انتشار، تصویر کتاب باید آماده و دارای متن جایگزین باشد.",
     });
-    if (eligibleBranches !== branchIds.length)
-      throw new CourseFieldError({
-        schedules: publishing
-          ? "همهٔ شعبه‌های برنامه باید پیش از انتشار دوره منتشر شده باشند."
-          : "یک شعبهٔ انتخاب‌شده دیگر قابل استفاده نیست.",
-      });
-  }
-
-  if (input.coverMediaId) {
-    const media = await tx.mediaAsset.findUnique({
-      where: { id: input.coverMediaId },
-      select: { status: true, altText: true, isDecorative: true },
-    });
-    if (!media || media.status === "ARCHIVED")
-      throw new CourseFieldError({
-        coverMediaId: "تصویر کاور انتخاب‌شده دیگر در دسترس نیست.",
-      });
-    if (
-      publishing &&
-      (media.status !== "READY" || (!media.isDecorative && !media.altText))
-    )
-      throw new CourseFieldError({
-        coverMediaId:
-          "برای انتشار، تصویر کاور باید آماده و دارای متن جایگزین باشد.",
-      });
-  }
-
-  if (input.galleryMediaIds.length) {
-    const gallery = await tx.mediaAsset.findMany({
-      where: { id: { in: input.galleryMediaIds } },
-      select: { status: true, altText: true, isDecorative: true },
-    });
-    if (
-      gallery.length !== input.galleryMediaIds.length ||
-      gallery.some((media) => media.status === "ARCHIVED")
-    )
-      throw new CourseFieldError({
-        galleryMediaIds: "یک تصویر گالری انتخاب‌شده دیگر در دسترس نیست.",
-      });
-    if (
-      publishing &&
-      gallery.some(
-        (media) =>
-          media.status !== "READY" || (!media.isDecorative && !media.altText),
-      )
-    )
-      throw new CourseFieldError({
-        galleryMediaIds:
-          "برای انتشار، همهٔ تصاویر گالری باید آماده و دارای متن جایگزین باشند.",
-      });
-  }
 }
 
-function auditData(
-  actorUserId: string,
-  requestId: string,
-  action: string,
-  entityId: string,
+async function validateRangeOverlap(
+  tx: Prisma.TransactionClient,
+  courseId: string | undefined,
+  input: SimplifiedCourseInput,
 ) {
-  return {
-    actorUserId,
-    requestId,
-    action,
-    entityType: "Course",
-    entityId,
-    metadata: { fields: ["content", "relations", "status"] },
-  };
+  if (!courseId) return;
+  const scopes = await tx.placementTest.findMany({
+    where: {
+      OR: [
+        {
+          levelRules: {
+            some: { recommendations: { some: { courseId } } },
+          },
+        },
+        {
+          publishedVersion: {
+            levelRules: {
+              some: { recommendations: { some: { courseId } } },
+            },
+          },
+        },
+      ],
+    },
+    select: { id: true },
+  });
+  if (!scopes.length) return;
+  const scopeIds = scopes.map(({ id }) => id);
+  const others = await tx.course.findMany({
+    where: {
+      id: { not: courseId },
+      placementScoreMin: { not: null },
+      placementScoreMax: { not: null },
+      OR: [
+        {
+          placementRecommendations: {
+            some: { levelRule: { testId: { in: scopeIds } } },
+          },
+        },
+        {
+          placementVersionRecommendations: {
+            some: {
+              levelRule: {
+                version: {
+                  activeForTest: { id: { in: scopeIds } },
+                },
+              },
+            },
+          },
+        },
+      ],
+    },
+    select: {
+      id: true,
+      title: true,
+      placementScoreMin: true,
+      placementScoreMax: true,
+    },
+  });
+  const conflict = findOverlappingPlacementRange(
+    {
+      id: courseId,
+      title: input.title,
+      minimum: input.placementScoreMin,
+      maximum: input.placementScoreMax,
+    },
+    others.flatMap((course) =>
+      course.placementScoreMin === null || course.placementScoreMax === null
+        ? []
+        : [
+            {
+              id: course.id,
+              title: course.title,
+              minimum: course.placementScoreMin,
+              maximum: course.placementScoreMax,
+            },
+          ],
+    ),
+  );
+  if (conflict)
+    throw new CourseFieldError({
+      placementScoreMin: `بازه واردشده با دوره «${conflict.title}» (${conflict.minimum} تا ${conflict.maximum}) هم‌پوشانی دارد.`,
+      placementScoreMax: "برای هر امتیاز فقط یک دوره می‌تواند پیشنهاد شود.",
+    });
 }
 
 export type PersistCourseInput = {
   id?: string;
   expectedUpdatedAt?: string;
   intent: CourseSaveIntent;
-  input: CourseInput;
+  input: SimplifiedCourseInput;
   actorUserId: string;
   requestId: string;
 };
@@ -198,140 +182,106 @@ export async function persistCourse(
   prisma: PrismaClient,
   command: PersistCourseInput,
 ) {
-  return prisma.$transaction(async (tx) => {
-    const current = command.id
-      ? await tx.course.findUnique({
-          where: { id: command.id },
-          select: {
-            id: true,
-            slug: true,
-            status: true,
-            publishedAt: true,
-            archivedAt: true,
-            updatedAt: true,
-          },
-        })
-      : null;
-    if (command.id && !current)
-      throw new NotFoundError("دوره پیدا نشد یا قبلاً حذف شده است.");
-    if (
-      current &&
-      command.expectedUpdatedAt &&
-      current.updatedAt.toISOString() !== command.expectedUpdatedAt
-    )
-      throw new ConflictError(
-        "این دوره پس از بازشدن فرم تغییر کرده است. صفحه را تازه‌سازی و دوباره بررسی کنید.",
-      );
-
-    const targetStatus = nextCourseStatus(current?.status, command.intent);
-    if (targetStatus === "PUBLISHED") {
-      const publicationErrors = coursePublicationFieldErrors(command.input);
-      if (Object.keys(publicationErrors).length)
-        throw new CourseFieldError(
-          publicationErrors,
-          "برای انتشار دوره، موارد مشخص‌شده را تکمیل کنید.",
+  return prisma.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('course-placement-ranges'))`;
+      const current = command.id
+        ? await tx.course.findUnique({
+            where: { id: command.id },
+            select: {
+              id: true,
+              slug: true,
+              categoryId: true,
+              status: true,
+              publishedAt: true,
+              archivedAt: true,
+              updatedAt: true,
+            },
+          })
+        : null;
+      if (command.id && !current)
+        throw new NotFoundError("دوره پیدا نشد یا قبلاً حذف شده است.");
+      if (
+        current &&
+        command.expectedUpdatedAt &&
+        current.updatedAt.toISOString() !== command.expectedUpdatedAt
+      )
+        throw new ConflictError(
+          "این دوره پس از بازشدن فرم تغییر کرده است. صفحه را تازه‌سازی و دوباره بررسی کنید.",
         );
-    }
-    await validateRelations(tx, command.input, targetStatus);
 
-    const now = new Date();
-    const data = {
-      ...courseData(command.input),
-      status: targetStatus,
-      publishedAt:
-        targetStatus === "PUBLISHED" ? (current?.publishedAt ?? now) : null,
-      archivedAt:
-        targetStatus === "ARCHIVED" ? (current?.archivedAt ?? now) : null,
-    } satisfies Prisma.CourseUncheckedUpdateInput;
-    const course = current
-      ? await tx.course.update({ where: { id: current.id }, data })
-      : await tx.course.create({ data });
-
-    await Promise.all([
-      tx.courseModeAssignment.deleteMany({ where: { courseId: course.id } }),
-      tx.courseBook.deleteMany({ where: { courseId: course.id } }),
-      tx.coursePrerequisite.deleteMany({ where: { courseId: course.id } }),
-      tx.courseOutcome.deleteMany({ where: { courseId: course.id } }),
-      tx.courseSyllabusItem.deleteMany({ where: { courseId: course.id } }),
-      tx.courseInstructor.deleteMany({ where: { courseId: course.id } }),
-      tx.courseSchedule.deleteMany({ where: { courseId: course.id } }),
-      tx.courseGalleryItem.deleteMany({ where: { courseId: course.id } }),
-    ]);
-    await Promise.all([
-      tx.courseModeAssignment.createMany({
-        data: command.input.modes.map((mode) => ({
-          courseId: course.id,
-          mode,
-        })),
-      }),
-      tx.courseBook.createMany({
-        data: command.input.books.map((title, sortOrder) => ({
-          courseId: course.id,
-          title,
-          sortOrder,
-        })),
-      }),
-      tx.coursePrerequisite.createMany({
-        data: command.input.prerequisites.map((text, sortOrder) => ({
-          courseId: course.id,
-          text,
-          sortOrder,
-        })),
-      }),
-      tx.courseOutcome.createMany({
-        data: command.input.outcomes.map((text, sortOrder) => ({
-          courseId: course.id,
-          text,
-          sortOrder,
-        })),
-      }),
-      tx.courseSyllabusItem.createMany({
-        data: command.input.syllabus.map((title, sortOrder) => ({
-          courseId: course.id,
-          title,
-          sortOrder,
-        })),
-      }),
-      tx.courseInstructor.createMany({
-        data: command.input.instructorIds.map((instructorId, sortOrder) => ({
-          courseId: course.id,
-          instructorId,
-          sortOrder,
-          isLead: sortOrder === 0,
-        })),
-      }),
-      tx.courseSchedule.createMany({
-        data: command.input.schedules.map((schedule) => ({
-          ...schedule,
-          courseId: course.id,
-          status: targetStatus === "PUBLISHED" ? "PUBLISHED" : "DRAFT",
-          timezone: "Asia/Tehran",
-        })),
-      }),
-      tx.courseGalleryItem.createMany({
-        data: command.input.galleryMediaIds.map((mediaId, sortOrder) => ({
-          courseId: course.id,
-          mediaId,
-          sortOrder,
-        })),
-      }),
-    ]);
-
-    const action = current
-      ? `catalog.course_${command.intent === "save" ? "edited" : command.intent}`
-      : "catalog.course_created";
-    await tx.auditLog.create({
-      data: auditData(
-        command.actorUserId,
-        command.requestId,
-        action,
-        course.id,
-      ),
-    });
-    return {
-      course,
-      previousSlug: current?.slug,
-      status: targetStatus,
-    };
-  });
+      const targetStatus = nextCourseStatus(current?.status, command.intent);
+      await validateBookImage(
+        tx,
+        command.input.coverMediaId,
+        targetStatus === "PUBLISHED",
+      );
+      await validateRangeOverlap(tx, current?.id, command.input);
+      const categoryId =
+        current?.categoryId ??
+        (
+          await tx.courseCategory.findFirst({
+            where: { status: { not: "ARCHIVED" } },
+            orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+            select: { id: true },
+          })
+        )?.id;
+      if (!categoryId)
+        throw new CourseFieldError(
+          {},
+          "برای ساخت دوره باید دست‌کم یک دسته‌بندی فعال در سامانه وجود داشته باشد.",
+        );
+      const now = new Date();
+      const description = plainDescription(command.input.descriptionDocument);
+      const data = {
+        categoryId,
+        title: command.input.title,
+        slug:
+          current?.slug ?? (await uniqueCourseSlug(tx, command.input.title)),
+        coverMediaId: command.input.coverMediaId,
+        descriptionDocument: command.input.descriptionDocument,
+        fullDescription: description,
+        shortDescription: description.slice(0, 420),
+        placementScoreMin: command.input.placementScoreMin,
+        placementScoreMax: command.input.placementScoreMax,
+        priceRial: BigInt(command.input.priceRial),
+        pricingType: "FIXED" as const,
+        status: targetStatus,
+        publishedAt:
+          targetStatus === "PUBLISHED" ? (current?.publishedAt ?? now) : null,
+        archivedAt:
+          targetStatus === "ARCHIVED" ? (current?.archivedAt ?? now) : null,
+      } satisfies Prisma.CourseUncheckedCreateInput;
+      const course = current
+        ? await tx.course.update({ where: { id: current.id }, data })
+        : await tx.course.create({ data });
+      await tx.auditLog.create({
+        data: {
+          actorUserId: command.actorUserId,
+          requestId: command.requestId,
+          action: current
+            ? `catalog.course_${command.intent === "save" ? "edited" : command.intent}`
+            : "catalog.course_created",
+          entityType: "Course",
+          entityId: course.id,
+          metadata: {
+            fields: [
+              "title",
+              "coverMediaId",
+              "descriptionDocument",
+              "placementScoreRange",
+              "priceRial",
+              "status",
+            ],
+          },
+        },
+      });
+      return {
+        course,
+        previousSlug: current?.slug,
+        status: targetStatus,
+      };
+    },
+    { isolationLevel: "Serializable", maxWait: 5_000, timeout: 15_000 },
+  );
 }
