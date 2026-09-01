@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
-import { rewardWheelLabelLayout } from "./wheel-label-layout";
+import {
+  rewardWheelLabelLayout,
+  rewardWheelSlicePath,
+} from "./wheel-label-layout";
 
 type Segment = { label: string; icon: string | null; order: number };
 type Result = {
@@ -138,6 +141,20 @@ export function RewardWheelExperience({
           aria-hidden="true"
         >
           <div className="reward-wheel__disc">
+            <svg
+              className="reward-wheel__segments"
+              viewBox="0 0 100 100"
+              aria-hidden="true"
+            >
+              {segments.map((segment, index) => (
+                <path
+                  className="reward-wheel__slice"
+                  data-tone={["warm", "cream", "soft"][index % 3]}
+                  d={rewardWheelSlicePath(index, segments.length)}
+                  key={segment.order}
+                />
+              ))}
+            </svg>
             {segments.map((segment, index) => {
               const layout = rewardWheelLabelLayout(index, segments.length);
               return (
@@ -153,6 +170,9 @@ export function RewardWheelExperience({
                       "--reward-label-y": `${layout.yPercent}%`,
                       "--reward-label-rotation": `${layout.rotation}deg`,
                       "--reward-label-width": `${layout.maxWidthPercent}%`,
+                      "--reward-label-height": `${layout.maxHeightPercent}%`,
+                      "--reward-label-font-scale": layout.fontScale,
+                      "--reward-label-lines": layout.maxLines,
                     } as React.CSSProperties
                   }
                 >
@@ -171,6 +191,12 @@ export function RewardWheelExperience({
           </div>
         </div>
       </div>
+
+      <ul className="ui-visually-hidden" aria-label="جوایز گردونه">
+        {segments.map((segment) => (
+          <li key={segment.order}>{segment.label}</li>
+        ))}
+      </ul>
 
       <div className="reward-controls">
         {!authenticated ? (
