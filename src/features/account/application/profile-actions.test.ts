@@ -37,10 +37,8 @@ vi.mock("@/server/security/same-origin", () => ({
   assertSameOriginHeaders: mocks.assertSameOriginHeaders,
 }));
 
-import {
-  initialProfileActionState,
-  updateLearnerProfileAction,
-} from "./profile-actions";
+import { initialProfileActionState } from "./profile-action-state";
+import { updateLearnerProfileAction } from "./profile-actions";
 
 describe("learner profile action authorization", () => {
   beforeEach(() => {

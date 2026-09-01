@@ -10,17 +10,7 @@ import { resolveRequestId } from "@/server/security/request-id";
 import { assertSameOriginHeaders } from "@/server/security/same-origin";
 
 import { learnerProfileSchema } from "../domain/profile";
-
-export type ProfileActionState = {
-  ok: boolean;
-  message: string;
-  fieldErrors?: Record<string, string>;
-};
-
-export const initialProfileActionState: ProfileActionState = {
-  ok: false,
-  message: "",
-};
+import type { ProfileActionState } from "./profile-action-state";
 
 export async function updateLearnerProfileAction(
   _previous: ProfileActionState,

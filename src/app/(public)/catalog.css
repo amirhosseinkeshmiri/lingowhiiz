@@ -36,11 +36,22 @@
   background: var(--color-surface);
   box-shadow: var(--shadow-raised);
 }
-.catalog-course-card > img,
-.catalog-instructor-grid article > img {
+.catalog-course-card > img {
   display: block;
   inline-size: 100%;
   block-size: 14rem;
+  object-fit: cover;
+}
+.catalog-instructor-card__media {
+  position: relative;
+  overflow: hidden;
+  inline-size: 100%;
+  aspect-ratio: 1 / 1;
+}
+.catalog-instructor-card__media > img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
   object-fit: cover;
 }
 .catalog-course-card > div:last-child,

@@ -37,6 +37,20 @@ test("published catalog records are filterable while drafts stay private", async
   const publishedSearch = `آنلاین آزمون ${fixtureSuffix}`;
   const draftSearch = `پیش‌نویس آزمون ${fixtureSuffix}`;
   const branchTitle = `شعبه محرمانه آزمون ${fixtureSuffix}`;
+  const instructorMedia = await prisma.mediaAsset.create({
+    data: {
+      storageProvider: "LOCAL",
+      storageKey: `e2e/instructor-${fixtureSuffix}.png`,
+      publicUrl: "/logo.png",
+      fileName: `instructor-${fixtureSuffix}.png`,
+      mimeType: "image/png",
+      fileSize: 1_024,
+      width: 512,
+      height: 512,
+      altText: "تصویر مدرس آزمون ایزوله",
+      status: "READY",
+    },
+  });
   const category = await prisma.courseCategory.create({
     data: {
       key: categorySlug,
@@ -48,10 +62,11 @@ test("published catalog records are filterable while drafts stay private", async
   });
   const instructor = await prisma.instructor.create({
     data: {
-      displayName: "مدرس آزمون ایزوله",
+      displayName: `مدرس آزمون ایزوله ${fixtureSuffix}`,
       slug: instructorSlug,
       shortBio: "معرفی آزمون",
       biography: "زندگی‌نامه مخصوص آزمون مرورگر",
+      profileMediaId: instructorMedia.id,
       status: "PUBLISHED",
       publishedAt: new Date(),
       expertise: { create: { title: "تخصص آزمون" } },
@@ -203,6 +218,33 @@ test("published catalog records are filterable while drafts stay private", async
     await page.goto(`/courses/${draftSlug}`);
     await expect(page).toHaveTitle(/پیدا نشد/);
 
+    await page.goto(
+      `/instructors?q=${encodeURIComponent(instructor.displayName)}`,
+    );
+    const instructorCard = page.locator(".catalog-instructor-grid article", {
+      hasText: instructor.displayName,
+    });
+    const instructorImage = instructorCard.getByRole("img", {
+      name: "تصویر مدرس آزمون ایزوله",
+    });
+    await expect(instructorImage).toBeVisible();
+    expect(
+      await instructorImage.evaluate((image) => {
+        const bounds = image.getBoundingClientRect();
+        return {
+          isSquare: Math.abs(bounds.width - bounds.height) <= 1,
+          objectFit: getComputedStyle(image).objectFit,
+        };
+      }),
+    ).toEqual({ isSquare: true, objectFit: "cover" });
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth >
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(false);
+
     await page.goto(`/instructors/${instructorSlug}`);
     await expect(
       page.getByRole("heading", { name: instructor.displayName }),
@@ -215,6 +257,7 @@ test("published catalog records are filterable while drafts stay private", async
       where: { id: { in: [published.id, draft.id] } },
     });
     await prisma.instructor.delete({ where: { id: instructor.id } });
+    await prisma.mediaAsset.delete({ where: { id: instructorMedia.id } });
     await prisma.branch.delete({ where: { id: branch.id } });
     await prisma.courseCategory.delete({ where: { id: category.id } });
     await prisma.$disconnect();

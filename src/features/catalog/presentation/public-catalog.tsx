@@ -217,17 +217,19 @@ export function PublicInstructorCatalog({
           {result.items.map((item) => (
             <article key={item.slug}>
               {item.profileMedia ? (
-                <Image
-                  src={item.profileMedia.publicUrl}
-                  width={item.profileMedia.width}
-                  height={item.profileMedia.height}
-                  sizes="(max-width: 48rem) 100vw, 25vw"
-                  alt={
-                    item.profileMedia.isDecorative
-                      ? ""
-                      : (item.profileMedia.altText ?? "")
-                  }
-                />
+                <div className="catalog-instructor-card__media">
+                  <Image
+                    src={item.profileMedia.publicUrl}
+                    width={item.profileMedia.width}
+                    height={item.profileMedia.height}
+                    sizes="(max-width: 48rem) 100vw, 25vw"
+                    alt={
+                      item.profileMedia.isDecorative
+                        ? ""
+                        : (item.profileMedia.altText ?? "")
+                    }
+                  />
+                </div>
               ) : (
                 <div className="catalog-person-fallback" aria-hidden="true">
                   ل

@@ -4,10 +4,8 @@ import { useActionState } from "react";
 
 import { Input } from "@/components/ui";
 
-import {
-  initialProfileActionState,
-  updateLearnerProfileAction,
-} from "../application/profile-actions";
+import { initialProfileActionState } from "../application/profile-action-state";
+import { updateLearnerProfileAction } from "../application/profile-actions";
 
 export function ProfileForm({
   firstName,

@@ -3,13 +3,21 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/image", () => ({
-  default: ({ alt, src }: { alt: string; src: string }) => (
+  default: ({
+    alt,
+    sizes,
+    src,
+  }: {
+    alt: string;
+    sizes: string;
+    src: string;
+  }) => (
     // eslint-disable-next-line @next/next/no-img-element
-    <img alt={alt} src={src} />
+    <img alt={alt} sizes={sizes} src={src} />
   ),
 }));
 
-import { PublicCourseCatalog } from "./public-catalog";
+import { PublicCourseCatalog, PublicInstructorCatalog } from "./public-catalog";
 
 describe("PublicCourseCatalog", () => {
   it("uses one full-card link with the title and concise summary", () => {
@@ -57,5 +65,53 @@ describe("PublicCourseCatalog", () => {
     expect(
       within(card).getByText("خلاصه‌ای کوتاه و خوانا برای معرفی دوره"),
     ).toBeVisible();
+  });
+});
+
+describe("PublicInstructorCatalog", () => {
+  it("keeps the optimized profile image inside the square media wrapper", () => {
+    const result = {
+      items: [
+        {
+          displayName: "مدرس نمونه",
+          slug: "sample-instructor",
+          shortBio: "مدرس زبان",
+          profileMedia: {
+            id: "media-1",
+            storageProvider: "LOCAL",
+            storageKey: "profiles/sample.png",
+            publicUrl: "/profile.png",
+            fileName: "sample.png",
+            mimeType: "image/png",
+            fileSize: 1_024,
+            width: 640,
+            height: 640,
+            altText: "تصویر مدرس نمونه",
+            caption: null,
+            isDecorative: false,
+            status: "READY" as const,
+            createdByUserId: null,
+            createdAt: new Date("2026-01-01T00:00:00.000Z"),
+            updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+          },
+          expertise: [],
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageCount: 1,
+    } as ComponentProps<typeof PublicInstructorCatalog>["result"];
+
+    const { container } = render(
+      <PublicInstructorCatalog result={result} q="" />,
+    );
+
+    const image = screen.getByRole("img", { name: "تصویر مدرس نمونه" });
+    expect(image.parentElement).toHaveClass("catalog-instructor-card__media");
+    expect(image).toHaveAttribute("src", "/profile.png");
+    expect(image).toHaveAttribute("sizes", "(max-width: 48rem) 100vw, 25vw");
+    expect(
+      container.querySelector(".catalog-instructor-card__media"),
+    ).toContainElement(image);
   });
 });
