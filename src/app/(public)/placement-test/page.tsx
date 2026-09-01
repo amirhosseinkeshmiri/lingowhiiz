@@ -5,7 +5,6 @@ import { createPublicMetadata } from "@/config/metadata";
 import { publicRoutes } from "@/config/public-site";
 import { getPublishedPlacementIntroductions } from "@/features/placement/infrastructure/learner-queries";
 import { cachePublicData } from "@/server/cache/public-data";
-import "../catalog.css";
 
 const getCachedPublishedPlacementIntroductions = cachePublicData(
   () => getPublishedPlacementIntroductions(),
@@ -24,71 +23,67 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function Page() {
   const tests = await getCachedPublishedPlacementIntroductions();
   return (
-    <div className="catalog-public ui-container">
-      <header className="catalog-public__header">
-        <p className="home-eyebrow">ارزیابی مدیریت‌شده</p>
+    <div className="placement-shell">
+      <header className="placement-intro-header">
+        <p className="placement-kicker">ارزیابی دقیق و مدیریت‌شده</p>
         <h1>{publicRoutes.placementTest.label}</h1>
         <p>{publicRoutes.placementTest.description}</p>
       </header>
       {tests.length ? (
-        <div className="catalog-course-grid">
+        <div className="placement-test-list">
           {tests.map((test) => {
             const version = test.publishedVersion!;
             return (
-              <article className="catalog-course-card" key={test.slug}>
-                <h2>{test.title}</h2>
-                {test.shortDescription ? <p>{test.shortDescription}</p> : null}
-                <p>{version.instructions}</p>
-                <dl className="placement-intro-facts">
+              <article
+                className="placement-card placement-intro-card"
+                key={test.slug}
+              >
+                <div className="placement-intro-card__heading">
+                  <p className="placement-kicker">تعیین سطح</p>
+                  <h2>{test.title}</h2>
+                  {test.shortDescription ? (
+                    <p className="placement-intro-card__description">
+                      {test.shortDescription}
+                    </p>
+                  ) : null}
+                </div>
+                <p className="placement-intro-card__instructions">
+                  {version.instructions}
+                </p>
+                <dl className="placement-facts">
                   <div>
                     <dt>تعداد سؤال</dt>
-                    <dd>حدود {version._count.questions}</dd>
+                    <dd>{version._count.questions.toLocaleString("fa-IR")}</dd>
                   </div>
                   <div>
-                    <dt>زمان</dt>
-                    <dd>
-                      {version.timeLimitMinutes
-                        ? `${version.timeLimitMinutes} دقیقه`
-                        : "بدون محدودیت زمانی"}
-                    </dd>
+                    <dt>حداکثر امتیاز</dt>
+                    <dd>{version.maximumScore.toLocaleString("fa-IR")}</dd>
                   </div>
-                  <div>
-                    <dt>تعداد تلاش</dt>
-                    <dd>{version.attemptLimit ?? "بدون سقف تنظیم‌شده"}</dd>
-                  </div>
-                  <div>
-                    <dt>تلاش دوباره</dt>
-                    <dd>
-                      {version.retakeCooldownHours
-                        ? `پس از ${version.retakeCooldownHours} ساعت`
-                        : "بدون فاصله تنظیم‌شده"}
-                    </dd>
-                  </div>
+                  {version.timeLimitMinutes ? (
+                    <div>
+                      <dt>زمان آزمون</dt>
+                      <dd>
+                        {version.timeLimitMinutes.toLocaleString("fa-IR")} دقیقه
+                      </dd>
+                    </div>
+                  ) : null}
                 </dl>
-                <p>
-                  {version.showProgress
-                    ? "پیشرفت نمایش داده می‌شود."
-                    : "نمایش پیشرفت غیرفعال است."}{" "}
-                  {version.allowPreviousNavigation
-                    ? "بازگشت به سؤال قبلی مجاز است."
-                    : "بازگشت به سؤال قبلی مجاز نیست."}
+                <p className="placement-intro-card__note">
+                  پاسخ‌ها به‌صورت امن ذخیره می‌شوند و برای شروع ورود به حساب
+                  لازم است.
                 </p>
-                {version.speakingReviewMode || version.writingReviewMode ? (
-                  <p>ممکن است نتیجه به بررسی تکمیلی نیاز داشته باشد.</p>
-                ) : null}
-                <p>برای شروع، ورود امن لازم است.</p>
                 <Link
                   className="ui-button ui-button--primary ui-button--medium"
                   href={`/placement-test/start/${encodeURIComponent(test.slug)}`}
                 >
-                  شروع یا ادامه آزمون
+                  شروع آزمون
                 </Link>
               </article>
             );
           })}
         </div>
       ) : (
-        <div className="catalog-truthful-empty">
+        <div className="placement-card placement-empty">
           <h2>هنوز آزمون منتشرشده‌ای در دسترس نیست</h2>
           <p>
             بانک سؤال و پاسخ‌های پیش‌نویس هرگز در این صفحه نمایش داده نمی‌شوند.

@@ -29,7 +29,7 @@ export default async function AttemptPage({
   });
   const initialData = JSON.parse(JSON.stringify(attempt));
   return (
-    <div className="placement-run ui-container">
+    <div className="placement-shell">
       <AttemptRunner attemptId={attemptId} initialData={initialData} />
     </div>
   );

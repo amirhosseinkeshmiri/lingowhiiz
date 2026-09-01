@@ -55,8 +55,8 @@ test("authenticated learner completes a private trusted placement journey", asyn
       timeLimitMinutes: 10,
       attemptLimit: 2,
       retakeCooldownHours: 1,
-      randomizeQuestions: true,
-      randomizeOptions: true,
+      randomizeQuestions: false,
+      randomizeOptions: false,
       showProgress: true,
       allowPreviousNavigation: true,
       requireAuthentication: true,
@@ -75,22 +75,40 @@ test("authenticated learner completes a private trusted placement journey", asyn
         },
       },
       questions: {
-        create: {
-          questionType: "MULTIPLE_CHOICE",
-          prompt: "کدام گزینه برای آزمون انتخاب شده است؟",
-          scoreWeight: 1,
-          sortOrder: 0,
-          options: {
-            create: ["گزینه یک", "گزینه دو", "گزینه سه", "گزینه چهار"].map(
-              (content, sortOrder) => ({
-                label: String.fromCharCode(65 + sortOrder),
-                content,
-                sortOrder,
-                isCorrect: sortOrder === 1,
-              }),
-            ),
+        create: [
+          {
+            questionType: "MULTIPLE_CHOICE",
+            prompt: "We ___ TV last night.",
+            scoreWeight: 1,
+            sortOrder: 0,
+            options: {
+              create: ["watch", "watches", "watched", "watching"].map(
+                (content, sortOrder) => ({
+                  label: String.fromCharCode(65 + sortOrder),
+                  content,
+                  sortOrder,
+                  isCorrect: sortOrder === 2,
+                }),
+              ),
+            },
           },
-        },
+          {
+            questionType: "MULTIPLE_CHOICE",
+            prompt: "کدام گزینه برای آزمون انتخاب شده است؟",
+            scoreWeight: 1,
+            sortOrder: 1,
+            options: {
+              create: ["گزینه یک", "گزینه دو", "گزینه سه", "گزینه چهار"].map(
+                (content, sortOrder) => ({
+                  label: String.fromCharCode(65 + sortOrder),
+                  content,
+                  sortOrder,
+                  isCorrect: sortOrder === 1,
+                }),
+              ),
+            },
+          },
+        ],
       },
     },
   });
@@ -126,8 +144,8 @@ test("authenticated learner completes a private trusted placement journey", asyn
     const learnerAttemptId = page.url().split("/").pop();
     if (!learnerAttemptId) throw new Error("Placement attempt ID was missing.");
     await expect(
-      page.getByRole("heading", { name: "سؤال 1 از 1" }),
-    ).toBeVisible();
+      page.getByRole("heading", { name: "We ___ TV last night." }),
+    ).toHaveAttribute("dir", "auto");
     await expect(page.getByRole("radio")).toHaveCount(4);
     const payload = await page.request.get(
       `/api/placement-attempts/${page.url().split("/").pop()}`,
@@ -135,13 +153,32 @@ test("authenticated learner completes a private trusted placement journey", asyn
     const text = await payload.text();
     expect(text).not.toContain("isCorrect");
     expect(text).not.toContain("scoreWeight");
+    await page.getByLabel(/watched/).click();
+    await expect(page.getByText("پاسخ ذخیره شد")).toBeVisible();
+    await page.getByRole("button", { name: "سؤال بعدی" }).click();
+    await expect(
+      page.getByRole("heading", {
+        name: "کدام گزینه برای آزمون انتخاب شده است؟",
+      }),
+    ).toBeVisible();
     await page.getByLabel(/گزینه دو/).click();
-    await expect(page.getByText("پاسخ ذخیره شده است.")).toBeVisible();
+    await expect(page.getByText("پاسخ ذخیره شد")).toBeVisible();
     await page.reload();
     await expect(page.getByLabel(/گزینه دو/)).toBeChecked();
     await expect(
-      page.getByRole("heading", { name: "سؤال 1 از 1", level: 1 }),
+      page.getByRole("heading", { name: testDefinition.title, level: 1 }),
     ).toBeVisible();
+    await page.getByRole("button", { name: "سؤال قبلی" }).click();
+    await expect(page.getByLabel(/watched/)).toBeChecked();
+    await page.getByRole("button", { name: "سؤال بعدی" }).click();
+    await expect(page.getByLabel(/گزینه دو/)).toBeChecked();
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth <=
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(true);
     expect(
       (
         await new AxeBuilder({ page })
@@ -156,8 +193,12 @@ test("authenticated learner completes a private trusted placement journey", asyn
     await expect(
       page.getByRole("heading", { name: "سطح پیشنهادی شما" }),
     ).toBeVisible();
-    await expect(page.getByText(course.title, { exact: true })).toBeVisible();
-    await expect(page.locator(".placement-score strong")).toHaveText("30");
+    await expect(
+      page.getByText(course.title, { exact: true }).first(),
+    ).toBeVisible();
+    await expect(page.locator(".placement-score-panel strong")).toHaveText(
+      "۳۰",
+    );
     await expect(page.getByText("پاسخ درست:")).toHaveCount(0);
     await expect(page).toHaveTitle(/نتیجه تعیین سطح/);
     await expect(

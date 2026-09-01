@@ -33,6 +33,7 @@ export async function getPublishedPlacementIntroductions(now = new Date()) {
       publishedVersion: {
         select: {
           instructions: true,
+          maximumScore: true,
           timeLimitMinutes: true,
           attemptLimit: true,
           retakeCooldownHours: true,

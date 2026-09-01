@@ -19,7 +19,7 @@ export default async function StartPage({
     `/placement-test/start/${encodeURIComponent(testSlug)}`,
   );
   return (
-    <div className="placement-run ui-container">
+    <div className="placement-shell">
       <StartAttempt slug={testSlug} />
     </div>
   );
