@@ -69,7 +69,14 @@ export function getPlacementTestEditor(testId: string) {
         orderBy: { sortOrder: "asc" },
         include: { options: { orderBy: { sortOrder: "asc" } } },
       },
-      courses: { orderBy: { sortOrder: "asc" } },
+      courses: {
+        orderBy: { sortOrder: "asc" },
+        include: {
+          course: {
+            select: { id: true, title: true, slug: true, status: true },
+          },
+        },
+      },
       _count: { select: { questions: true, attempts: true } },
     },
   });

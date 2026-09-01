@@ -79,6 +79,20 @@ export function PlacementTestEditor({
       };
     }) ?? [],
   );
+  const courseOptions = useMemo(() => {
+    const selectableIds = new Set(courses.map(({ id }) => id));
+    return [
+      ...courses.map((course) => ({ ...course, unavailable: false })),
+      ...(test?.courses ?? [])
+        .filter(({ courseId }) => !selectableIds.has(courseId))
+        .map(({ course }) => ({
+          id: course.id,
+          title: course.title,
+          slug: course.slug,
+          unavailable: true,
+        })),
+    ];
+  }, [courses, test?.courses]);
   const authoring = useAdminAuthoringForm({
     action: savePlacementTestAction,
     initialState: { ok: false, message: "" },
@@ -209,26 +223,30 @@ export function PlacementTestEditor({
                 <select
                   className="ui-select"
                   value={range.courseId}
-                  onChange={(event) =>
+                  onChange={(event) => {
+                    const courseId = event.currentTarget.value;
                     setRanges((current) =>
                       current.map((item, i) =>
-                        i === index
-                          ? { ...item, courseId: event.currentTarget.value }
-                          : item,
+                        i === index ? { ...item, courseId } : item,
                       ),
-                    )
-                  }
+                    );
+                  }}
                 >
                   <option value="">انتخاب کنید</option>
-                  {courses.map((course) => (
+                  {courseOptions.map((course) => (
                     <option
                       key={course.id}
                       value={course.id}
-                      disabled={ranges.some(
-                        (item, i) => i !== index && item.courseId === course.id,
-                      )}
+                      disabled={
+                        course.unavailable ||
+                        ranges.some(
+                          (item, i) =>
+                            i !== index && item.courseId === course.id,
+                        )
+                      }
                     >
                       {course.title}
+                      {course.unavailable ? " (دیگر قابل انتخاب نیست)" : ""}
                     </option>
                   ))}
                 </select>
@@ -238,36 +256,38 @@ export function PlacementTestEditor({
                 min={0}
                 type="number"
                 value={range.scoreMin}
-                onChange={(event) =>
+                onChange={(event) => {
+                  const scoreMin = Number(event.currentTarget.value);
                   setRanges((current) =>
                     current.map((item, i) =>
                       i === index
                         ? {
                             ...item,
-                            scoreMin: Number(event.currentTarget.value),
+                            scoreMin,
                           }
                         : item,
                     ),
-                  )
-                }
+                  );
+                }}
               />
               <Input
                 label="تا امتیاز"
                 min={0}
                 type="number"
                 value={range.scoreMax}
-                onChange={(event) =>
+                onChange={(event) => {
+                  const scoreMax = Number(event.currentTarget.value);
                   setRanges((current) =>
                     current.map((item, i) =>
                       i === index
                         ? {
                             ...item,
-                            scoreMax: Number(event.currentTarget.value),
+                            scoreMax,
                           }
                         : item,
                     ),
-                  )
-                }
+                  );
+                }}
               />
               <button
                 className="ui-button ui-button--ghost ui-button--small"
