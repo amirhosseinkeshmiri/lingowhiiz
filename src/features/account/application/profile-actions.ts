@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 
-import { requireAuthenticatedUser } from "@/features/auth/application/session";
+import { requireApiUser } from "@/features/auth/application/session";
 import { getPrisma } from "@/server/database/prisma";
 import { normalizeError } from "@/server/errors/normalize-error";
 import { resolveRequestId } from "@/server/security/request-id";
@@ -27,7 +27,8 @@ export async function updateLearnerProfileAction(
   formData: FormData,
 ): Promise<ProfileActionState> {
   try {
-    const user = await requireAuthenticatedUser("/account/profile");
+    const session = await requireApiUser();
+    const userId = session.user.id;
     const incoming = await headers();
     assertSameOriginHeaders(incoming);
     const parsed = learnerProfileSchema.safeParse({
@@ -46,9 +47,9 @@ export async function updateLearnerProfileAction(
       };
     await getPrisma().$transaction(async (transaction) => {
       const profile = await transaction.userProfile.upsert({
-        where: { userId: user.id },
+        where: { userId },
         create: {
-          userId: user.id,
+          userId,
           firstName: parsed.data.firstName,
           lastName: parsed.data.lastName,
         },
@@ -60,7 +61,7 @@ export async function updateLearnerProfileAction(
       });
       await transaction.auditLog.create({
         data: {
-          actorUserId: user.id,
+          actorUserId: userId,
           action: "account.profile_updated",
           entityType: "UserProfile",
           entityId: profile.id,

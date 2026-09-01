@@ -10,12 +10,15 @@ describe("simplified course persistence", () => {
   let prisma: PrismaClient;
   let actorUserId: string;
   let coverMediaId: string;
+  let firstCategoryId: string;
+  let selectedCategoryId: string;
   const courseIds: string[] = [];
 
   const input = (
     overrides: Partial<SimplifiedCourseInput> = {},
   ): SimplifiedCourseInput => ({
     title: "دوره یکپارچه آزمون",
+    categoryId: selectedCategoryId,
     coverMediaId,
     descriptionDocument: {
       version: 1,
@@ -49,6 +52,44 @@ describe("simplified course persistence", () => {
       update: {},
     });
     actorUserId = actor.id;
+    const [firstCategory, selectedCategory] = await Promise.all([
+      prisma.courseCategory.upsert({
+        where: { key: "test-simplified-first-category" },
+        create: {
+          key: "test-simplified-first-category",
+          title: "دسته نخست آزمون",
+          slug: "test-simplified-first-category",
+          status: "PUBLISHED",
+          sortOrder: -20,
+          publishedAt: new Date(),
+        },
+        update: {
+          status: "PUBLISHED",
+          sortOrder: -20,
+          publishedAt: new Date(),
+          archivedAt: null,
+        },
+      }),
+      prisma.courseCategory.upsert({
+        where: { key: "test-simplified-selected-category" },
+        create: {
+          key: "test-simplified-selected-category",
+          title: "دسته انتخاب‌شده آزمون",
+          slug: "test-simplified-selected-category",
+          status: "PUBLISHED",
+          sortOrder: 20,
+          publishedAt: new Date(),
+        },
+        update: {
+          status: "PUBLISHED",
+          sortOrder: 20,
+          publishedAt: new Date(),
+          archivedAt: null,
+        },
+      }),
+    ]);
+    firstCategoryId = firstCategory.id;
+    selectedCategoryId = selectedCategory.id;
     const media = await prisma.mediaAsset.upsert({
       where: { storageKey: "test-simplified-course-cover.png" },
       create: {
@@ -77,11 +118,14 @@ describe("simplified course persistence", () => {
     await prisma.mediaAsset.deleteMany({
       where: { storageKey: "test-simplified-course-cover.png" },
     });
+    await prisma.courseCategory.deleteMany({
+      where: { id: { in: [firstCategoryId, selectedCategoryId] } },
+    });
     await prisma.user.deleteMany({ where: { phoneNumber: "+989000009999" } });
     await prisma.$disconnect();
   });
 
-  it("stores the four business sections and publishes safely", async () => {
+  it("stores the selected category instead of the first ordered category", async () => {
     const saved = await persistCourse(prisma, {
       intent: "publish",
       input: input(),
@@ -91,10 +135,94 @@ describe("simplified course persistence", () => {
     courseIds.push(saved.course.id);
     expect(saved.course).toMatchObject({
       status: "PUBLISHED",
+      categoryId: selectedCategoryId,
       coverMediaId,
       priceRial: 12000000n,
     });
     expect(saved.course.descriptionDocument).toMatchObject({ version: 1 });
+    expect(saved.course.categoryId).not.toBe(firstCategoryId);
+  });
+
+  it("keeps and explicitly changes an existing category", async () => {
+    const created = await persistCourse(prisma, {
+      intent: "save",
+      input: input({ title: "دوره ویرایش دسته" }),
+      actorUserId,
+      requestId: "test-course-simplified-category-create",
+    });
+    courseIds.push(created.course.id);
+    const unchanged = await persistCourse(prisma, {
+      id: created.course.id,
+      expectedUpdatedAt: created.course.updatedAt.toISOString(),
+      intent: "save",
+      input: input({ title: "دوره ویرایش دسته بدون تغییر" }),
+      actorUserId,
+      requestId: "test-course-simplified-category-unchanged",
+    });
+    expect(unchanged.course.categoryId).toBe(selectedCategoryId);
+    const changed = await persistCourse(prisma, {
+      id: created.course.id,
+      expectedUpdatedAt: unchanged.course.updatedAt.toISOString(),
+      intent: "save",
+      input: input({
+        title: "دوره ویرایش دسته تغییرکرده",
+        categoryId: firstCategoryId,
+      }),
+      actorUserId,
+      requestId: "test-course-simplified-category-changed",
+    });
+    expect(changed.course.categoryId).toBe(firstCategoryId);
+  });
+
+  it("rejects nonexistent and archived category assignments", async () => {
+    await expect(
+      persistCourse(prisma, {
+        intent: "save",
+        input: input({
+          categoryId: "33333333-3333-4333-8333-333333333333",
+        }),
+        actorUserId,
+        requestId: "test-course-simplified-category-missing",
+      }),
+    ).rejects.toMatchObject({
+      fieldErrors: { categoryId: expect.stringContaining("معتبر") },
+    });
+    const existing = await persistCourse(prisma, {
+      intent: "save",
+      input: input({
+        title: "دوره با دسته‌ای که بعداً آرشیو می‌شود",
+        categoryId: firstCategoryId,
+      }),
+      actorUserId,
+      requestId: "test-course-simplified-category-before-archive",
+    });
+    courseIds.push(existing.course.id);
+    await prisma.courseCategory.update({
+      where: { id: firstCategoryId },
+      data: { status: "ARCHIVED", archivedAt: new Date() },
+    });
+    const preserved = await persistCourse(prisma, {
+      id: existing.course.id,
+      expectedUpdatedAt: existing.course.updatedAt.toISOString(),
+      intent: "save",
+      input: input({
+        title: "دوره با دسته آرشیوشده فعلی",
+        categoryId: firstCategoryId,
+      }),
+      actorUserId,
+      requestId: "test-course-simplified-category-current-archived",
+    });
+    expect(preserved.course.categoryId).toBe(firstCategoryId);
+    await expect(
+      persistCourse(prisma, {
+        intent: "save",
+        input: input({ categoryId: firstCategoryId }),
+        actorUserId,
+        requestId: "test-course-simplified-category-archived",
+      }),
+    ).rejects.toMatchObject({
+      fieldErrors: { categoryId: expect.stringContaining("قابل استفاده") },
+    });
   });
 
   it("rejects an optimistic-lock conflict", async () => {

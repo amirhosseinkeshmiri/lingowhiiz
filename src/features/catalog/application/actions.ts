@@ -88,6 +88,7 @@ function auditData(
 function parseCourseForm(form: FormData) {
   return simplifiedCourseInputSchema.parse({
     title: form.get("title"),
+    categoryId: String(form.get("categoryId") ?? ""),
     coverMediaId: String(form.get("coverMediaId") ?? ""),
     descriptionDocument: form.get("descriptionDocument"),
     priceRial: form.get("priceRial"),

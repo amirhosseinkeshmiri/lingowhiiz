@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 
-import { requireAdminRoutePermission } from "@/features/authorization/application/guards";
+import { requirePermission } from "@/features/authorization/application/guards";
 import type { CatalogActionState } from "@/features/catalog/application/actions";
 import { normalizeCourseSlug } from "@/features/catalog/domain/validation";
 import { getPrisma } from "@/server/database/prisma";
@@ -27,10 +27,8 @@ import { publishPlacementTest } from "./publication";
 
 const fail = (message: string): CatalogActionState => ({ ok: false, message });
 
-async function context(
-  permission: Parameters<typeof requireAdminRoutePermission>[0],
-) {
-  const actor = await requireAdminRoutePermission(permission);
+async function context(permission: Parameters<typeof requirePermission>[0]) {
+  const actor = await requirePermission(permission);
   const incoming = await headers();
   assertSameOriginHeaders(incoming);
   return {
@@ -126,7 +124,7 @@ export async function savePlacementTestAction(
       id ? "placement_tests.edit" : "placement_tests.create",
     );
     if (intent === "publish")
-      await requireAdminRoutePermission("placement_tests.publish");
+      await requirePermission("placement_tests.publish");
     const input = parseTest(form, intent === "publish");
     const prisma = getPrisma();
     const saved = await prisma.$transaction(
@@ -157,6 +155,7 @@ export async function savePlacementTestAction(
         const selected = await tx.course.findMany({
           where: {
             id: { in: selectedCourses.map(({ courseId }) => courseId) },
+            status: "PUBLISHED",
           },
           select: { id: true },
         });

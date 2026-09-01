@@ -63,7 +63,14 @@ export async function getAdminCourses(filters: CourseFilters) {
 export async function getCourseEditorOptions(courseId?: string) {
   const [categories, media] = await Promise.all([
     getPrisma().courseCategory.findMany({
-      where: { status: { not: "ARCHIVED" } },
+      where: courseId
+        ? {
+            OR: [
+              { status: { not: "ARCHIVED" } },
+              { courses: { some: { id: courseId } } },
+            ],
+          }
+        : { status: { not: "ARCHIVED" } },
       orderBy: { sortOrder: "asc" },
       select: { id: true, title: true, slug: true, status: true },
     }),

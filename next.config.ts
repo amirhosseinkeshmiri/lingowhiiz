@@ -2,6 +2,27 @@ import type { NextConfig } from "next";
 
 import { mediaServerActionBodySizeLimit } from "./src/config/media-upload";
 
+export function configuredServerActionOrigins(
+  appUrl = process.env.APP_URL,
+): string[] {
+  if (!appUrl) return [];
+  try {
+    const url = new URL(appUrl);
+    if (
+      !["http:", "https:"].includes(url.protocol) ||
+      url.username ||
+      url.password ||
+      url.pathname !== "/" ||
+      url.search ||
+      url.hash
+    )
+      return [];
+    return [url.host];
+  } catch {
+    return [];
+  }
+}
+
 function configuredMediaUrl() {
   if (process.env.MEDIA_STORAGE_PROVIDER !== "s3") return undefined;
   const value = process.env.MEDIA_PUBLIC_BASE_URL;
@@ -87,6 +108,7 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     serverActions: {
+      allowedOrigins: configuredServerActionOrigins(),
       bodySizeLimit: mediaServerActionBodySizeLimit(
         process.env.MEDIA_MAX_FILE_SIZE_BYTES,
       ),

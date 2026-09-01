@@ -43,6 +43,7 @@ export function CourseEditor({
               updatedAt: course.updatedAt.toISOString(),
               status: course.status,
               title: course.title,
+              categoryId: course.categoryId,
               coverMediaId: course.coverMediaId ?? "",
               descriptionDocument,
               priceRial: course.priceRial?.toString() ?? "",

@@ -28,12 +28,18 @@ type CourseEditorValue = {
   updatedAt: string;
   status: PublicationStatus;
   title: string;
+  categoryId: string;
   coverMediaId: string;
   descriptionDocument: CourseDescriptionDocument;
   priceRial: string;
 };
 
 type CourseEditorOptions = {
+  categories: readonly {
+    id: string;
+    title: string;
+    status: string;
+  }[];
   media: readonly {
     id: string;
     fileName: string;
@@ -44,6 +50,7 @@ type CourseEditorOptions = {
 
 const labels: Record<string, string> = {
   title: "عنوان دوره",
+  categoryId: "دسته‌بندی دوره",
   coverMediaId: "تصویر کتاب",
   descriptionDocument: "توضیحات دوره",
   priceRial: "قیمت (ریال)",
@@ -242,6 +249,7 @@ export function CourseEditorClient({
   const router = useRouter();
   const currentStatus =
     authoring.state.savedStatus ?? course?.status ?? "DRAFT";
+  const hasAssignableCategory = options.categories.length > 0;
 
   useEffect(() => {
     if (authoring.state.ok && authoring.state.redirectTo)
@@ -298,11 +306,47 @@ export function CourseEditorClient({
       </section>
       <section
         className="catalog-editor__section"
+        aria-labelledby="course-category"
+      >
+        <div className="catalog-section-heading">
+          <div>
+            <h2 id="course-category">۲. دسته‌بندی دوره</h2>
+            <p>دسته‌بندی موجود و معتبر این دوره را انتخاب کنید.</p>
+          </div>
+        </div>
+        <Select
+          defaultValue={course?.categoryId ?? ""}
+          disabled={!hasAssignableCategory}
+          error={error("categoryId")}
+          label="دسته‌بندی دوره"
+          name="categoryId"
+          required
+        >
+          <option value="">انتخاب دسته‌بندی</option>
+          {options.categories.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.title}
+              {item.status === "ARCHIVED" ? " (آرشیوشده؛ دسته فعلی)" : ""}
+            </option>
+          ))}
+        </Select>
+        {!hasAssignableCategory ? (
+          <div className="ui-alert ui-alert--information" role="note">
+            <span aria-hidden="true">●</span>
+            <p>
+              ابتدا یک دسته‌بندی دوره ایجاد کنید.{" "}
+              <a href="/admin/course-categories">مدیریت دسته‌بندی‌ها</a>
+            </p>
+          </div>
+        ) : null}
+      </section>
+      <section
+        className="catalog-editor__section"
         aria-labelledby="course-cover"
       >
         <div className="catalog-section-heading">
           <div>
-            <h2 id="course-cover">۲. تصویر کتاب</h2>
+            <h2 id="course-cover">۳. تصویر کتاب</h2>
             <p>یک تصویر آماده از کتابخانه رسانه انتخاب کنید.</p>
           </div>
         </div>
@@ -333,7 +377,7 @@ export function CourseEditorClient({
       >
         <div className="catalog-section-heading">
           <div>
-            <h2 id="course-description">۳. توضیحات دوره</h2>
+            <h2 id="course-description">۴. توضیحات دوره</h2>
             <p>توضیح ساختاریافته و امن صفحه دوره.</p>
           </div>
         </div>
@@ -351,7 +395,7 @@ export function CourseEditorClient({
       >
         <div className="catalog-section-heading">
           <div>
-            <h2 id="course-price">۴. قیمت دوره</h2>
+            <h2 id="course-price">۵. قیمت دوره</h2>
             <p>قیمت نهایی دوره را به ریال وارد کنید.</p>
           </div>
         </div>
@@ -383,7 +427,7 @@ export function CourseEditorClient({
         ) : null}
         <button
           className="ui-button ui-button--secondary"
-          disabled={authoring.pending}
+          disabled={authoring.pending || !hasAssignableCategory}
           name="intent"
           type="submit"
           value="save"
@@ -395,7 +439,7 @@ export function CourseEditorClient({
         currentStatus !== "ARCHIVED" ? (
           <button
             className="ui-button ui-button--primary"
-            disabled={authoring.pending}
+            disabled={authoring.pending || !hasAssignableCategory}
             name="intent"
             type="submit"
             value="publish"
@@ -406,7 +450,7 @@ export function CourseEditorClient({
         {canPublish && currentStatus === "PUBLISHED" ? (
           <button
             className="ui-button ui-button--secondary"
-            disabled={authoring.pending}
+            disabled={authoring.pending || !hasAssignableCategory}
             name="intent"
             type="submit"
             value="unpublish"
@@ -417,7 +461,7 @@ export function CourseEditorClient({
         {canPublish && currentStatus !== "ARCHIVED" ? (
           <button
             className="ui-button ui-button--ghost"
-            disabled={authoring.pending}
+            disabled={authoring.pending || !hasAssignableCategory}
             name="intent"
             type="submit"
             value="archive"
@@ -428,7 +472,7 @@ export function CourseEditorClient({
         {canPublish && currentStatus === "ARCHIVED" ? (
           <button
             className="ui-button ui-button--secondary"
-            disabled={authoring.pending}
+            disabled={authoring.pending || !hasAssignableCategory}
             name="intent"
             type="submit"
             value="restore"

@@ -48,6 +48,12 @@ describe("authorization policy", () => {
     expect(roleRegistry.placement_test_manager.permissions).toContain(
       "placement_requests.approve",
     );
+    expect(roleRegistry.placement_test_manager.permissions).not.toContain(
+      "courses.edit",
+    );
+    expect(roleRegistry.placement_test_manager.permissions).not.toContain(
+      "courses.create",
+    );
     expect(roleRegistry.content_editor.permissions).not.toContain(
       "placement_attempts.view",
     );

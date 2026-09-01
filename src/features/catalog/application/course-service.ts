@@ -130,24 +130,21 @@ export async function persistCourse(
         command.input.coverMediaId,
         targetStatus === "PUBLISHED",
       );
-      const categoryId =
-        current?.categoryId ??
-        (
-          await tx.courseCategory.findFirst({
-            where: { status: { not: "ARCHIVED" } },
-            orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-            select: { id: true },
-          })
-        )?.id;
-      if (!categoryId)
-        throw new CourseFieldError(
-          {},
-          "برای ساخت دوره باید دست‌کم یک دسته‌بندی فعال در سامانه وجود داشته باشد.",
-        );
+      const category = await tx.courseCategory.findUnique({
+        where: { id: command.input.categoryId },
+        select: { id: true, status: true },
+      });
+      if (
+        !category ||
+        (category.status === "ARCHIVED" && category.id !== current?.categoryId)
+      )
+        throw new CourseFieldError({
+          categoryId: "دسته‌بندی انتخاب‌شده معتبر یا قابل استفاده نیست.",
+        });
       const now = new Date();
       const description = plainDescription(command.input.descriptionDocument);
       const data = {
-        categoryId,
+        categoryId: category.id,
         title: command.input.title,
         slug:
           current?.slug ?? (await uniqueCourseSlug(tx, command.input.title)),
@@ -178,6 +175,7 @@ export async function persistCourse(
           metadata: {
             fields: [
               "title",
+              "categoryId",
               "coverMediaId",
               "descriptionDocument",
               "priceRial",

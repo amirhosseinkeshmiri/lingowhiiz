@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { buildSecurityHeaders } from "../../../next.config";
+import {
+  buildSecurityHeaders,
+  configuredServerActionOrigins,
+} from "../../../next.config";
 
 function values(environment: "development" | "production") {
   return new Map(
@@ -33,5 +36,21 @@ describe("HTTP security headers", () => {
     expect(csp).toContain("'unsafe-eval'");
     expect(csp).toContain("ws: wss:");
     expect(headers.has("Strict-Transport-Security")).toBe(false);
+  });
+
+  it("allows Server Actions only from the configured public application host", () => {
+    expect(configuredServerActionOrigins("https://lingowhiiz.example")).toEqual(
+      ["lingowhiiz.example"],
+    );
+    expect(configuredServerActionOrigins("http://127.0.0.1:3000")).toEqual([
+      "127.0.0.1:3000",
+    ]);
+    expect(configuredServerActionOrigins(undefined)).toEqual([]);
+    expect(
+      configuredServerActionOrigins("https://user:secret@example.com"),
+    ).toEqual([]);
+    expect(configuredServerActionOrigins("https://example.com/admin")).toEqual(
+      [],
+    );
   });
 });
