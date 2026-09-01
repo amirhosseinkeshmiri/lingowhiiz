@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { containsCorrectAnswerField, toLearnerPreview } from "./learner-dto";
-import { placementV2InputSchema, validateLevelCoverage } from "./validation";
+import {
+  placementV2DraftInputSchema,
+  placementV2InputSchema,
+  validateLevelCoverage,
+} from "./validation";
 
 describe("placement authoring integrity", () => {
   it("validates the complete simplified authoring payload", () => {
@@ -36,6 +40,20 @@ describe("placement authoring integrity", () => {
         questions: [{ ...input.questions[0]!, prompt: "" }],
       }).success,
     ).toBe(false);
+  });
+
+  it("allows incomplete draft input while rejecting it for publication", () => {
+    const incomplete = {
+      title: "",
+      maximumScore: "",
+      courses: [],
+      questions: [],
+    };
+
+    expect(placementV2DraftInputSchema.safeParse(incomplete).success).toBe(
+      true,
+    );
+    expect(placementV2InputSchema.safeParse(incomplete).success).toBe(false);
   });
 
   it("rejects threshold gaps, overlaps, and incomplete ranges", () => {

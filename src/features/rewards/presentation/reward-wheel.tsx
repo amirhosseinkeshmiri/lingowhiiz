@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { rewardWheelLabelLayout } from "./wheel-label-layout";
+
 type Segment = { label: string; icon: string | null; order: number };
 type Result = {
   segmentOrder: number;
@@ -137,17 +139,31 @@ export function RewardWheelExperience({
         >
           <div className="reward-wheel__disc">
             {segments.map((segment, index) => {
-              const angle = index * segmentAngle + segmentAngle / 2;
+              const layout = rewardWheelLabelLayout(index, segments.length);
               return (
                 <span
                   className="reward-wheel__label"
+                  data-segment-end={layout.endAngle}
+                  data-segment-midpoint={layout.midpointAngle}
+                  data-segment-start={layout.startAngle}
                   key={segment.order}
                   style={
-                    { "--segment-angle": `${angle}deg` } as React.CSSProperties
+                    {
+                      "--reward-label-x": `${layout.xPercent}%`,
+                      "--reward-label-y": `${layout.yPercent}%`,
+                      "--reward-label-rotation": `${layout.rotation}deg`,
+                      "--reward-label-width": `${layout.maxWidthPercent}%`,
+                    } as React.CSSProperties
                   }
                 >
-                  {segment.icon ? <span>{segment.icon}</span> : null}
-                  {segment.label}
+                  {segment.icon ? (
+                    <span className="reward-wheel__label-icon">
+                      {segment.icon}
+                    </span>
+                  ) : null}
+                  <span className="reward-wheel__label-text">
+                    {segment.label}
+                  </span>
                 </span>
               );
             })}

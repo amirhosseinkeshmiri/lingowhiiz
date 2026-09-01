@@ -53,12 +53,13 @@ function existingTest({ unavailable = false } = {}) {
 
 function renderEditor(
   test: ComponentProps<typeof PlacementTestEditor>["test"] = null,
+  canPublish = false,
 ) {
   return render(
     <PlacementTestEditor
       test={test}
       courses={availableCourses}
-      canPublish={false}
+      canPublish={canPublish}
     />,
   );
 }
@@ -114,5 +115,22 @@ describe("PlacementTestEditor course ranges", () => {
     const selector = screen.getByRole("combobox", { name: "دوره" });
     fireEvent.change(selector, { target: { value: "course-one" } });
     expect(selector).toHaveValue("course-one");
+  });
+
+  it("shows an enabled publish action to an authorized administrator", () => {
+    renderEditor(existingTest(), true);
+
+    expect(
+      screen.getByRole("button", { name: "ذخیره پیش‌نویس" }),
+    ).toBeEnabled();
+    expect(screen.getByRole("button", { name: "انتشار آزمون" })).toBeEnabled();
+  });
+
+  it("does not expose the publish action without publish permission", () => {
+    renderEditor(existingTest());
+
+    expect(
+      screen.queryByRole("button", { name: "انتشار آزمون" }),
+    ).not.toBeInTheDocument();
   });
 });

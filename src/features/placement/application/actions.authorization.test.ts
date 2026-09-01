@@ -20,10 +20,10 @@ vi.mock("@/server/security/same-origin", () => ({
 
 import { savePlacementTestAction } from "./actions";
 
-function invalidEditForm() {
+function invalidEditForm(intent = "save") {
   const form = new FormData();
   form.set("id", "11111111-1111-4111-8111-111111111111");
-  form.set("intent", "save");
+  form.set("intent", intent);
   form.set("updatedAt", "");
   form.set("title", "آزمون");
   form.set("maximumScore", "30");
@@ -69,5 +69,50 @@ describe("placement test action authorization", () => {
       ok: false,
       message: "شما اجازه انجام این عملیات را ندارید.",
     });
+  });
+
+  it("requires placement publish permission for the publish intent", async () => {
+    mocks.requirePermission
+      .mockResolvedValueOnce({
+        userId: "placement-editor",
+        permissions: new Set(["placement_tests.edit"]),
+      })
+      .mockRejectedValueOnce(new PermissionDeniedError());
+
+    await expect(
+      savePlacementTestAction(
+        { ok: false, message: "" },
+        invalidEditForm("publish"),
+      ),
+    ).resolves.toMatchObject({
+      ok: false,
+      message: "شما اجازه انجام این عملیات را ندارید.",
+    });
+    expect(mocks.requirePermission).toHaveBeenNthCalledWith(
+      1,
+      "placement_tests.edit",
+    );
+    expect(mocks.requirePermission).toHaveBeenNthCalledWith(
+      2,
+      "placement_tests.publish",
+    );
+  });
+
+  it("keeps publish validation active after authorization", async () => {
+    mocks.requirePermission.mockResolvedValue({
+      userId: "placement-manager",
+      permissions: new Set(["placement_tests.edit", "placement_tests.publish"]),
+    });
+
+    const result = await savePlacementTestAction(
+      { ok: false, message: "" },
+      invalidEditForm("publish"),
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.fieldErrors).toBeDefined();
+    expect(mocks.requirePermission).toHaveBeenCalledWith(
+      "placement_tests.publish",
+    );
   });
 });

@@ -465,11 +465,15 @@ export function PlacementTestEditor({
         {canPublish && test?.status !== "ARCHIVED" ? (
           <button
             className="ui-button ui-button--primary"
-            disabled={authoring.pending || rangeErrors.length > 0}
+            disabled={authoring.pending}
             name="intent"
             value="publish"
           >
-            ذخیره و انتشار
+            {authoring.pending
+              ? "در حال بررسی…"
+              : test?.status === "PUBLISHED"
+                ? "ذخیره و انتشار نسخه جدید"
+                : "انتشار آزمون"}
           </button>
         ) : null}
       </div>
