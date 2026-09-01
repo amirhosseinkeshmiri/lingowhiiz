@@ -74,8 +74,35 @@ test("published catalog records are filterable while drafts stay private", async
       categoryId: category.id,
       title: `دوره ${publishedSearch}`,
       slug: publishedSlug,
-      shortDescription: "توضیح کوتاه آزمون",
+      shortDescription:
+        "توضیح کوتاه آزمون که برای بررسی خلاصه کارت دوره به اندازه کافی خوانا و مشخص است",
       fullDescription: "توضیح کامل مخصوص آزمون مرورگر",
+      descriptionDocument: {
+        version: 1,
+        blocks: [
+          {
+            id: "detail-heading",
+            type: "heading",
+            text: "معرفی کامل دوره",
+            bold: true,
+            size: "large",
+          },
+          {
+            id: "detail-paragraph",
+            type: "paragraph",
+            text: "پاراگراف کامل و ساختاریافته مخصوص آزمون مرورگر",
+            bold: false,
+            size: "normal",
+          },
+          {
+            id: "detail-list",
+            type: "bulletList",
+            items: ["مورد ساختاریافته آزمون"],
+            bold: false,
+            size: "normal",
+          },
+        ],
+      },
       goal: "هدف آزمون",
       audience: "مخاطب آزمون",
       pricingType: "CONTACT",
@@ -115,17 +142,34 @@ test("published catalog records are filterable while drafts stay private", async
       "content",
       /noindex/,
     );
+    const courseCard = page.locator("article", { hasText: published.title });
+    const courseLink = courseCard.getByRole("link");
+    await expect(courseLink).toHaveCount(1);
+    await expect(courseLink).toHaveAttribute(
+      "href",
+      `/courses/${publishedSlug}`,
+    );
     await expect(
-      page.getByRole("link", { name: published.title }),
+      courseCard.getByRole("heading", { name: published.title }),
+    ).toBeVisible();
+    await expect(
+      courseCard.getByText("توضیح کوتاه آزمون", { exact: false }),
     ).toBeVisible();
     await expect(page.getByText(draft.title)).toHaveCount(0);
     await expect(page.locator('select[name="branch"]')).toHaveCount(0);
-    await page.getByRole("link", { name: published.title }).click();
+    await courseCard.getByText("توضیح کوتاه آزمون", { exact: false }).click();
     await expect(page).toHaveTitle(new RegExp(published.title));
     await expect(
       page.getByRole("heading", { name: published.title }),
     ).toBeVisible();
     await expect(page.getByText("دستاورد آزمون")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "معرفی کامل دوره" }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("پاراگراف کامل و ساختاریافته مخصوص آزمون مرورگر"),
+    ).toHaveClass(/course-rich-text__body/);
+    await expect(page.getByText("مورد ساختاریافته آزمون")).toBeVisible();
     await expect(
       page.getByRole("link", { name: instructor.displayName }),
     ).toBeVisible();

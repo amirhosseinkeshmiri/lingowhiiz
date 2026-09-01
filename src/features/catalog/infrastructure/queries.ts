@@ -4,6 +4,8 @@ import type { CourseMode, Prisma, PublicationStatus } from "@prisma/client";
 
 import { getPrisma } from "@/server/database/prisma";
 
+import { courseCardSummary } from "../domain/course-rich-text";
+
 const PAGE_SIZE = 12;
 
 export type CourseFilters = {
@@ -144,6 +146,8 @@ export async function getPublicCourses(filters: PublicCourseFilters) {
         title: true,
         slug: true,
         shortDescription: true,
+        fullDescription: true,
+        descriptionDocument: true,
         level: true,
         pricingType: true,
         priceRial: true,
@@ -180,7 +184,21 @@ export async function getPublicCourses(filters: PublicCourseFilters) {
     }),
   ]);
   return {
-    items,
+    items: items.map(
+      ({
+        shortDescription,
+        fullDescription,
+        descriptionDocument,
+        ...course
+      }) => ({
+        ...course,
+        summary: courseCardSummary({
+          shortDescription,
+          descriptionDocument,
+          fullDescription,
+        }),
+      }),
+    ),
     total,
     categories,
     levels: levels.flatMap(({ level }) => (level ? [level] : [])),

@@ -17,14 +17,17 @@ export function CourseDescription({
           );
         if (block.type === "paragraph")
           return (
-            <p className={className} key={block.id}>
+            <p className={`${className} course-rich-text__body`} key={block.id}>
               {block.text}
             </p>
           );
         if (!("items" in block)) return null;
         const List = block.type === "bulletList" ? "ul" : "ol";
         return (
-          <List className={className} key={block.id}>
+          <List
+            className={`${className} course-rich-text__body`}
+            key={block.id}
+          >
             {block.items.map((item, index) => (
               <li key={`${block.id}-${index}`}>{item}</li>
             ))}

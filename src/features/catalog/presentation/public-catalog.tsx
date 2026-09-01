@@ -105,45 +105,54 @@ export function PublicCourseCatalog({
       {result.items.length ? (
         <div className="catalog-course-grid">
           {result.items.map((course) => (
-            <article className="catalog-course-card" key={course.id}>
-              {course.coverMedia ? (
-                <Image
-                  src={course.coverMedia.publicUrl}
-                  width={course.coverMedia.width}
-                  height={course.coverMedia.height}
-                  sizes="(max-width: 48rem) 100vw, 33vw"
-                  alt={
-                    course.coverMedia.isDecorative
-                      ? ""
-                      : (course.coverMedia.altText ?? "")
-                  }
-                />
-              ) : (
-                <div className="catalog-media-fallback" aria-hidden="true">
-                  لینگوویز
+            <article
+              className="catalog-course-card catalog-course-card--course"
+              key={course.id}
+            >
+              <Link
+                className="catalog-course-card__link"
+                href={`/courses/${course.slug}`}
+              >
+                <div className="catalog-course-card__media">
+                  {course.coverMedia ? (
+                    <Image
+                      src={course.coverMedia.publicUrl}
+                      width={course.coverMedia.width}
+                      height={course.coverMedia.height}
+                      sizes="(max-width: 48rem) 100vw, 33vw"
+                      alt={
+                        course.coverMedia.isDecorative
+                          ? ""
+                          : (course.coverMedia.altText ?? "")
+                      }
+                    />
+                  ) : (
+                    <div className="catalog-media-fallback" aria-hidden="true">
+                      لینگوویز
+                    </div>
+                  )}
                 </div>
-              )}
-              <div>
-                <p className="catalog-card-meta">
-                  {course.category.title} ·{" "}
-                  {course.modes.map(({ mode }) => modeLabels[mode]).join("، ")}
-                </p>
-                <h2>
-                  <Link href={`/courses/${course.slug}`}>{course.title}</Link>
-                </h2>
-                {course.shortDescription ? (
-                  <p>{course.shortDescription}</p>
-                ) : null}
-                {priceLabel(course) ? (
-                  <strong>{priceLabel(course)}</strong>
-                ) : null}
-                <Link
-                  className="catalog-card-link"
-                  href={`/courses/${course.slug}`}
-                >
-                  مشاهده جزئیات دوره <span aria-hidden="true">←</span>
-                </Link>
-              </div>
+                <div className="catalog-course-card__content">
+                  <h2>{course.title}</h2>
+                  {course.summary ? (
+                    <p className="catalog-course-card__summary">
+                      {course.summary}
+                    </p>
+                  ) : null}
+                  <p className="catalog-card-meta">
+                    {course.category.title} ·{" "}
+                    {course.modes
+                      .map(({ mode }) => modeLabels[mode])
+                      .join("، ")}
+                  </p>
+                  {priceLabel(course) ? (
+                    <strong>{priceLabel(course)}</strong>
+                  ) : null}
+                  <span className="catalog-card-link">
+                    مشاهده جزئیات دوره <span aria-hidden="true">←</span>
+                  </span>
+                </div>
+              </Link>
             </article>
           ))}
         </div>
