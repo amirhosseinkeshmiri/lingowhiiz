@@ -136,6 +136,14 @@ export default async function CourseDetailPage({
         items={[
           { label: "خانه", href: "/" },
           { label: "دوره‌ها", href: "/courses" },
+          ...(course.courseLanguage?.isActive
+            ? [
+                {
+                  label: course.courseLanguage.title,
+                  href: `/courses/language/${course.courseLanguage.slug}`,
+                },
+              ]
+            : []),
           { label: course.title, href: `/courses/${course.slug}` },
         ]}
       />

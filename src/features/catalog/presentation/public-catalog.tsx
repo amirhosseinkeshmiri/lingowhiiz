@@ -4,6 +4,7 @@ import Link from "next/link";
 import type {
   getPublicCourses,
   getPublishedInstructors,
+  listPublicCourseLanguages,
 } from "../infrastructure/queries";
 import { formatRial } from "../domain/money";
 import { Pagination } from "./pagination";
@@ -15,6 +16,67 @@ const modeLabels = {
   PRIVATE: "خصوصی",
   HYBRID: "ترکیبی",
 } as const;
+
+type LanguageResult = Awaited<ReturnType<typeof listPublicCourseLanguages>>;
+
+export function PublicLanguageCatalog({
+  languages,
+}: {
+  languages: LanguageResult;
+}) {
+  return (
+    <main className="catalog-public ui-container">
+      <header className="catalog-public__header catalog-language-header">
+        <p className="home-eyebrow">دوره‌های زبان</p>
+        <h1>زبان موردنظر خود را انتخاب کنید</h1>
+        <p>
+          برای دیدن دوره‌ها و دسته‌بندی‌های مرتبط، ابتدا مسیر زبان را انتخاب
+          کنید.
+        </p>
+      </header>
+      {languages.length ? (
+        <div className="catalog-language-grid">
+          {languages.map((language) => (
+            <article className="catalog-language-card" key={language.id}>
+              <Link
+                aria-label={`مشاهده دوره‌های زبان ${language.title}`}
+                className="catalog-language-card__link"
+                href={`/courses/language/${language.slug}`}
+              >
+                <span className="catalog-language-card__media">
+                  <Image
+                    alt={`پرچم زبان ${language.title}`}
+                    height={128}
+                    sizes="(max-width: 47.99rem) 38vw, (max-width: 69.99rem) 24vw, 14rem"
+                    src={language.imagePath}
+                    width={128}
+                  />
+                </span>
+                <span className="catalog-language-card__content">
+                  <h2>{language.title}</h2>
+                  <span>
+                    {new Intl.NumberFormat("fa-IR").format(
+                      language._count.courses,
+                    )}{" "}
+                    دوره منتشرشده
+                  </span>
+                </span>
+              </Link>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="catalog-truthful-empty">
+          <h2>هنوز زبان فعالی منتشر نشده است</h2>
+          <p>
+            پس از آماده‌شدن مسیرهای آموزشی، زبان‌ها در این بخش نمایش داده
+            می‌شوند.
+          </p>
+        </div>
+      )}
+    </main>
+  );
+}
 
 function priceLabel(course: CourseResult["items"][number]) {
   if (course.pricingType === "CONTACT") return "شهریه پس از مشاوره";

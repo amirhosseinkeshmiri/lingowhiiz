@@ -470,9 +470,25 @@ model CourseCategory {
   @@map("course_categories")
 }
 
+model CourseLanguage {
+  id        String   @id @default(uuid()) @db.Uuid
+  title     String   @db.VarChar(160)
+  slug      String   @unique @db.VarChar(120)
+  imagePath String   @db.VarChar(240)
+  isActive  Boolean  @default(false)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  courses   Course[]
+
+  @@index([isActive, sortOrder, id], map: "course_languages_active_sort_idx")
+  @@map("course_languages")
+}
+
 model Course {
   id                              String                           @id @default(uuid()) @db.Uuid
   categoryId                      String                           @db.Uuid
+  languageId                      String?                          @db.Uuid
   title                           String                           @db.VarChar(180)
   slug                            String                           @unique @db.VarChar(140)
   shortDescription                String?                          @db.VarChar(420)
@@ -507,6 +523,7 @@ model Course {
   createdAt                       DateTime                         @default(now()) @db.Timestamptz(3)
   updatedAt                       DateTime                         @updatedAt @db.Timestamptz(3)
   category                        CourseCategory                   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  courseLanguage                  CourseLanguage?                  @relation(fields: [languageId], references: [id], onDelete: Restrict)
   coverMedia                      MediaAsset?                      @relation("CourseCover", fields: [coverMediaId], references: [id], onDelete: Restrict)
   modes                           CourseModeAssignment[]
   schedules                       CourseSchedule[]
@@ -526,6 +543,8 @@ model Course {
 
   @@index([status, publishedAt], map: "courses_status_published_at_idx")
   @@index([categoryId, status, publishedAt], map: "courses_category_status_published_at_idx")
+  @@index([languageId, status, publishedAt], map: "courses_language_status_published_at_idx")
+  @@index([languageId, categoryId, status], map: "courses_language_category_status_idx")
   @@index([featured, status, publishedAt], map: "courses_featured_status_published_at_idx")
   @@index([coverMediaId], map: "courses_cover_media_id_idx")
   @@map("courses")

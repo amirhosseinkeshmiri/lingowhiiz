@@ -78,6 +78,10 @@ const requiredMoneyText = z.preprocess(
 
 export const simplifiedCourseInputSchema = z.object({
   title: z.string().trim().min(2).max(180),
+  languageId: z
+    .string()
+    .min(1, "لطفاً زبان دوره را انتخاب کنید.")
+    .uuid("لطفاً یک زبان معتبر انتخاب کنید."),
   categoryId: z
     .string()
     .min(1, "لطفاً دسته‌بندی دوره را انتخاب کنید.")

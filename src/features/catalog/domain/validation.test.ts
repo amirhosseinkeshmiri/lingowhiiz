@@ -58,6 +58,7 @@ describe("catalog validation", () => {
   it("validates the simplified category and Rial price", () => {
     const base = {
       title: "دوره ساده",
+      languageId: "33333333-3333-4333-8333-333333333333",
       categoryId: "22222222-2222-4222-8222-222222222222",
       coverMediaId: "11111111-1111-4111-8111-111111111111",
       descriptionDocument: JSON.stringify({
@@ -75,6 +76,7 @@ describe("catalog validation", () => {
       priceRial: "۱۲٬۰۰۰٬۰۰۰",
     };
     expect(simplifiedCourseInputSchema.parse(base)).toMatchObject({
+      languageId: "33333333-3333-4333-8333-333333333333",
       categoryId: "22222222-2222-4222-8222-222222222222",
       priceRial: "12000000",
     });
@@ -87,6 +89,15 @@ describe("catalog validation", () => {
       expect(
         courseValidationFailure(missingCategory.error).fieldErrors.categoryId,
       ).toBe("یک دسته‌بندی معتبر برای دوره انتخاب کنید.");
+    const missingLanguage = simplifiedCourseInputSchema.safeParse({
+      ...base,
+      languageId: "",
+    });
+    expect(missingLanguage.success).toBe(false);
+    if (!missingLanguage.success)
+      expect(
+        courseValidationFailure(missingLanguage.error).fieldErrors.languageId,
+      ).toBe("یک زبان معتبر برای دوره انتخاب کنید.");
     expect(
       simplifiedCourseInputSchema.safeParse({
         ...base,

@@ -12,12 +12,16 @@ describe("simplified course persistence", () => {
   let coverMediaId: string;
   let firstCategoryId: string;
   let selectedCategoryId: string;
+  let activeLanguageId: string;
+  let alternateLanguageId: string;
+  let inactiveLanguageId: string;
   const courseIds: string[] = [];
 
   const input = (
     overrides: Partial<SimplifiedCourseInput> = {},
   ): SimplifiedCourseInput => ({
     title: "دوره یکپارچه آزمون",
+    languageId: activeLanguageId,
     categoryId: selectedCategoryId,
     coverMediaId,
     descriptionDocument: {
@@ -90,6 +94,42 @@ describe("simplified course persistence", () => {
     ]);
     firstCategoryId = firstCategory.id;
     selectedCategoryId = selectedCategory.id;
+    const [activeLanguage, alternateLanguage, inactiveLanguage] =
+      await Promise.all([
+        prisma.courseLanguage.upsert({
+          where: { slug: "test-course-language-active" },
+          create: {
+            title: "زبان فعال آزمون",
+            slug: "test-course-language-active",
+            imagePath: "/images/langs/english.svg.webp",
+            isActive: true,
+          },
+          update: { isActive: true },
+        }),
+        prisma.courseLanguage.upsert({
+          where: { slug: "test-course-language-alternate" },
+          create: {
+            title: "زبان جایگزین آزمون",
+            slug: "test-course-language-alternate",
+            imagePath: "/images/langs/deutch.svg.webp",
+            isActive: true,
+          },
+          update: { isActive: true },
+        }),
+        prisma.courseLanguage.upsert({
+          where: { slug: "test-course-language-inactive" },
+          create: {
+            title: "زبان غیرفعال آزمون",
+            slug: "test-course-language-inactive",
+            imagePath: "/images/langs/french.svg.webp",
+            isActive: false,
+          },
+          update: { isActive: false },
+        }),
+      ]);
+    activeLanguageId = activeLanguage.id;
+    alternateLanguageId = alternateLanguage.id;
+    inactiveLanguageId = inactiveLanguage.id;
     const media = await prisma.mediaAsset.upsert({
       where: { storageKey: "test-simplified-course-cover.png" },
       create: {
@@ -121,6 +161,13 @@ describe("simplified course persistence", () => {
     await prisma.courseCategory.deleteMany({
       where: { id: { in: [firstCategoryId, selectedCategoryId] } },
     });
+    await prisma.courseLanguage.deleteMany({
+      where: {
+        id: {
+          in: [activeLanguageId, alternateLanguageId, inactiveLanguageId],
+        },
+      },
+    });
     await prisma.user.deleteMany({ where: { phoneNumber: "+989000009999" } });
     await prisma.$disconnect();
   });
@@ -135,12 +182,70 @@ describe("simplified course persistence", () => {
     courseIds.push(saved.course.id);
     expect(saved.course).toMatchObject({
       status: "PUBLISHED",
+      languageId: activeLanguageId,
       categoryId: selectedCategoryId,
       coverMediaId,
       priceRial: 12000000n,
     });
     expect(saved.course.descriptionDocument).toMatchObject({ version: 1 });
     expect(saved.course.categoryId).not.toBe(firstCategoryId);
+  });
+
+  it("requires an active language and preserves or changes it explicitly", async () => {
+    const created = await persistCourse(prisma, {
+      intent: "save",
+      input: input({ title: "دوره ویرایش زبان" }),
+      actorUserId,
+      requestId: "test-course-simplified-language-create",
+    });
+    courseIds.push(created.course.id);
+    expect(created.course.languageId).toBe(activeLanguageId);
+
+    const unchanged = await persistCourse(prisma, {
+      id: created.course.id,
+      expectedUpdatedAt: created.course.updatedAt.toISOString(),
+      intent: "save",
+      input: input({ title: "دوره زبان بدون تغییر" }),
+      actorUserId,
+      requestId: "test-course-simplified-language-unchanged",
+    });
+    expect(unchanged.course.languageId).toBe(activeLanguageId);
+
+    const changed = await persistCourse(prisma, {
+      id: created.course.id,
+      expectedUpdatedAt: unchanged.course.updatedAt.toISOString(),
+      intent: "save",
+      input: input({
+        title: "دوره زبان تغییرکرده",
+        languageId: alternateLanguageId,
+      }),
+      actorUserId,
+      requestId: "test-course-simplified-language-changed",
+    });
+    expect(changed.course.languageId).toBe(alternateLanguageId);
+
+    await expect(
+      persistCourse(prisma, {
+        intent: "save",
+        input: input({
+          languageId: "77777777-7777-4777-8777-777777777777",
+        }),
+        actorUserId,
+        requestId: "test-course-simplified-language-missing",
+      }),
+    ).rejects.toMatchObject({
+      fieldErrors: { languageId: expect.stringContaining("معتبر") },
+    });
+    await expect(
+      persistCourse(prisma, {
+        intent: "save",
+        input: input({ languageId: inactiveLanguageId }),
+        actorUserId,
+        requestId: "test-course-simplified-language-inactive",
+      }),
+    ).rejects.toMatchObject({
+      fieldErrors: { languageId: expect.stringContaining("قابل استفاده") },
+    });
   });
 
   it("keeps and explicitly changes an existing category", async () => {

@@ -15,6 +15,10 @@ const getCachedSitemapRecords = cachePublicData(
         where: { status: "PUBLISHED" },
         select: { slug: true, updatedAt: true },
       }),
+      getPrisma().courseLanguage.findMany({
+        where: { isActive: true },
+        select: { slug: true, updatedAt: true },
+      }),
       getPublishedBlogSitemapRecords(),
     ]),
   "public-sitemap-records",
@@ -23,7 +27,8 @@ export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const { appUrl: base, publicBranchesEnabled } = getPublicEnvironment();
-  const [courses, instructors, blogPosts] = await getCachedSitemapRecords();
+  const [courses, instructors, languages, blogPosts] =
+    await getCachedSitemapRecords();
   const staticPaths = [
     "",
     "/about",
@@ -46,6 +51,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })),
     ...courses.map((item) => ({
       url: new URL(`/courses/${item.slug}`, base).href,
+      lastModified: item.updatedAt,
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
+    })),
+    ...languages.map((item) => ({
+      url: new URL(`/courses/language/${item.slug}`, base).href,
       lastModified: item.updatedAt,
       changeFrequency: "weekly" as const,
       priority: 0.8,

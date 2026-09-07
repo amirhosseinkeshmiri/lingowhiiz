@@ -102,6 +102,7 @@ export default async function AdminCoursesPage({
                 </span>
                 <h2>{course.title}</h2>
                 <p>
+                  {course.courseLanguage?.title ?? "زبان تعیین نشده"} ·{" "}
                   {course.category.title} ·{" "}
                   {course.modes.map(({ mode }) => mode).join("، ") ||
                     "بدون شیوه"}

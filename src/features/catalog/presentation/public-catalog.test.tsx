@@ -17,7 +17,37 @@ vi.mock("next/image", () => ({
   ),
 }));
 
-import { PublicCourseCatalog, PublicInstructorCatalog } from "./public-catalog";
+import {
+  PublicCourseCatalog,
+  PublicInstructorCatalog,
+  PublicLanguageCatalog,
+} from "./public-catalog";
+
+describe("PublicLanguageCatalog", () => {
+  it("renders a full-card route and real published-course count", () => {
+    render(
+      <PublicLanguageCatalog
+        languages={[
+          {
+            id: "language-1",
+            title: "آلمانی",
+            slug: "german",
+            imagePath: "/images/langs/deutch.svg.webp",
+            _count: { courses: 3 },
+          },
+        ]}
+      />,
+    );
+    const card = screen.getByRole("article");
+    const links = within(card).getAllByRole("link");
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute("href", "/courses/language/german");
+    expect(
+      screen.getByRole("img", { name: "پرچم زبان آلمانی" }),
+    ).toHaveAttribute("src", "/images/langs/deutch.svg.webp");
+    expect(screen.getByText("۳ دوره منتشرشده")).toBeVisible();
+  });
+});
 
 describe("PublicCourseCatalog", () => {
   it("uses one full-card link with the title and concise summary", () => {

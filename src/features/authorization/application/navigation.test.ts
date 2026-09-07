@@ -44,6 +44,11 @@ describe("admin navigation", () => {
       ),
     ).toEqual(["/admin/placement-attempts"]);
   });
+  it("shows category and language management to course editors", () => {
+    expect(
+      filterAdminNavigation(new Set(["courses.edit"])).map(({ href }) => href),
+    ).toEqual(["/admin/course-categories", "/admin/course-languages"]);
+  });
   it("requires explicit Reward Wheel access", () => {
     expect(
       filterAdminNavigation(new Set(["reward_wheels.view"])).map(

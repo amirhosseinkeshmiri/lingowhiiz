@@ -105,11 +105,13 @@ export async function persistCourse(
             select: {
               id: true,
               slug: true,
+              languageId: true,
               categoryId: true,
               status: true,
               publishedAt: true,
               archivedAt: true,
               updatedAt: true,
+              courseLanguage: { select: { slug: true } },
             },
           })
         : null;
@@ -141,9 +143,21 @@ export async function persistCourse(
         throw new CourseFieldError({
           categoryId: "دسته‌بندی انتخاب‌شده معتبر یا قابل استفاده نیست.",
         });
+      const language = await tx.courseLanguage.findUnique({
+        where: { id: command.input.languageId },
+        select: { id: true, slug: true, isActive: true },
+      });
+      if (
+        !language ||
+        (!language.isActive && language.id !== current?.languageId)
+      )
+        throw new CourseFieldError({
+          languageId: "زبان انتخاب‌شده معتبر یا قابل استفاده نیست.",
+        });
       const now = new Date();
       const description = plainDescription(command.input.descriptionDocument);
       const data = {
+        languageId: language.id,
         categoryId: category.id,
         title: command.input.title,
         slug:
@@ -175,6 +189,7 @@ export async function persistCourse(
           metadata: {
             fields: [
               "title",
+              "languageId",
               "categoryId",
               "coverMediaId",
               "descriptionDocument",
@@ -187,6 +202,8 @@ export async function persistCourse(
       return {
         course,
         previousSlug: current?.slug,
+        previousLanguageSlug: current?.courseLanguage?.slug,
+        languageSlug: language.slug,
         status: targetStatus,
       };
     },

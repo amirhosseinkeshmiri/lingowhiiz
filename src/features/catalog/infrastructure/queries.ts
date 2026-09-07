@@ -47,6 +47,7 @@ export async function getAdminCourses(filters: CourseFilters) {
         status: true,
         featured: true,
         updatedAt: true,
+        courseLanguage: { select: { title: true } },
         category: { select: { title: true } },
         modes: { select: { mode: true } },
         _count: { select: { instructors: true, schedules: true } },
@@ -63,7 +64,16 @@ export async function getAdminCourses(filters: CourseFilters) {
 }
 
 export async function getCourseEditorOptions(courseId?: string) {
-  const [categories, media] = await Promise.all([
+  const [languages, categories, media] = await Promise.all([
+    getPrisma().courseLanguage.findMany({
+      where: courseId
+        ? {
+            OR: [{ isActive: true }, { courses: { some: { id: courseId } } }],
+          }
+        : { isActive: true },
+      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+      select: { id: true, title: true, slug: true, isActive: true },
+    }),
     getPrisma().courseCategory.findMany({
       where: courseId
         ? {
@@ -99,7 +109,7 @@ export async function getCourseEditorOptions(courseId?: string) {
       },
     }),
   ]);
-  return { categories, media };
+  return { languages, categories, media };
 }
 
 export async function getCourseForEdit(id: string) {
@@ -116,8 +126,12 @@ export type PublicCourseFilters = {
   level: string;
   sort: "newest" | "title";
 };
-export async function getPublicCourses(filters: PublicCourseFilters) {
+async function queryPublicCourses(
+  filters: PublicCourseFilters,
+  scope: Prisma.CourseWhereInput = {},
+) {
   const where: Prisma.CourseWhereInput = {
+    ...scope,
     status: "PUBLISHED",
     ...(filters.q
       ? {
@@ -171,13 +185,17 @@ export async function getPublicCourses(filters: PublicCourseFilters) {
     getPrisma().courseCategory.findMany({
       where: {
         status: "PUBLISHED",
-        courses: { some: { status: "PUBLISHED" } },
+        courses: { some: { ...scope, status: "PUBLISHED" } },
       },
       orderBy: { sortOrder: "asc" },
       select: { title: true, slug: true },
     }),
     getPrisma().course.findMany({
-      where: { status: "PUBLISHED", level: { not: null } },
+      where: {
+        ...scope,
+        status: "PUBLISHED",
+        level: { not: null },
+      },
       distinct: ["level"],
       select: { level: true },
       take: 50,
@@ -207,6 +225,40 @@ export async function getPublicCourses(filters: PublicCourseFilters) {
   };
 }
 
+export function getPublicCourses(filters: PublicCourseFilters) {
+  return queryPublicCourses(filters);
+}
+
+export function listPublicCourseLanguages() {
+  return getPrisma().courseLanguage.findMany({
+    where: { isActive: true },
+    orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+    select: {
+      id: true,
+      title: true,
+      slug: true,
+      imagePath: true,
+      _count: {
+        select: { courses: { where: { status: "PUBLISHED" } } },
+      },
+    },
+  });
+}
+
+export function getPublicCourseLanguage(slug: string) {
+  return getPrisma().courseLanguage.findFirst({
+    where: { slug, isActive: true },
+    select: { id: true, title: true, slug: true, imagePath: true },
+  });
+}
+
+export function listPublishedCoursesByLanguage(
+  languageId: string,
+  filters: PublicCourseFilters,
+) {
+  return queryPublicCourses(filters, { languageId });
+}
+
 export function getPublishedCourseCategories(limit = 6) {
   return getPrisma().courseCategory.findMany({
     where: {
@@ -219,27 +271,14 @@ export function getPublishedCourseCategories(limit = 6) {
   });
 }
 
-export async function getPublishedCourseLanguages(limit = 12) {
-  const languages = await getPrisma().course.groupBy({
-    by: ["language"],
-    where: { status: "PUBLISHED", language: { not: null } },
-    orderBy: { language: "asc" },
-    _count: { _all: true },
-    take: Math.min(Math.max(limit, 1), 24),
-  });
-
-  return languages.flatMap((language) =>
-    language.language
-      ? [{ name: language.language, courseCount: language._count._all }]
-      : [],
-  );
-}
-
 export async function getPublishedCourse(slug: string) {
   return getPrisma().course.findFirst({
     where: { slug, status: "PUBLISHED" },
     include: {
       category: { select: { title: true, slug: true } },
+      courseLanguage: {
+        select: { title: true, slug: true, isActive: true },
+      },
       modes: true,
       coverMedia: true,
       galleryItems: { orderBy: { sortOrder: "asc" }, include: { media: true } },

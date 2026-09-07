@@ -7,6 +7,7 @@ export type AdminNavigationItem = {
     | "/admin"
     | "/admin/users"
     | "/admin/courses"
+    | "/admin/course-languages"
     | "/admin/course-categories"
     | "/admin/instructors"
     | "/admin/branches"
@@ -37,6 +38,11 @@ export const adminNavigation = [
   {
     label: "دسته‌بندی دوره‌ها",
     href: "/admin/course-categories",
+    requiredPermissions: ["courses.edit"],
+  },
+  {
+    label: "زبان‌های دوره",
+    href: "/admin/course-languages",
     requiredPermissions: ["courses.edit"],
   },
   {

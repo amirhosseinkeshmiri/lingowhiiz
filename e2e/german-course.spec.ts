@@ -9,7 +9,7 @@ const tokenHash = (token: string) =>
     .update(token)
     .digest("hex");
 
-test("authors a simplified German course and preserves its category", async ({
+test("authors a simplified German course with separate language and category", async ({
   context,
   page,
 }, testInfo) => {
@@ -26,7 +26,10 @@ test("authors a simplified German course and preserves its category", async ({
   const preserveDevelopmentCourse =
     process.env.PRESERVE_DEVELOPMENT_GERMAN_COURSE === "true";
   const categoryKey = preserveDevelopmentCourse
-    ? "german-language"
+    ? "adults"
+    : `adults-e2e-${suffix}`;
+  const languageSlug = preserveDevelopmentCourse
+    ? "german"
     : `german-e2e-${suffix}`;
   const phoneNumber = `+989${randomBytes(4)
     .readUInt32BE(0)
@@ -40,14 +43,25 @@ test("authors a simplified German course and preserves its category", async ({
   let category = await prisma.courseCategory.findUnique({
     where: { key: categoryKey },
   });
+  let language = await prisma.courseLanguage.findUnique({
+    where: { slug: languageSlug },
+  });
   if (!preserveDevelopmentCourse) {
     category = await prisma.courseCategory.create({
       data: {
         key: categoryKey,
-        title: "زبان آلمانی آزمون",
+        title: "بزرگسالان آزمون",
         slug: categoryKey,
         status: "PUBLISHED",
         publishedAt: new Date(),
+      },
+    });
+    language = await prisma.courseLanguage.create({
+      data: {
+        title: "آلمانی آزمون",
+        slug: languageSlug,
+        imagePath: "/images/langs/deutch.svg.webp",
+        isActive: true,
       },
     });
   }
@@ -106,10 +120,8 @@ test("authors a simplified German course and preserves its category", async ({
       await page.goto("/admin/course-categories");
       const createCategory = page.locator(".catalog-category-form").first();
       await createCategory.locator('input[name="key"]').fill(categoryKey);
-      await createCategory.locator('input[name="title"]').fill("زبان آلمانی");
-      await createCategory
-        .locator('input[name="slug"]')
-        .fill("german-language");
+      await createCategory.locator('input[name="title"]').fill("بزرگسالان");
+      await createCategory.locator('input[name="slug"]').fill("adults");
       await createCategory
         .locator('textarea[name="shortDescription"]')
         .fill("دوره‌های زبان آلمانی از سطح پایه تا پیشرفته.");
@@ -122,12 +134,30 @@ test("authors a simplified German course and preserves its category", async ({
         where: { key: categoryKey },
       });
     }
+    if (!language) {
+      await page.goto("/admin/course-languages");
+      const createLanguage = page.locator(".catalog-category-form").first();
+      await createLanguage.locator('input[name="title"]').fill("آلمانی");
+      await createLanguage.locator('input[name="slug"]').fill(languageSlug);
+      await createLanguage
+        .locator('select[name="imagePath"]')
+        .selectOption("/images/langs/deutch.svg.webp");
+      await createLanguage
+        .locator('select[name="status"]')
+        .selectOption("ACTIVE");
+      await createLanguage.getByRole("button", { name: "ساخت زبان" }).click();
+      await expect(page.getByText("زبان دوره ذخیره شد.")).toBeVisible();
+      language = await prisma.courseLanguage.findUniqueOrThrow({
+        where: { slug: languageSlug },
+      });
+    }
 
     const title = `دوره زبان آلمانی A1 با کتاب Starten wir! ${suffix}`;
     const description =
       "شروع یادگیری زبان آلمانی از پایه با تمرکز بر مکالمات روزمره، واژگان کاربردی، تلفظ و ساختارهای اصلی سطح A1.";
     await page.goto("/admin/courses/new");
     await page.locator('input[name="title"]').fill(title);
+    await page.locator('select[name="languageId"]').selectOption(language.id);
     await page.locator('select[name="categoryId"]').selectOption(category.id);
     await page.locator('select[name="coverMediaId"]').selectOption(media.id);
     await page.getByLabel("متن بند", { exact: false }).fill(description);
@@ -139,8 +169,12 @@ test("authors a simplified German course and preserves its category", async ({
       where: { title },
     });
     courseId = savedDraft.id;
+    expect(savedDraft.languageId).toBe(language.id);
     expect(savedDraft.categoryId).toBe(category.id);
     await page.reload();
+    await expect(page.locator('select[name="languageId"]')).toHaveValue(
+      language.id,
+    );
     await expect(page.locator('select[name="categoryId"]')).toHaveValue(
       category.id,
     );
@@ -155,6 +189,7 @@ test("authors a simplified German course and preserves its category", async ({
     });
     expect(published).toMatchObject({
       status: "PUBLISHED",
+      languageId: language.id,
       categoryId: category.id,
       coverMediaId: media.id,
       priceRial: 69_000_000n,
@@ -163,6 +198,8 @@ test("authors a simplified German course and preserves its category", async ({
     await page.goto(`/courses/${published.slug}`);
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
     await expect(page.getByText(description)).toBeVisible();
+    await page.goto(`/courses/language/${language.slug}`);
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
     expect(
       await page.evaluate(
         () =>
@@ -178,6 +215,8 @@ test("authors a simplified German course and preserves its category", async ({
         await prisma.mediaAsset.delete({ where: { id: media.id } });
       if (category)
         await prisma.courseCategory.delete({ where: { id: category.id } });
+      if (language)
+        await prisma.courseLanguage.delete({ where: { id: language.id } });
     }
     await prisma.user.delete({ where: { id: user.id } });
     await prisma.$disconnect();

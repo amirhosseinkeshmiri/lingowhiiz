@@ -5,6 +5,7 @@ import { ValidationError } from "@/server/errors/app-error";
 const messages: Record<string, string> = {
   title: "عنوان دوره باید بین ۲ تا ۱۸۰ نویسه باشد.",
   slug: "نامک باید بین ۲ تا ۱۴۰ نویسه و فقط شامل حروف کوچک انگلیسی، عدد و خط تیره باشد.",
+  languageId: "یک زبان معتبر برای دوره انتخاب کنید.",
   categoryId: "یک دسته‌بندی معتبر برای دوره انتخاب کنید.",
   shortDescription: "توضیح کوتاه باید حداکثر ۴۲۰ نویسه باشد.",
   fullDescription: "توضیح کامل باید حداکثر ۱۰٬۰۰۰ نویسه باشد.",

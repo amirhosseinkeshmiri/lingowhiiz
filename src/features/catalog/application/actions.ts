@@ -88,6 +88,7 @@ function auditData(
 function parseCourseForm(form: FormData) {
   return simplifiedCourseInputSchema.parse({
     title: form.get("title"),
+    languageId: String(form.get("languageId") ?? ""),
     categoryId: String(form.get("categoryId") ?? ""),
     coverMediaId: String(form.get("coverMediaId") ?? ""),
     descriptionDocument: form.get("descriptionDocument"),
@@ -143,7 +144,7 @@ function courseActionFailure(
     error.code === "P2003"
   )
     return initialFailure(
-      "یکی از دسته‌بندی‌ها، مدرس‌ها، شعبه‌ها یا رسانه‌های انتخاب‌شده دیگر در دسترس نیست. صفحه را تازه‌سازی و دوباره بررسی کنید.",
+      "یکی از زبان‌ها، دسته‌بندی‌ها، مدرس‌ها، شعبه‌ها یا رسانه‌های انتخاب‌شده دیگر در دسترس نیست. صفحه را تازه‌سازی و دوباره بررسی کنید.",
     );
   if (
     error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -209,6 +210,12 @@ export async function saveCourseAction(
     revalidatePath("/in-person-courses");
     revalidatePath("/admin/courses");
     revalidatePath(`/courses/${saved.course.slug}`);
+    revalidatePath(`/courses/language/${saved.languageSlug}`);
+    if (
+      saved.previousLanguageSlug &&
+      saved.previousLanguageSlug !== saved.languageSlug
+    )
+      revalidatePath(`/courses/language/${saved.previousLanguageSlug}`);
     if (saved.previousSlug && saved.previousSlug !== saved.course.slug)
       revalidatePath(`/courses/${saved.previousSlug}`);
     const message = courseSuccessMessage(intent, saved.status, !courseId);
