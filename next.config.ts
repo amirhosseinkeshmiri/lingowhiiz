@@ -107,6 +107,9 @@ const nextConfig: NextConfig = {
     tsconfigPath: "tsconfig.build.json",
   },
   experimental: {
+    // Runflare exposes many host CPUs to a memory-limited build container.
+    // Bound Next's page-data worker pool so aggregate child-process memory stays predictable.
+    cpus: 4,
     serverActions: {
       allowedOrigins: configuredServerActionOrigins(),
       bodySizeLimit: mediaServerActionBodySizeLimit(
