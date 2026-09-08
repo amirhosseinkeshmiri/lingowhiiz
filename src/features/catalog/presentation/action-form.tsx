@@ -37,6 +37,7 @@ function restoreTextFields(
 export function ActionForm({
   action,
   className = "catalog-editor",
+  confirmMessage,
   children,
 }: {
   action: (
@@ -44,6 +45,7 @@ export function ActionForm({
     form: FormData,
   ) => Promise<CatalogActionState>;
   className?: string;
+  confirmMessage?: string;
   children: React.ReactNode;
 }) {
   const guardedAction = useCallback(
@@ -77,6 +79,10 @@ export function ActionForm({
       action={formAction}
       ref={formRef}
       onSubmit={(event) => {
+        if (confirmMessage && !window.confirm(confirmMessage)) {
+          event.preventDefault();
+          return;
+        }
         lastSubmission.current = captureTextFields(event.currentTarget);
       }}
       className={className}

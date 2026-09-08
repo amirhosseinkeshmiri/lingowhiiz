@@ -1,4 +1,4 @@
-import { createHmac, randomBytes } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
@@ -295,7 +295,7 @@ test("course admin requires, preserves, and changes the selected category", asyn
   }
 });
 
-test("admin media shows the aligned limit and disabled-provider state before data entry", async ({
+test("admin media library is responsive, searchable, and reference-aware", async ({
   context,
   page,
 }, testInfo) => {
@@ -305,24 +305,108 @@ test("admin media shows the aligned limit and disabled-provider state before dat
     "administrator",
     "8",
   );
+  const suffix = projectDigits[testInfo.project.name] ?? "210";
+  const searchPrefix = `e2e-media-${suffix}`;
+  const unusedStorageKey = `${randomUUID()}.png`;
+  const unused = await fixture.prisma.mediaAsset.create({
+    data: {
+      storageProvider: "test",
+      storageKey: unusedStorageKey,
+      publicUrl: `/media/${unusedStorageKey}`,
+      fileName: `${searchPrefix}-unused.png`,
+      mimeType: "image/png",
+      fileSize: 4_096,
+      width: 320,
+      height: 240,
+      altText: `تصویر بدون استفاده ${suffix}`,
+      status: "READY",
+    },
+  });
+  const usedStorageKey = `${randomUUID()}.webp`;
+  const used = await fixture.prisma.mediaAsset.create({
+    data: {
+      storageProvider: "test",
+      storageKey: usedStorageKey,
+      publicUrl: `/media/${usedStorageKey}`,
+      fileName: `${searchPrefix}-used.webp`,
+      mimeType: "image/webp",
+      fileSize: 8_192,
+      width: 400,
+      height: 400,
+      altText: `تصویر مدرس ${suffix}`,
+      status: "READY",
+    },
+  });
+  const instructor = await fixture.prisma.instructor.create({
+    data: {
+      displayName: `مدرس رسانه ${suffix}`,
+      slug: `media-instructor-${suffix}`,
+      status: "DRAFT",
+      profileMediaId: used.id,
+    },
+  });
   try {
-    await page.goto("/admin/media");
+    await page.goto(`/admin/media?q=${searchPrefix}`);
+    await expect(page.getByRole("heading", { name: "رسانه‌ها" })).toBeVisible();
+    await expect(page.getByText("فایل‌های ثبت‌شده")).toBeVisible();
+    await expect(page.getByLabel("جستجو")).toBeVisible();
+    await expect(page.getByLabel("نوع فایل")).toBeVisible();
+    await expect(page.getByLabel("وضعیت")).toBeVisible();
+    await expect(page.getByLabel("استفاده")).toBeVisible();
+    await expect(page.getByLabel("مرتب‌سازی")).toBeVisible();
+    await expect(page.locator('input[name="files"]')).toHaveAttribute(
+      "multiple",
+      "",
+    );
     await expect(
-      page.getByText("ذخیره‌سازی رسانه در سرور پیکربندی نشده است.", {
+      page.getByText("حداکثر مجموع حجم هر بار ۲۰ مگابایت"),
+    ).toBeVisible();
+    await expect(page.locator(".media-card")).toHaveCount(2);
+    await expect(page.getByText("بدون استفاده").first()).toBeVisible();
+
+    await page.getByRole("link", { name: "فهرست" }).click();
+    await expect(page.locator("table.media-list")).toBeVisible();
+    await expect(
+      page.getByRole("cell", { name: unused.fileName }),
+    ).toBeVisible();
+
+    await page.getByRole("link", { name: unused.fileName }).click();
+    const unusedDialog = page.getByRole("dialog", {
+      name: `جزئیات ${unused.fileName}`,
+    });
+    await expect(unusedDialog).toBeVisible();
+    await expect(
+      unusedDialog.getByText("فایل روی فضای ذخیره‌سازی پیدا نشد", {
         exact: false,
       }),
     ).toBeVisible();
-    await expect(page.locator('input[name="file"]')).toBeDisabled();
     await expect(
-      page.getByRole("button", { name: "بارگذاری امن" }),
+      unusedDialog.getByText("این فایل در حال حاضر استفاده نشده است."),
+    ).toBeVisible();
+    await expect(
+      unusedDialog.getByRole("button", { name: "کپی لینک" }),
+    ).toBeVisible();
+    await expect(
+      unusedDialog.getByRole("link", { name: "دانلود" }),
+    ).toHaveAttribute("href", `/admin/media/${unused.id}/download`);
+    await unusedDialog.getByRole("link", { name: "بستن" }).click();
+
+    await page.getByLabel("جستجو").fill(used.fileName);
+    await page.getByRole("button", { name: "اعمال فیلتر" }).click();
+    await expect(page.getByRole("link", { name: used.fileName })).toBeVisible();
+    await expect(page.getByRole("link", { name: unused.fileName })).toHaveCount(
+      0,
+    );
+    await page.getByRole("link", { name: used.fileName }).click();
+    const usedDialog = page.getByRole("dialog", {
+      name: `جزئیات ${used.fileName}`,
+    });
+    await expect(usedDialog.getByText("تصویر مدرس")).toBeVisible();
+    await expect(usedDialog.getByText(instructor.displayName)).toBeVisible();
+    await expect(
+      usedDialog.getByRole("button", { name: "حذف فایل" }),
     ).toBeDisabled();
-    await expect(page.getByText("حداکثر حجم: ۲۰ مگابایت.")).toBeVisible();
-    await expect(
-      page.getByText("JPG، PNG یا WebP", { exact: false }),
-    ).toBeVisible();
-    await expect(
-      page.getByText("۳۲ تا ۸۰۰۰ پیکسل", { exact: false }),
-    ).toBeVisible();
+
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     expect(
       await page.evaluate(
@@ -332,6 +416,10 @@ test("admin media shows the aligned limit and disabled-provider state before dat
       ),
     ).toBe(false);
   } finally {
+    await fixture.prisma.instructor.delete({ where: { id: instructor.id } });
+    await fixture.prisma.mediaAsset.deleteMany({
+      where: { id: { in: [unused.id, used.id] } },
+    });
     await fixture.cleanup();
   }
 });

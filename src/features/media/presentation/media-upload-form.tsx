@@ -1,17 +1,6 @@
 "use client";
 
-import { Checkbox, Input, Textarea } from "@/components/ui";
-import { adminRecoveryKey } from "@/features/admin/domain/recovery-draft";
-import {
-  guidanceText,
-  mediaFieldGuidance,
-} from "@/features/admin/domain/field-guidance";
-import {
-  AdminErrorSummary,
-  AdminRecoveryNotice,
-  AdminSaveStatus,
-  useAdminAuthoringForm,
-} from "@/features/admin/presentation/admin-authoring";
+import { useActionState, useCallback, useRef, useState } from "react";
 
 import { uploadMediaAction } from "../application/actions";
 
@@ -24,103 +13,132 @@ export function MediaUploadForm({
   enabled: boolean;
   maximumMegabytes: string;
 }) {
-  const authoring = useAdminAuthoringForm({
-    action: uploadMediaAction,
-    initialState,
-    draftKey: adminRecoveryKey("media-upload", "new"),
-  });
+  const [files, setFiles] = useState<File[]>([]);
+  const formRef = useRef<HTMLFormElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const upload = useCallback(
+    async (state: typeof initialState, form: FormData) => {
+      const result = await uploadMediaAction(state, form);
+      if (result.ok) {
+        formRef.current?.reset();
+        setFiles([]);
+      }
+      return result;
+    },
+    [],
+  );
+  const [state, action, pending] = useActionState(upload, initialState);
+
+  function adoptFiles(list: FileList | null) {
+    setFiles(Array.from(list ?? []).slice(0, 12));
+  }
+
   return (
-    <form
-      {...authoring.formProps}
-      aria-busy={authoring.pending || undefined}
-      className="catalog-media-upload"
-      noValidate
-    >
-      <h2>بارگذاری تصویر</h2>
-      <p
-        className={enabled ? "catalog-help" : "catalog-message is-error"}
-        role="status"
-      >
-        {enabled
-          ? `سقف ایمن فعلی ${maximumMegabytes} مگابایت است و درخواست انتقال نیز با همین مقدار هم‌تراز شده است.`
-          : "ذخیره‌سازی رسانه در سرور پیکربندی نشده است. لطفاً تنظیمات فضای ذخیره‌سازی را بررسی کنید."}
-      </p>
-      {authoring.recoveryDraft ? (
-        <AdminRecoveryNotice
-          draft={authoring.recoveryDraft}
-          conflictsWithServer={false}
-          onRestore={authoring.restoreRecovery}
-          onDiscard={authoring.discardRecovery}
-        />
-      ) : null}
-      <Input
-        accept="image/jpeg,image/png,image/webp"
-        description={`${guidanceText(mediaFieldGuidance.file)} حداکثر حجم: ${maximumMegabytes} مگابایت.`}
-        disabled={!enabled || authoring.pending}
-        error={authoring.state.fieldErrors?.file}
-        label="فایل JPEG، PNG یا WebP"
-        name="file"
-        required
-        type="file"
-      />
-      <Input
-        description={guidanceText(mediaFieldGuidance.altText)}
-        disabled={!enabled || authoring.pending}
-        error={authoring.state.fieldErrors?.altText}
-        label="متن جایگزین"
-        maxLength={320}
-        name="altText"
-      />
-      <Textarea
-        description={guidanceText(mediaFieldGuidance.caption)}
-        disabled={!enabled || authoring.pending}
-        error={authoring.state.fieldErrors?.caption}
-        label="توضیح تصویر"
-        maxLength={500}
-        name="caption"
-      />
-      <Checkbox
-        description={guidanceText(mediaFieldGuidance.isDecorative)}
-        disabled={!enabled || authoring.pending}
-        label="تصویر صرفاً تزئینی است"
-        name="isDecorative"
-      />
-      {authoring.fileRecoveryNames.length ? (
-        <p className="catalog-incomplete" role="status">
-          فایل انتخاب‌شده ({authoring.fileRecoveryNames.join("، ")}) نیاز به
-          انتخاب مجدد دارد.
+    <section className="media-library-upload" id="media-upload">
+      <div>
+        <p className="admin-eyebrow">افزودن به کتابخانه</p>
+        <h2>بارگذاری فایل</h2>
+        <p>
+          JPEG، PNG یا WebP؛ حداکثر مجموع حجم هر بار {maximumMegabytes} مگابایت
+          و حداکثر ۱۲ تصویر.
         </p>
-      ) : null}
-      {!authoring.state.ok && authoring.state.message ? (
-        <AdminErrorSummary
-          message={authoring.state.message}
-          fieldErrors={authoring.state.fieldErrors}
-          fieldLabels={{
-            file: "فایل تصویر",
-            altText: "متن جایگزین",
-            caption: "توضیح تصویر",
+      </div>
+      <form ref={formRef} action={action} aria-busy={pending || undefined}>
+        <label
+          className={`media-upload-dropzone ${enabled ? "" : "is-disabled"}`}
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => {
+            event.preventDefault();
+            if (!enabled || !inputRef.current) return;
+            const transfer = new DataTransfer();
+            for (const file of Array.from(event.dataTransfer.files).slice(
+              0,
+              12,
+            ))
+              transfer.items.add(file);
+            inputRef.current.files = transfer.files;
+            adoptFiles(transfer.files);
           }}
-          formRef={authoring.formRef}
-        />
-      ) : authoring.state.message ? (
-        <p className="catalog-message is-success" role="status">
-          {authoring.state.message}
-        </p>
-      ) : null}
-      <div className="admin-authoring-inline-status">
-        <AdminSaveStatus status={authoring.saveStatus} />
-        {authoring.storageWarning ? (
-          <p className="catalog-incomplete" role="status">
-            مرورگر نتوانست نسخهٔ بازیابی محلی را نگه دارد.
+        >
+          <strong>فایل‌ها را اینجا رها کنید</strong>
+          <span>یا برای انتخاب از دستگاه کلیک کنید</span>
+          <input
+            ref={inputRef}
+            accept="image/jpeg,image/png,image/webp"
+            disabled={!enabled || pending}
+            multiple
+            name="files"
+            onChange={(event) => adoptFiles(event.currentTarget.files)}
+            required
+            type="file"
+          />
+        </label>
+        {!enabled ? (
+          <p className="catalog-message is-error" role="status">
+            ذخیره‌سازی رسانه در سرور پیکربندی یا در دسترس نیست.
           </p>
         ) : null}
-      </div>
-      <button
-        className="ui-button ui-button--primary ui-button--medium"
-        disabled={!enabled || authoring.pending}
-      >
-        {authoring.pending ? "در حال بارگذاری…" : "بارگذاری امن"}
-      </button>
-    </form>
+        {files.length ? (
+          <div className="media-upload-queue" aria-label="فایل‌های انتخاب‌شده">
+            {files.map((file, index) => (
+              <fieldset key={`${file.name}-${file.size}-${index}`}>
+                <legend>
+                  {file.name} · {Math.ceil(file.size / 1_000)} کیلوبایت
+                </legend>
+                <label>
+                  متن جایگزین
+                  <input
+                    className="ui-input"
+                    disabled={pending}
+                    maxLength={320}
+                    name={`altText:${index}`}
+                  />
+                </label>
+                <label>
+                  توضیح
+                  <textarea
+                    className="ui-textarea"
+                    disabled={pending}
+                    maxLength={500}
+                    name={`caption:${index}`}
+                  />
+                </label>
+                <label className="ui-choice">
+                  <input
+                    disabled={pending}
+                    name={`isDecorative:${index}`}
+                    type="checkbox"
+                  />
+                  <span>
+                    <strong>تصویر صرفاً تزئینی است</strong>
+                  </span>
+                </label>
+                <span className="media-upload-file-status">
+                  {pending ? "در حال بارگذاری…" : "آماده بارگذاری"}
+                </span>
+              </fieldset>
+            ))}
+          </div>
+        ) : null}
+        {state.message ? (
+          <p
+            className={`catalog-message ${state.ok ? "is-success" : "is-error"}`}
+            role={state.ok ? "status" : "alert"}
+          >
+            {state.message}
+          </p>
+        ) : null}
+        <button
+          className="ui-button ui-button--primary ui-button--medium"
+          disabled={!enabled || pending || files.length === 0}
+        >
+          {pending
+            ? "در حال بارگذاری…"
+            : files.length > 1
+              ? `بارگذاری ${files.length} تصویر`
+              : "بارگذاری تصویر"}
+        </button>
+      </form>
+    </section>
   );
 }

@@ -30,7 +30,8 @@ function imageFile(bytes: Uint8Array, type: string, name: string) {
 
 describe("media policy", () => {
   it("sanitizes filenames without retaining paths", () => {
-    expect(sanitizeMediaFileName("../../unsafe name.png")).toBe(
+    expect(sanitizeMediaFileName("../../نام تصویر.png")).toBe("نام تصویر.png");
+    expect(sanitizeMediaFileName("..\\..\\unsafe\r\nname.png")).toBe(
       "unsafe-name.png",
     );
   });
@@ -46,6 +47,19 @@ describe("media policy", () => {
     await expect(
       validateImageFile(pngFile("image/png", 2_000), 1_000),
     ).rejects.toThrow();
+    await expect(
+      validateImageFile(
+        imageFile(
+          new Uint8Array([
+            0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            32, 0, 0, 0, 32,
+          ]),
+          "image/png",
+          "photo.jpg",
+        ),
+        1_000,
+      ),
+    ).rejects.toThrow("پسوند فایل");
   });
   it("accepts decodable JPEG and WebP signatures", async () => {
     const jpeg = new Uint8Array(12);

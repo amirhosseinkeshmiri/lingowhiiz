@@ -20,12 +20,13 @@ export type ValidatedImage = {
 };
 
 export function sanitizeMediaFileName(value: string) {
-  const normalized = value
-    .normalize("NFKC")
-    .replace(/[^a-zA-Z0-9._-]+/g, "-")
+  const normalized = (
+    value.normalize("NFKC").replace(/\\/g, "/").split("/").at(-1) ?? ""
+  )
+    .replace(/[\u0000-\u001f\u007f<>:"|?*]/g, "-")
     .replace(/-{2,}/g, "-")
-    .replace(/^[-.]+|[-.]+$/g, "")
-    .slice(0, 180);
+    .replace(/^[.\s-]+|[.\s-]+$/g, "")
+    .slice(0, 240);
   return normalized || "image";
 }
 
@@ -108,6 +109,12 @@ export async function validateImageFile(file: File, maxBytes: number) {
     throw new ValidationError(
       "محتوای واقعی فایل با نوع اعلام‌شده سازگار نیست.",
     );
+  const fileName = sanitizeMediaFileName(file.name);
+  const declaredExtension = fileName.split(".").at(-1)?.toLowerCase();
+  const matchingExtensions =
+    inspected.extension === "jpg" ? ["jpg", "jpeg"] : [inspected.extension];
+  if (!declaredExtension || !matchingExtensions.includes(declaredExtension))
+    throw new ValidationError("پسوند فایل با محتوای واقعی تصویر سازگار نیست.");
   if (
     inspected.width < 32 ||
     inspected.height < 32 ||
@@ -117,7 +124,7 @@ export async function validateImageFile(file: File, maxBytes: number) {
     throw new ValidationError("ابعاد تصویر خارج از محدوده مجاز است.");
   return {
     bytes,
-    fileName: sanitizeMediaFileName(file.name),
+    fileName,
     ...inspected,
   } satisfies ValidatedImage;
 }
@@ -136,3 +143,15 @@ export const mediaMetadataSchema = z
         message: "برای تصویر معنادار متن جایگزین لازم است.",
       });
   });
+
+export const mediaEditMetadataSchema = mediaMetadataSchema.and(
+  z.object({
+    fileName: z
+      .string()
+      .trim()
+      .min(1, "نام فایل لازم است.")
+      .max(240)
+      .transform(sanitizeMediaFileName)
+      .refine((value) => value.length > 0, "نام فایل معتبر نیست."),
+  }),
+);

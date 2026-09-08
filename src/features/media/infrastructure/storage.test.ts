@@ -1,4 +1,11 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -69,7 +76,9 @@ describe("local media storage keys", () => {
     temporaryRoots.push(root);
     const ids = [
       "123e4567-e89b-42d3-a456-426614174000",
+      "323e4567-e89b-42d3-a456-426614174000",
       "223e4567-e89b-42d3-a456-426614174000",
+      "423e4567-e89b-42d3-a456-426614174000",
     ];
     const storage = new FileSystemMediaStorage({
       root,
@@ -93,6 +102,18 @@ describe("local media storage keys", () => {
     await expect(
       readFile(storage.resolveLocalPath(stored.storageKey)),
     ).resolves.toEqual(Buffer.from(bytes));
+    const duplicateName = await storage.upload({
+      bytes,
+      mimeType: "image/png",
+      fileName: "../../application.ts.jpg",
+      extension: "png",
+      width: 32,
+      height: 32,
+    });
+    expect(duplicateName.storageKey).toBe(
+      "images/2026/08/223e4567-e89b-42d3-a456-426614174000.png",
+    );
+    expect(duplicateName.storageKey).not.toBe(stored.storageKey);
   });
 
   it("fails safely for an invalid root and maps a full disk", async () => {
@@ -120,6 +141,39 @@ describe("local media storage keys", () => {
       reason: "capacity",
       message: "فضای ذخیره‌سازی رسانه کافی نیست.",
     });
+  });
+
+  it("rejects symlink escapes and never treats public source files as media keys", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "lingowhiiz-media-"));
+    const outside = await mkdtemp(path.join(tmpdir(), "lingowhiiz-outside-"));
+    temporaryRoots.push(root, outside);
+    await mkdir(path.join(root, "images", "2026"), { recursive: true });
+    await symlink(outside, path.join(root, "images", "2026", "08"));
+    const key = "images/2026/08/123e4567-e89b-42d3-a456-426614174000.png";
+    await writeFile(
+      path.join(outside, "123e4567-e89b-42d3-a456-426614174000.png"),
+      "x",
+    );
+    const storage = new FileSystemMediaStorage({ root });
+
+    await expect(storage.resolveReadableLocalPath(key)).rejects.toThrow();
+    await expect(storage.delete(key)).rejects.toThrow();
+    expect(isValidLocalStorageKey("public/images/logo.png")).toBe(false);
+  });
+
+  it("reports only valid stored media keys and ignores temp artifacts", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "lingowhiiz-media-"));
+    temporaryRoots.push(root);
+    const directory = path.join(root, "images", "2026", "08");
+    await mkdir(directory, { recursive: true });
+    const key = "images/2026/08/123e4567-e89b-42d3-a456-426614174000.webp";
+    await writeFile(path.join(root, key), "image");
+    await writeFile(path.join(directory, ".upload.tmp"), "partial");
+    await writeFile(path.join(directory, "notes.txt"), "not media");
+
+    await expect(
+      new FileSystemMediaStorage({ root }).listKeys(),
+    ).resolves.toEqual([key]);
   });
 });
 

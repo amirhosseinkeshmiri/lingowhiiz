@@ -5,8 +5,11 @@ import { Buffer } from "node:buffer";
 import { constants } from "node:fs";
 import {
   access,
+  link,
+  lstat,
   mkdir,
-  rename,
+  readdir,
+  realpath,
   stat,
   unlink,
   writeFile,
@@ -27,6 +30,9 @@ export interface MediaStorage {
   delete(storageKey: string): Promise<void>;
   available(): Promise<boolean>;
   resolveLocalPath?(storageKey: string): string;
+  resolveReadableLocalPath?(storageKey: string): Promise<string>;
+  exists?(storageKey: string): Promise<boolean>;
+  listKeys?(): Promise<string[]>;
 }
 
 export type MediaStorageFailure = "not_configured" | "unavailable" | "capacity";
@@ -106,6 +112,19 @@ export class FileSystemMediaStorage implements MediaStorage {
     await access(this.root, constants.R_OK | constants.W_OK);
   }
 
+  private async ensureRealPathInsideRoot(candidate: string) {
+    const [realRoot, realCandidate] = await Promise.all([
+      realpath(this.root),
+      realpath(candidate),
+    ]);
+    if (
+      realCandidate !== realRoot &&
+      !realCandidate.startsWith(`${realRoot}${path.sep}`)
+    )
+      throw new MediaStorageError("unavailable");
+    return realCandidate;
+  }
+
   async available() {
     try {
       await this.ensureRoot();
@@ -124,11 +143,13 @@ export class FileSystemMediaStorage implements MediaStorage {
     try {
       await this.ensureRoot();
       await mkdir(directory, { recursive: true, mode: 0o700 });
+      await this.ensureRealPathInsideRoot(directory);
       await writeFile(temporaryPath, image.bytes, {
         flag: "wx",
         mode: 0o600,
       });
-      await rename(temporaryPath, finalPath);
+      await link(temporaryPath, finalPath);
+      await unlink(temporaryPath).catch(() => undefined);
       return {
         storageKey,
         publicUrl: `${this.publicBasePath}/${storageKey
@@ -145,7 +166,7 @@ export class FileSystemMediaStorage implements MediaStorage {
 
   async delete(storageKey: string) {
     try {
-      await unlink(this.resolveLocalPath(storageKey));
+      await unlink(await this.resolveReadableLocalPath(storageKey));
     } catch (error) {
       if (
         error &&
@@ -161,6 +182,56 @@ export class FileSystemMediaStorage implements MediaStorage {
 
   resolveLocalPath(storageKey: string) {
     return resolveMediaStoragePath(this.root, storageKey);
+  }
+
+  async resolveReadableLocalPath(storageKey: string) {
+    await this.ensureRoot();
+    const candidate = this.resolveLocalPath(storageKey);
+    const metadata = await lstat(candidate);
+    if (metadata.isSymbolicLink() || !metadata.isFile())
+      throw new MediaStorageError("unavailable");
+    return this.ensureRealPathInsideRoot(candidate);
+  }
+
+  async exists(storageKey: string) {
+    try {
+      await this.resolveReadableLocalPath(storageKey);
+      return true;
+    } catch (error) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "code" in error &&
+        error.code === "ENOENT"
+      )
+        return false;
+      if (error instanceof MediaStorageError) return false;
+      throw mediaStorageErrorFrom(error);
+    }
+  }
+
+  async listKeys() {
+    await this.ensureRoot();
+    const keys: string[] = [];
+    const visit = async (directory: string) => {
+      await this.ensureRealPathInsideRoot(directory);
+      for (const entry of await readdir(directory, { withFileTypes: true })) {
+        if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
+        const entryPath = path.join(directory, entry.name);
+        if (entry.isDirectory()) {
+          await visit(entryPath);
+          continue;
+        }
+        if (!entry.isFile()) continue;
+        const key = path
+          .relative(this.root, entryPath)
+          .split(path.sep)
+          .join("/");
+        if (isValidMediaStorageKey(key)) keys.push(key);
+      }
+    };
+    await visit(this.root);
+    return keys.sort();
   }
 }
 

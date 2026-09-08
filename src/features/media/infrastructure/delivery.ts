@@ -13,7 +13,9 @@ export async function createMediaFileResponse(input: {
   isPublic: boolean;
 }) {
   try {
-    const localPath = input.storage.resolveLocalPath?.(input.storageKey);
+    const localPath = input.storage.resolveReadableLocalPath
+      ? await input.storage.resolveReadableLocalPath(input.storageKey)
+      : input.storage.resolveLocalPath?.(input.storageKey);
     if (!localPath) return null;
     const metadata = await stat(localPath);
     if (!metadata.isFile()) return null;
