@@ -37,19 +37,11 @@ export type CourseDescriptionDocument = z.infer<
   typeof courseDescriptionDocumentSchema
 >;
 
-const COURSE_CARD_SUMMARY_MAX_LENGTH = 160;
-
 function normalizePlainText(value: string) {
   return value
     .replace(/<[^>]*>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-}
-
-function normalizeFallbackText(value: string | null | undefined) {
-  const candidate = value?.trim() ?? "";
-  if (/^[{[]/.test(candidate)) return courseDescriptionPlainText(candidate);
-  return normalizePlainText(candidate);
 }
 
 export function parseCourseDescriptionDocument(value: unknown) {
@@ -85,34 +77,6 @@ export function courseDescriptionPlainText(value: unknown) {
       .flatMap((block) => ("items" in block ? block.items : [block.text]))
       .join(" "),
   );
-}
-
-function truncateAtWordBoundary(value: string, maxLength: number) {
-  if (value.length <= maxLength) return value;
-
-  const candidate = value.slice(0, maxLength + 1);
-  const finalSpace = candidate.lastIndexOf(" ");
-  const boundary = finalSpace > 0 ? finalSpace : maxLength;
-  return `${candidate.slice(0, boundary).trimEnd()}…`;
-}
-
-export function courseCardSummary({
-  shortDescription,
-  descriptionDocument,
-  fullDescription,
-  maxLength = COURSE_CARD_SUMMARY_MAX_LENGTH,
-}: {
-  shortDescription?: string | null;
-  descriptionDocument?: unknown;
-  fullDescription?: string | null;
-  maxLength?: number;
-}) {
-  const summarySource =
-    normalizeFallbackText(shortDescription) ||
-    courseDescriptionPlainText(descriptionDocument) ||
-    normalizeFallbackText(fullDescription);
-
-  return truncateAtWordBoundary(summarySource, maxLength);
 }
 
 export function legacyDescriptionDocument(

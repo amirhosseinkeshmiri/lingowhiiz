@@ -4,8 +4,6 @@ import type { CourseMode, Prisma, PublicationStatus } from "@prisma/client";
 
 import { getPrisma } from "@/server/database/prisma";
 
-import { courseCardSummary } from "../domain/course-rich-text";
-
 const PAGE_SIZE = 12;
 
 export type CourseFilters = {
@@ -159,17 +157,6 @@ async function queryPublicCourses(
         id: true,
         title: true,
         slug: true,
-        shortDescription: true,
-        fullDescription: true,
-        descriptionDocument: true,
-        level: true,
-        pricingType: true,
-        priceRial: true,
-        priceMinor: true,
-        discountPriceMinor: true,
-        currency: true,
-        category: { select: { title: true, slug: true } },
-        modes: { select: { mode: true } },
         coverMedia: {
           select: {
             publicUrl: true,
@@ -202,21 +189,7 @@ async function queryPublicCourses(
     }),
   ]);
   return {
-    items: items.map(
-      ({
-        shortDescription,
-        fullDescription,
-        descriptionDocument,
-        ...course
-      }) => ({
-        ...course,
-        summary: courseCardSummary({
-          shortDescription,
-          descriptionDocument,
-          fullDescription,
-        }),
-      }),
-    ),
+    items,
     total,
     categories,
     levels: levels.flatMap(({ level }) => (level ? [level] : [])),
@@ -366,9 +339,7 @@ export async function getPublishedInstructors(page: number, q = "") {
       select: {
         displayName: true,
         slug: true,
-        shortBio: true,
         profileMedia: true,
-        expertise: { orderBy: { sortOrder: "asc" }, take: 4 },
       },
     }),
     getPrisma().instructor.count({ where }),

@@ -6,16 +6,9 @@ import type {
   getPublishedInstructors,
   listPublicCourseLanguages,
 } from "../infrastructure/queries";
-import { formatRial } from "../domain/money";
 import { Pagination } from "./pagination";
 
 type CourseResult = Awaited<ReturnType<typeof getPublicCourses>>;
-const modeLabels = {
-  ONLINE: "آنلاین",
-  IN_PERSON: "حضوری",
-  PRIVATE: "خصوصی",
-  HYBRID: "ترکیبی",
-} as const;
 
 type LanguageResult = Awaited<ReturnType<typeof listPublicCourseLanguages>>;
 
@@ -76,14 +69,6 @@ export function PublicLanguageCatalog({
       )}
     </main>
   );
-}
-
-function priceLabel(course: CourseResult["items"][number]) {
-  if (course.pricingType === "CONTACT") return "شهریه پس از مشاوره";
-  if (course.priceRial !== null) return formatRial(course.priceRial);
-  const value = course.discountPriceMinor ?? course.priceMinor;
-  if (!value || !course.currency) return null;
-  return `${new Intl.NumberFormat("fa-IR").format(value)} ${course.currency}`;
 }
 
 export function PublicCourseCatalog({
@@ -181,7 +166,8 @@ export function PublicCourseCatalog({
                       src={course.coverMedia.publicUrl}
                       width={course.coverMedia.width}
                       height={course.coverMedia.height}
-                      sizes="(max-width: 48rem) 100vw, 33vw"
+                      sizes="(max-width: 24rem) 65vw, 13rem"
+                      style={{ objectFit: "contain" }}
                       alt={
                         course.coverMedia.isDecorative
                           ? ""
@@ -196,23 +182,6 @@ export function PublicCourseCatalog({
                 </div>
                 <div className="catalog-course-card__content">
                   <h2>{course.title}</h2>
-                  {course.summary ? (
-                    <p className="catalog-course-card__summary">
-                      {course.summary}
-                    </p>
-                  ) : null}
-                  <p className="catalog-card-meta">
-                    {course.category.title} ·{" "}
-                    {course.modes
-                      .map(({ mode }) => modeLabels[mode])
-                      .join("، ")}
-                  </p>
-                  {priceLabel(course) ? (
-                    <strong>{priceLabel(course)}</strong>
-                  ) : null}
-                  <span className="catalog-card-link">
-                    مشاهده جزئیات دوره <span aria-hidden="true">←</span>
-                  </span>
                 </div>
               </Link>
             </article>
@@ -277,40 +246,37 @@ export function PublicInstructorCatalog({
       {result.items.length ? (
         <div className="catalog-instructor-grid">
           {result.items.map((item) => (
-            <article key={item.slug}>
-              {item.profileMedia ? (
+            <article className="catalog-instructor-card" key={item.slug}>
+              <Link
+                className="catalog-instructor-card__link"
+                href={`/instructors/${item.slug}`}
+              >
                 <div className="catalog-instructor-card__media">
-                  <Image
-                    src={item.profileMedia.publicUrl}
-                    width={item.profileMedia.width}
-                    height={item.profileMedia.height}
-                    sizes="(max-width: 48rem) 100vw, 25vw"
-                    alt={
-                      item.profileMedia.isDecorative
-                        ? ""
-                        : (item.profileMedia.altText ?? "")
-                    }
-                  />
+                  {item.profileMedia ? (
+                    <Image
+                      src={item.profileMedia.publicUrl}
+                      width={item.profileMedia.width}
+                      height={item.profileMedia.height}
+                      sizes="(max-width: 47.99rem) calc(100vw - 3rem), (max-width: 69.99rem) 45vw, 30vw"
+                      alt={
+                        item.profileMedia.isDecorative
+                          ? ""
+                          : (item.profileMedia.altText ?? "")
+                      }
+                    />
+                  ) : (
+                    <div className="catalog-person-fallback" aria-hidden="true">
+                      ل
+                    </div>
+                  )}
                 </div>
-              ) : (
-                <div className="catalog-person-fallback" aria-hidden="true">
-                  ل
+                <div className="catalog-instructor-card__content">
+                  <h2>{item.displayName}</h2>
+                  <span className="catalog-card-link">
+                    توضیحات بیشتر <span aria-hidden="true">←</span>
+                  </span>
                 </div>
-              )}
-              <h2>
-                <Link href={`/instructors/${item.slug}`}>
-                  {item.displayName}
-                </Link>
-              </h2>
-              {item.shortBio ? <p>{item.shortBio}</p> : null}
-              {item.expertise.length ? (
-                <ul>
-                  {item.expertise.map((expertise) => (
-                    <li key={expertise.id}>{expertise.title}</li>
-                  ))}
-                </ul>
-              ) : null}
-              <Link href={`/instructors/${item.slug}`}>مشاهده پروفایل</Link>
+              </Link>
             </article>
           ))}
         </div>

@@ -51,6 +51,20 @@ test("published catalog records are filterable while drafts stay private", async
       status: "READY",
     },
   });
+  const courseMedia = await prisma.mediaAsset.create({
+    data: {
+      storageProvider: "LOCAL",
+      storageKey: `e2e/course-${fixtureSuffix}.png`,
+      publicUrl: "/logo.png",
+      fileName: `light-book-cover-${fixtureSuffix}.png`,
+      mimeType: "image/png",
+      fileSize: 1_024,
+      width: 900,
+      height: 1_200,
+      altText: "جلد روشن و بلند کتاب آزمون",
+      status: "READY",
+    },
+  });
   const category = await prisma.courseCategory.create({
     data: {
       key: categorySlug,
@@ -87,6 +101,7 @@ test("published catalog records are filterable while drafts stay private", async
   const published = await prisma.course.create({
     data: {
       categoryId: category.id,
+      coverMediaId: courseMedia.id,
       title: `دوره ${publishedSearch}`,
       slug: publishedSlug,
       shortDescription:
@@ -169,10 +184,31 @@ test("published catalog records are filterable while drafts stay private", async
     ).toBeVisible();
     await expect(
       courseCard.getByText("توضیح کوتاه آزمون", { exact: false }),
-    ).toBeVisible();
+    ).toHaveCount(0);
+    const courseCover = courseCard.getByRole("img", {
+      name: "جلد روشن و بلند کتاب آزمون",
+    });
+    await expect(courseCover).toBeVisible();
+    expect(
+      await courseCover.evaluate((image) => {
+        const imageBounds = image.getBoundingClientRect();
+        const mediaBounds = image.parentElement!.getBoundingClientRect();
+        return {
+          mediaRatio: mediaBounds.width / mediaBounds.height,
+          objectFit: getComputedStyle(image).objectFit,
+          withinMedia:
+            imageBounds.width <= mediaBounds.width + 1 &&
+            imageBounds.height <= mediaBounds.height + 1,
+        };
+      }),
+    ).toEqual({
+      mediaRatio: expect.closeTo(0.75, 2),
+      objectFit: "contain",
+      withinMedia: true,
+    });
     await expect(page.getByText(draft.title)).toHaveCount(0);
     await expect(page.locator('select[name="branch"]')).toHaveCount(0);
-    await courseCard.getByText("توضیح کوتاه آزمون", { exact: false }).click();
+    await courseLink.click();
     await expect(page).toHaveTitle(new RegExp(published.title));
     await expect(
       page.getByRole("heading", { name: published.title }),
@@ -228,6 +264,15 @@ test("published catalog records are filterable while drafts stay private", async
       name: "تصویر مدرس آزمون ایزوله",
     });
     await expect(instructorImage).toBeVisible();
+    await expect(instructorCard.getByText("معرفی آزمون")).toHaveCount(0);
+    await expect(instructorCard.getByText("تخصص آزمون")).toHaveCount(0);
+    await expect(instructorCard.getByText("توضیحات بیشتر")).toBeVisible();
+    const instructorLinks = instructorCard.getByRole("link");
+    await expect(instructorLinks).toHaveCount(1);
+    await expect(instructorLinks).toHaveAttribute(
+      "href",
+      `/instructors/${instructorSlug}`,
+    );
     expect(
       await instructorImage.evaluate((image) => {
         const bounds = image.getBoundingClientRect();
@@ -257,7 +302,9 @@ test("published catalog records are filterable while drafts stay private", async
       where: { id: { in: [published.id, draft.id] } },
     });
     await prisma.instructor.delete({ where: { id: instructor.id } });
-    await prisma.mediaAsset.delete({ where: { id: instructorMedia.id } });
+    await prisma.mediaAsset.deleteMany({
+      where: { id: { in: [instructorMedia.id, courseMedia.id] } },
+    });
     await prisma.branch.delete({ where: { id: branch.id } });
     await prisma.courseCategory.delete({ where: { id: category.id } });
     await prisma.$disconnect();

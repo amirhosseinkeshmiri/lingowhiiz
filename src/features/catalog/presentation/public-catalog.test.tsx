@@ -7,13 +7,15 @@ vi.mock("next/image", () => ({
     alt,
     sizes,
     src,
+    style,
   }: {
     alt: string;
     sizes: string;
     src: string;
+    style?: React.CSSProperties;
   }) => (
     // eslint-disable-next-line @next/next/no-img-element
-    <img alt={alt} sizes={sizes} src={src} />
+    <img alt={alt} sizes={sizes} src={src} style={style} />
   ),
 }));
 
@@ -50,7 +52,7 @@ describe("PublicLanguageCatalog", () => {
 });
 
 describe("PublicCourseCatalog", () => {
-  it("uses one full-card link with the title and concise summary", () => {
+  it("uses a minimal full-card link with a contained portrait cover", () => {
     const result = {
       items: [
         {
@@ -66,7 +68,13 @@ describe("PublicCourseCatalog", () => {
           currency: null,
           category: { title: "زبان فارسی", slug: "persian" },
           modes: [{ mode: "ONLINE" as const }],
-          coverMedia: null,
+          coverMedia: {
+            publicUrl: "/course-cover.png",
+            width: 900,
+            height: 1_200,
+            altText: "جلد کتاب دوره جامع فارسی",
+            isDecorative: false,
+          },
         },
       ],
       total: 1,
@@ -74,7 +82,7 @@ describe("PublicCourseCatalog", () => {
       levels: [],
       page: 1,
       pageCount: 1,
-    } as ComponentProps<typeof PublicCourseCatalog>["result"];
+    } as unknown as ComponentProps<typeof PublicCourseCatalog>["result"];
 
     render(
       <PublicCourseCatalog
@@ -92,14 +100,23 @@ describe("PublicCourseCatalog", () => {
     expect(
       within(card).getByRole("heading", { name: "دوره جامع فارسی" }),
     ).toBeVisible();
+    const image = within(card).getByRole("img", {
+      name: "جلد کتاب دوره جامع فارسی",
+    });
+    expect(image.parentElement).toHaveClass("catalog-course-card__media");
+    expect(image).toHaveStyle({ objectFit: "contain" });
+    expect(image).toHaveAttribute("sizes", "(max-width: 24rem) 65vw, 13rem");
     expect(
-      within(card).getByText("خلاصه‌ای کوتاه و خوانا برای معرفی دوره"),
-    ).toBeVisible();
+      within(card).queryByText("خلاصه‌ای کوتاه و خوانا برای معرفی دوره"),
+    ).not.toBeInTheDocument();
+    expect(
+      within(card).queryByText("مشاهده جزئیات دوره"),
+    ).not.toBeInTheDocument();
   });
 });
 
 describe("PublicInstructorCatalog", () => {
-  it("keeps the optimized profile image inside the square media wrapper", () => {
+  it("keeps a square image and one accessible detail link without biography copy", () => {
     const result = {
       items: [
         {
@@ -124,13 +141,13 @@ describe("PublicInstructorCatalog", () => {
             createdAt: new Date("2026-01-01T00:00:00.000Z"),
             updatedAt: new Date("2026-01-01T00:00:00.000Z"),
           },
-          expertise: [],
+          expertise: [{ id: "expertise-1", title: "زبان انگلیسی" }],
         },
       ],
       total: 1,
       page: 1,
       pageCount: 1,
-    } as ComponentProps<typeof PublicInstructorCatalog>["result"];
+    } as unknown as ComponentProps<typeof PublicInstructorCatalog>["result"];
 
     const { container } = render(
       <PublicInstructorCatalog result={result} q="" />,
@@ -139,9 +156,20 @@ describe("PublicInstructorCatalog", () => {
     const image = screen.getByRole("img", { name: "تصویر مدرس نمونه" });
     expect(image.parentElement).toHaveClass("catalog-instructor-card__media");
     expect(image).toHaveAttribute("src", "/profile.png");
-    expect(image).toHaveAttribute("sizes", "(max-width: 48rem) 100vw, 25vw");
+    expect(image).toHaveAttribute(
+      "sizes",
+      "(max-width: 47.99rem) calc(100vw - 3rem), (max-width: 69.99rem) 45vw, 30vw",
+    );
     expect(
       container.querySelector(".catalog-instructor-card__media"),
     ).toContainElement(image);
+    const card = screen.getByRole("article");
+    const links = within(card).getAllByRole("link");
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute("href", "/instructors/sample-instructor");
+    expect(within(card).getByText("مدرس نمونه")).toBeVisible();
+    expect(within(card).getByText("توضیحات بیشتر")).toBeVisible();
+    expect(within(card).queryByText("مدرس زبان")).not.toBeInTheDocument();
+    expect(within(card).queryByText("زبان انگلیسی")).not.toBeInTheDocument();
   });
 });
