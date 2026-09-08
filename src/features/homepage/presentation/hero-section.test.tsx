@@ -2,30 +2,41 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/image", () => ({
-  getImageProps: ({ src, alt }: { src: string; alt: string }) => ({
-    props: { src, srcSet: src, alt },
-  }),
+  default: ({ alt, src }: { alt: string; src: string }) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img alt={alt} src={src} />
+  ),
+}));
+vi.mock("./hero-background-slideshow", () => ({
+  HeroBackgroundSlideshow: () => <div data-testid="hero-background" />,
 }));
 
 import { HeroSection } from "./hero-section";
 
 describe("HeroSection", () => {
-  it("keeps the canonical title and exposes the two focused actions", () => {
+  it("renders the approved copy, languages, and two focused actions", () => {
     render(<HeroSection />);
 
     expect(
       screen.getByRole("heading", {
         level: 1,
-        name: "آکادمی زبان لینگوویز",
+        name: /سفر زبان تو از لینگوویز\s+شروع می‌شود/,
       }),
     ).toHaveClass("home-hero__title");
-    expect(screen.getByRole("link", { name: "تعیین سطح" })).toHaveAttribute(
-      "href",
-      "/placement-test",
-    );
-    expect(screen.getByRole("link", { name: "ارتباط با ما" })).toHaveAttribute(
-      "href",
-      "/contact",
-    );
+    expect(
+      screen.getByText(
+        "با یک نقشه راه روشن، قدم‌به‌قدم تا تسلط واقعی بر زبان، همراهت هستیم.",
+      ),
+    ).toHaveClass("home-hero__subtitle");
+    expect(
+      screen.getByRole("list", { name: "زبان‌های آموزشی" }),
+    ).toHaveTextContent("انگلیسیآلمانیفرانسویترکی استانبولیاسپانیایی");
+    expect(
+      screen.getByRole("link", { name: "شروع تعیین سطح" }),
+    ).toHaveAttribute("href", "/placement-test");
+    expect(
+      screen.getByRole("link", { name: "مشاهده دوره‌ها" }),
+    ).toHaveAttribute("href", "/courses");
+    expect(screen.getByTestId("hero-background")).toBeInTheDocument();
   });
 });

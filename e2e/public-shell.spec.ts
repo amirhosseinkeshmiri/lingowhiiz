@@ -110,16 +110,15 @@ test("keeps the polished homepage hero actions accessible without overflow", asy
   await page.goto("/");
   const title = page.getByRole("heading", {
     level: 1,
-    name: "آکادمی زبان لینگوویز",
+    name: /سفر زبان تو از لینگوویز\s+شروع می‌شود/,
   });
   await expect(title).toHaveClass(/home-hero__title/);
-  await expect(page.getByRole("link", { name: "تعیین سطح" })).toHaveAttribute(
-    "href",
-    "/placement-test",
-  );
   await expect(
-    page.getByRole("link", { name: "ارتباط با ما" }),
-  ).toHaveAttribute("href", "/contact");
+    page.getByRole("link", { name: "شروع تعیین سطح" }),
+  ).toHaveAttribute("href", "/placement-test");
+  await expect(
+    page.getByRole("link", { name: "مشاهده دوره‌ها" }),
+  ).toHaveAttribute("href", "/courses");
   for (const action of await page.locator(".home-hero__actions a").all())
     expect((await action.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   expect(

@@ -16,7 +16,7 @@ test("renders the truthful RTL homepage and core conversion paths", async ({
   await expect(
     page.getByRole("heading", {
       level: 1,
-      name: "آکادمی زبان لینگوویز",
+      name: /سفر زبان تو از لینگوویز\s+شروع می‌شود/,
     }),
   ).toBeVisible();
   await expect(
@@ -152,20 +152,31 @@ test("is accessible, reduced-motion safe, and free of horizontal overflow", asyn
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
-test("keeps the Hero copy minimal and the artwork prominent", async ({
+test("keeps the Hero foreground static over the responsive slideshow", async ({
   page,
 }) => {
   await page.goto("/");
   const hero = page.locator(".home-hero");
   const title = hero.getByRole("heading", {
     level: 1,
-    name: "آکادمی زبان لینگوویز",
+    name: /سفر زبان تو از لینگوویز\s+شروع می‌شود/,
   });
   const art = hero.locator(".home-hero__art");
   await expect(title).toBeVisible();
-  await expect(art.locator("img")).toBeVisible();
-  await expect(hero.locator(".home-hero__content > *")).toHaveCount(1);
-  await expect(hero.locator("p, a, ul, ol")).toHaveCount(0);
+  await expect(art.locator("picture")).toHaveCount(2);
+  await expect(hero.locator(".home-hero__content > *")).toHaveCount(4);
+  await expect(
+    hero.getByText("با یک نقشه راه روشن", { exact: false }),
+  ).toBeVisible();
+  await expect(
+    hero.getByRole("list", { name: "زبان‌های آموزشی" }),
+  ).toBeVisible();
+  await expect(
+    hero.getByRole("link", { name: "شروع تعیین سطح" }),
+  ).toHaveAttribute("href", "/placement-test");
+  await expect(
+    hero.getByRole("link", { name: "مشاهده دوره‌ها" }),
+  ).toHaveAttribute("href", "/courses");
   expect(
     await title.evaluate((element) =>
       Number(getComputedStyle(element).fontWeight),
@@ -181,10 +192,35 @@ test("keeps the Hero copy minimal and the artwork prominent", async ({
   );
   expect(artBox?.width ?? 0).toBeGreaterThan((stageBox?.width ?? 0) * 0.8);
 
-  if ((page.viewportSize()?.width ?? 0) < 720) {
-    const titleBox = await title.boundingBox();
-    expect(titleBox?.y).toBeLessThan(artBox?.y ?? 0);
-  }
+  const initialContentBox = await hero
+    .locator(".home-hero__content")
+    .boundingBox();
+  const firstSlide = art.locator('[data-slide="1"]');
+  const secondSlide = art.locator('[data-slide="2"]');
+  await expect(firstSlide).toHaveAttribute("data-active", "true");
+  await expect(secondSlide).toHaveAttribute("data-active", "false");
+  const initialSource = await firstSlide
+    .locator("img")
+    .evaluate((image: HTMLImageElement) => image.currentSrc);
+  expect(initialSource).toContain(
+    (page.viewportSize()?.width ?? 0) < 720 ? "mobilehero1" : "Hero1",
+  );
+  await expect(secondSlide).toHaveAttribute("data-active", "true", {
+    timeout: 7_000,
+  });
+  await expect(firstSlide).toHaveAttribute("data-active", "true", {
+    timeout: 7_000,
+  });
+  expect(await hero.locator(".home-hero__content").boundingBox()).toEqual(
+    initialContentBox,
+  );
+  expect(
+    await art
+      .locator("img")
+      .evaluateAll((images: HTMLImageElement[]) =>
+        images.every((image) => image.complete && image.naturalWidth > 0),
+      ),
+  ).toBe(true);
 });
 
 test("uses a complete first-viewport Hero across the responsive matrix", async ({

@@ -20,7 +20,9 @@ export const homepageSections = [
 ] as const satisfies readonly HomepageSectionId[];
 
 export const hero = {
-  title: "آکادمی زبان لینگوویز",
+  title: "سفر زبان تو از لینگوویز\nشروع می‌شود",
+  subtitle:
+    "با یک نقشه راه روشن، قدم‌به‌قدم تا تسلط واقعی بر زبان، همراهت هستیم.",
 } as const;
 
 export const quickActions: readonly HomepageCard[] = [

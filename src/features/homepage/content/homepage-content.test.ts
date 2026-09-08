@@ -16,7 +16,10 @@ import {
 describe("homepage content", () => {
   it("uses unique stable sections and official brand content", () => {
     expect(new Set(homepageSections).size).toBe(homepageSections.length);
-    expect(hero.title).toBe("آکادمی زبان لینگوویز");
+    expect(hero.title).toBe("سفر زبان تو از لینگوویز\nشروع می‌شود");
+    expect(hero.subtitle).toBe(
+      "با یک نقشه راه روشن، قدم‌به‌قدم تا تسلط واقعی بر زبان، همراهت هستیم.",
+    );
     expect(officialBrand.englishName).toBe("Lingowhiiz");
     expect(officialBrand.persianName).toBe("لینگوویز");
     expect(homepageSections).toEqual([
