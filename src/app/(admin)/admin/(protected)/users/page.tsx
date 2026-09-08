@@ -1,17 +1,28 @@
+import Link from "next/link";
+
 import { getUserDisplayName } from "@/features/account/domain/identity";
 import { getAdminUsers } from "@/features/account/infrastructure/admin-users";
 import { requireAdminRoutePermission } from "@/features/authorization/application/guards";
 import { formatPhoneForAuthorizedAdmin } from "@/features/auth/domain/phone-display";
 
 export default async function AdminUsersPage() {
-  await requireAdminRoutePermission("users.view");
+  const context = await requireAdminRoutePermission("users.view");
   const users = await getAdminUsers();
+  const canExport = context.permissions.has("placement_results.export");
   return (
     <section className="admin-page">
       <header className="admin-page-heading">
         <p>هویت کاربران</p>
         <h1>کاربران</h1>
         <p>نمای عملیاتی نام، شماره تماس و نقش‌های ثبت‌شده.</p>
+        {canExport ? (
+          <Link
+            className="ui-button ui-button--secondary ui-button--small"
+            href="/admin/users/export.xlsx"
+          >
+            خروجی اکسل
+          </Link>
+        ) : null}
       </header>
       <div className="admin-card-grid">
         {users.map((user) => (
