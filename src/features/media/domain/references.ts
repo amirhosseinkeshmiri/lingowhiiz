@@ -5,6 +5,7 @@ export type PublicMediaReferenceCounts = {
   galleryItems: number;
   placementQuestions: number;
   placementVersionQuestions: number;
+  courseLanguageImages: number;
 };
 
 export function hasPublicMediaReference(

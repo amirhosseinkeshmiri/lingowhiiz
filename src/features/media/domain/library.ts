@@ -21,6 +21,7 @@ export type MediaReferenceCounts = {
   galleryItems: number;
   placementQuestions: number;
   placementVersionQuestions: number;
+  courseLanguageImages: number;
 };
 
 export type MediaUsageItem = {

@@ -35,6 +35,7 @@ describe("PublicLanguageCatalog", () => {
             title: "آلمانی",
             slug: "german",
             imagePath: "/images/langs/deutch.svg.webp",
+            imageMediaAsset: null,
             _count: { courses: 3 },
           },
         ]}
@@ -45,7 +46,7 @@ describe("PublicLanguageCatalog", () => {
     expect(links).toHaveLength(1);
     expect(links[0]).toHaveAttribute("href", "/courses/language/german");
     expect(
-      screen.getByRole("img", { name: "پرچم زبان آلمانی" }),
+      screen.getByRole("img", { name: "تصویر زبان آلمانی" }),
     ).toHaveAttribute("src", "/images/langs/deutch.svg.webp");
     expect(screen.getByText("۳ دوره منتشرشده")).toBeVisible();
   });

@@ -32,6 +32,7 @@ const referenceCountSelect = {
   galleryItems: true,
   placementQuestions: true,
   placementVersionQuestions: true,
+  courseLanguageImages: true,
 } as const;
 
 function uploadFailure(error: unknown, uploadedCount = 0): MediaActionState {

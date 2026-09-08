@@ -16,6 +16,7 @@ const referenceCountSelect = {
   galleryItems: true,
   placementQuestions: true,
   placementVersionQuestions: true,
+  courseLanguageImages: true,
 } satisfies Prisma.MediaAssetCountOutputTypeSelect;
 
 const usedWhere = {
@@ -26,6 +27,7 @@ const usedWhere = {
     { galleryItems: { some: {} } },
     { placementQuestions: { some: {} } },
     { placementVersionQuestions: { some: {} } },
+    { courseLanguageImages: { some: {} } },
   ],
 } satisfies Prisma.MediaAssetWhereInput;
 
@@ -147,6 +149,7 @@ export async function getMediaAssetDetail(id: string) {
         },
         take: 50,
       },
+      courseLanguageImages: { select: { id: true, title: true }, take: 50 },
     },
   });
   if (!asset) return null;
@@ -187,6 +190,12 @@ export async function getMediaAssetDetail(id: string) {
       type: "نسخه منتشرشده آزمون",
       title: version.test.title,
       href: `/admin/placement-tests/${version.test.id}/questions`,
+    })),
+    ...asset.courseLanguageImages.map((language) => ({
+      key: `course-language-${language.id}`,
+      type: "زبان‌های دوره",
+      title: language.title,
+      href: "/admin/course-languages",
     })),
   ];
   const storage = getMediaStorage();

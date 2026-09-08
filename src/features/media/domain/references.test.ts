@@ -12,6 +12,7 @@ const emptyCounts = {
   galleryItems: 0,
   placementQuestions: 0,
   placementVersionQuestions: 0,
+  courseLanguageImages: 0,
 } satisfies PublicMediaReferenceCounts;
 
 describe("public media references", () => {

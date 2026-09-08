@@ -11,23 +11,29 @@ const validInput = {
   title: "انگلیسی",
   slug: "english",
   imagePath: "/images/langs/english.svg.webp",
+  imageSource: "SYSTEM",
+  imageMediaAssetId: "",
   status: "ACTIVE",
   sortOrder: "۱۰",
 };
 
 describe("course language validation", () => {
-  it("allows exactly the eight bundled language images", () => {
-    expect(courseLanguageImages).toHaveLength(8);
-    expect(courseLanguageImagePaths).toEqual([
-      "/images/langs/english.svg.webp",
-      "/images/langs/deutch.svg.webp",
-      "/images/langs/chinese.svg.webp",
-      "/images/langs/italy.svg.webp",
-      "/images/langs/spanish.svg.webp",
-      "/images/langs/japanese.svg.webp",
-      "/images/langs/russian.svg.webp",
-      "/images/langs/french.svg.webp",
-    ]);
+  it("allows the legacy flags and broad bundled catalog", () => {
+    expect(courseLanguageImages).toHaveLength(61);
+    expect(courseLanguageImagePaths).toEqual(
+      expect.arrayContaining([
+        "/images/langs/english.svg.webp",
+        "/images/langs/deutch.svg.webp",
+        "/images/langs/chinese.svg.webp",
+        "/images/langs/italy.svg.webp",
+        "/images/langs/spanish.svg.webp",
+        "/images/langs/japanese.svg.webp",
+        "/images/langs/russian.svg.webp",
+        "/images/langs/french.svg.webp",
+        "/images/langs/flag-tr.svg.webp",
+        "/images/langs/flag-kr.svg.webp",
+      ]),
+    );
     for (const imagePath of courseLanguageImagePaths) {
       expect(
         courseLanguageInputSchema.safeParse({ ...validInput, imagePath })

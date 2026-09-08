@@ -471,17 +471,20 @@ model CourseCategory {
 }
 
 model CourseLanguage {
-  id        String   @id @default(uuid()) @db.Uuid
-  title     String   @db.VarChar(160)
-  slug      String   @unique @db.VarChar(120)
-  imagePath String   @db.VarChar(240)
-  isActive  Boolean  @default(false)
-  sortOrder Int      @default(0)
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @db.Timestamptz(3)
-  courses   Course[]
+  id                String      @id @default(uuid()) @db.Uuid
+  title             String      @db.VarChar(160)
+  slug              String      @unique @db.VarChar(120)
+  imagePath         String?     @db.VarChar(240)
+  imageMediaAssetId String?     @db.Uuid
+  isActive          Boolean     @default(false)
+  sortOrder         Int         @default(0)
+  createdAt         DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime    @updatedAt @db.Timestamptz(3)
+  courses           Course[]
+  imageMediaAsset   MediaAsset? @relation("CourseLanguageImage", fields: [imageMediaAssetId], references: [id], onDelete: Restrict)
 
   @@index([isActive, sortOrder, id], map: "course_languages_active_sort_idx")
+  @@index([imageMediaAssetId], map: "course_languages_image_media_asset_id_idx")
   @@map("course_languages")
 }
 
@@ -766,6 +769,7 @@ model MediaAsset {
   galleryItems              CourseGalleryItem[]
   placementQuestions        PlacementQuestion[]
   placementVersionQuestions PlacementVersionQuestion[]
+  courseLanguageImages      CourseLanguage[]           @relation("CourseLanguageImage")
 
   @@index([status, createdAt], map: "media_assets_status_created_at_idx")
   @@index([createdByUserId, createdAt], map: "media_assets_creator_created_at_idx")

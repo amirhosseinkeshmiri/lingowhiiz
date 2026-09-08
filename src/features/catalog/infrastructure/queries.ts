@@ -4,6 +4,8 @@ import type { CourseMode, Prisma, PublicationStatus } from "@prisma/client";
 
 import { getPrisma } from "@/server/database/prisma";
 
+import { getCourseLanguageImageUrl } from "../domain/course-language";
+
 const PAGE_SIZE = 12;
 
 export type CourseFilters = {
@@ -202,8 +204,8 @@ export function getPublicCourses(filters: PublicCourseFilters) {
   return queryPublicCourses(filters);
 }
 
-export function listPublicCourseLanguages() {
-  return getPrisma().courseLanguage.findMany({
+export async function listPublicCourseLanguages() {
+  const languages = await getPrisma().courseLanguage.findMany({
     where: { isActive: true },
     orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
     select: {
@@ -211,18 +213,32 @@ export function listPublicCourseLanguages() {
       title: true,
       slug: true,
       imagePath: true,
+      imageMediaAsset: { select: { publicUrl: true, status: true } },
       _count: {
         select: { courses: { where: { status: "PUBLISHED" } } },
       },
     },
   });
+  return languages.map((language) => ({
+    ...language,
+    imagePath: getCourseLanguageImageUrl(language),
+  }));
 }
 
-export function getPublicCourseLanguage(slug: string) {
-  return getPrisma().courseLanguage.findFirst({
+export async function getPublicCourseLanguage(slug: string) {
+  const language = await getPrisma().courseLanguage.findFirst({
     where: { slug, isActive: true },
-    select: { id: true, title: true, slug: true, imagePath: true },
+    select: {
+      id: true,
+      title: true,
+      slug: true,
+      imagePath: true,
+      imageMediaAsset: { select: { publicUrl: true, status: true } },
+    },
   });
+  return language
+    ? { ...language, imagePath: getCourseLanguageImageUrl(language) }
+    : null;
 }
 
 export function listPublishedCoursesByLanguage(

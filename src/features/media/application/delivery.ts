@@ -26,6 +26,7 @@ export async function deliverMedia(storageKey: string) {
           galleryItems: { where: { course: { status: "PUBLISHED" } } },
           placementQuestions: { where: { test: { status: "PUBLISHED" } } },
           placementVersionQuestions: true,
+          courseLanguageImages: true,
         },
       },
     },

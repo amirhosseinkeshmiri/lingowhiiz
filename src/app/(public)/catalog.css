@@ -57,6 +57,16 @@
   object-fit: cover;
   transition: transform var(--duration-normal) var(--ease-standard);
 }
+
+.catalog-language-card__media .course-language-image-fallback {
+  display: grid;
+  place-items: center;
+  width: 8rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #eef0f3;
+  color: #626975;
+}
 .catalog-language-card__content {
   display: grid;
   gap: var(--space-1);

@@ -101,6 +101,7 @@ describe("media library queries", () => {
         galleryItems: 0,
         placementQuestions: 0,
         placementVersionQuestions: 0,
+        courseLanguageImages: 0,
       },
       courseCovers: [{ id: "course-1", title: "English A1" }],
       instructorProfiles: [],
@@ -108,6 +109,7 @@ describe("media library queries", () => {
       galleryItems: [],
       placementQuestions: [],
       placementVersionQuestions: [],
+      courseLanguageImages: [],
     });
 
     const detail = await getMediaAssetDetail(

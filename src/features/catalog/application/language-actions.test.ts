@@ -5,17 +5,20 @@ const mocks = vi.hoisted(() => {
   const update = vi.fn();
   const auditCreate = vi.fn();
   const findUnique = vi.fn();
+  const mediaFindUnique = vi.fn();
   return {
     create,
     update,
     auditCreate,
     findUnique,
+    mediaFindUnique,
     headers: vi.fn(),
     requirePermission: vi.fn(),
     revalidatePath: vi.fn(),
     transaction: vi.fn(async (callback) =>
       callback({
         courseLanguage: { create, update },
+        mediaAsset: { findUnique: mediaFindUnique },
         auditLog: { create: auditCreate },
       }),
     ),
@@ -48,6 +51,8 @@ function form(
   value.set("title", "انگلیسی");
   value.set("slug", "english");
   value.set("imagePath", imagePath);
+  value.set("imageSource", "SYSTEM");
+  value.set("imageMediaAssetId", "");
   value.set("status", status);
   value.set("sortOrder", "10");
   return value;
@@ -62,6 +67,10 @@ describe("course language actions", () => {
     mocks.requirePermission.mockResolvedValue({ userId: "admin" });
     mocks.create.mockResolvedValue({ id: "language-id", slug: "english" });
     mocks.auditCreate.mockResolvedValue({ id: "audit-id" });
+    mocks.mediaFindUnique.mockResolvedValue({
+      status: "READY",
+      mimeType: "image/webp",
+    });
   });
 
   it("requires edit permission and audits an inactive language creation", async () => {
@@ -121,5 +130,37 @@ describe("course language actions", () => {
     );
     expect(result.ok).toBe(false);
     expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
+  it("accepts only a READY uploaded image and clears the system path", async () => {
+    const value = form();
+    value.set("imageSource", "MEDIA");
+    value.set("imagePath", "");
+    value.set("imageMediaAssetId", "123e4567-e89b-42d3-a456-426614174000");
+    await expect(
+      saveCourseLanguageAction({ ok: false, message: "" }, value),
+    ).resolves.toEqual({ ok: true, message: "زبان دوره ذخیره شد." });
+    expect(mocks.requirePermission).toHaveBeenCalledWith("media.view");
+    expect(mocks.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        imagePath: null,
+        imageMediaAssetId: "123e4567-e89b-42d3-a456-426614174000",
+      }),
+    });
+  });
+
+  it("rejects a failed uploaded image", async () => {
+    mocks.mediaFindUnique.mockResolvedValue({
+      status: "ARCHIVED",
+      mimeType: "image/webp",
+    });
+    const value = form();
+    value.set("imageSource", "MEDIA");
+    value.set("imagePath", "");
+    value.set("imageMediaAssetId", "123e4567-e89b-42d3-a456-426614174000");
+    expect(
+      (await saveCourseLanguageAction({ ok: false, message: "" }, value)).ok,
+    ).toBe(false);
+    expect(mocks.create).not.toHaveBeenCalled();
   });
 });

@@ -7,6 +7,7 @@ import type {
   listPublicCourseLanguages,
 } from "../infrastructure/queries";
 import { Pagination } from "./pagination";
+import { CourseLanguageImage } from "./course-language-image";
 
 type CourseResult = Awaited<ReturnType<typeof getPublicCourses>>;
 
@@ -37,12 +38,10 @@ export function PublicLanguageCatalog({
                 href={`/courses/language/${language.slug}`}
               >
                 <span className="catalog-language-card__media">
-                  <Image
-                    alt={`پرچم زبان ${language.title}`}
-                    height={128}
-                    sizes="(max-width: 47.99rem) 38vw, (max-width: 69.99rem) 24vw, 14rem"
+                  <CourseLanguageImage
                     src={language.imagePath}
-                    width={128}
+                    title={language.title}
+                    size={128}
                   />
                 </span>
                 <span className="catalog-language-card__content">

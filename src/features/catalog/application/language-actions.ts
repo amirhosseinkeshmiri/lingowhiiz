@@ -25,7 +25,9 @@ export async function saveCourseLanguageAction(
       id: String(form.get("id") ?? ""),
       title: form.get("title"),
       slug: form.get("slug"),
+      imageSource: form.get("imageSource"),
       imagePath: form.get("imagePath"),
+      imageMediaAssetId: form.get("imageMediaAssetId"),
       status: form.get("status"),
       sortOrder: form.get("sortOrder"),
     });
@@ -40,12 +42,28 @@ export async function saveCourseLanguageAction(
       return { ok: false, message: "زبان دوره پیدا نشد." };
     if (input.status === "ACTIVE" || current?.isActive)
       await requireAdminRoutePermission("courses.publish");
+    if (input.imageSource === "MEDIA")
+      await requireAdminRoutePermission("media.view");
 
     const language = await prisma.$transaction(async (transaction) => {
+      if (input.imageSource === "MEDIA") {
+        const asset = await transaction.mediaAsset.findUnique({
+          where: { id: input.imageMediaAssetId },
+          select: { status: true, mimeType: true },
+        });
+        if (
+          !asset ||
+          asset.status !== "READY" ||
+          !["image/jpeg", "image/png", "image/webp"].includes(asset.mimeType)
+        )
+          throw new Error("تصویر رسانه‌ای انتخاب‌شده آماده یا معتبر نیست.");
+      }
       const data = {
         title: input.title,
         slug: input.slug,
-        imagePath: input.imagePath,
+        imagePath: input.imageSource === "SYSTEM" ? input.imagePath : null,
+        imageMediaAssetId:
+          input.imageSource === "MEDIA" ? input.imageMediaAssetId : null,
         isActive: input.status === "ACTIVE",
         sortOrder: input.sortOrder,
       };
@@ -65,7 +83,14 @@ export async function saveCourseLanguageAction(
           entityType: "CourseLanguage",
           entityId: saved.id,
           metadata: {
-            fields: ["title", "slug", "imagePath", "isActive", "sortOrder"],
+            fields: [
+              "title",
+              "slug",
+              "imagePath",
+              "imageMediaAssetId",
+              "isActive",
+              "sortOrder",
+            ],
           },
         },
       });
@@ -77,6 +102,7 @@ export async function saveCourseLanguageAction(
     if (current?.slug && current.slug !== language.slug)
       revalidatePath(`/courses/language/${current.slug}`);
     revalidatePath("/admin/course-languages");
+    revalidatePath("/admin/media");
     return { ok: true, message: "زبان دوره ذخیره شد." };
   } catch (error) {
     if (

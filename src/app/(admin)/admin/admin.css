@@ -1256,6 +1256,97 @@
   background: var(--color-primary-subtle);
   object-fit: contain;
 }
+
+.language-media-search,
+.language-image-picker {
+  display: grid;
+  gap: 0.75rem;
+}
+.language-media-search {
+  padding: 1rem;
+  border: 1px solid var(--admin-border);
+  border-radius: 1rem;
+}
+.language-media-search form {
+  display: flex;
+  gap: 0.75rem;
+  align-items: end;
+  flex-wrap: wrap;
+}
+.language-image-picker {
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--admin-border);
+  border-radius: 0.85rem;
+}
+.language-image-picker__selected {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.language-image-picker__selected img,
+.language-image-picker__grid img {
+  object-fit: cover;
+  border-radius: 50%;
+}
+.language-image-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr));
+  gap: 0.5rem;
+  max-height: 18rem;
+  overflow: auto;
+}
+.language-image-picker__grid button {
+  display: grid;
+  place-items: center;
+  gap: 0.2rem;
+  min-width: 0;
+  padding: 0.55rem;
+  color: inherit;
+  background: var(--admin-surface);
+  border: 1px solid var(--admin-border);
+  border-radius: 0.75rem;
+  cursor: pointer;
+}
+.language-image-picker__grid button[aria-pressed="true"] {
+  border-color: var(--admin-primary);
+  box-shadow: 0 0 0 2px
+    color-mix(in srgb, var(--admin-primary) 22%, transparent);
+}
+.language-image-picker__grid button:focus-visible {
+  outline: 3px solid var(--admin-primary);
+  outline-offset: 2px;
+}
+.language-image-picker__grid span,
+.language-image-picker__grid small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.language-image-picker__label {
+  font-weight: 700;
+}
+.language-image-warning {
+  color: #a33b22;
+}
+.course-language-image-fallback {
+  display: inline-grid;
+  place-items: center;
+  width: 3.5rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #eef0f3;
+  color: #626975;
+  font-size: 0.72rem;
+}
+
+@media (max-width: 30rem) {
+  .language-image-picker__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .catalog-media-upload {
   display: grid;
   gap: var(--space-3);
