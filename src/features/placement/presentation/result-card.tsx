@@ -8,6 +8,7 @@ export function PlacementResultCard({ result }: { result: LearnerResult }) {
   const isV2 = result.correctCount !== null;
   const approval = result.approvalRequest;
   const approved = approval?.status === "APPROVED";
+  const paid = approval?.paymentOrder?.status === "PAID";
   const suggestedCourse = approval?.suggestedCourse.title ?? result.levelTitle;
 
   return (
@@ -83,14 +84,15 @@ export function PlacementResultCard({ result }: { result: LearnerResult }) {
                   : "کارشناسان ما برای تأیید نهایی سطح و انجام مصاحبه آنلاین با شما تماس خواهند گرفت."}
               </p>
             </div>
-            {approved ? (
+            {approved && !paid ? (
               <Link
                 className="ui-button ui-button--primary ui-button--medium"
                 href={`/account/course-payment/${approval.id}`}
               >
-                ادامه به مرحله پرداخت
+                پرداخت و ثبت‌نام دوره
               </Link>
             ) : null}
+            {paid ? <strong>پرداخت با موفقیت انجام شد</strong> : null}
           </section>
         ) : (
           <section

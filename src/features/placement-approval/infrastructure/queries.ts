@@ -22,6 +22,7 @@ export async function getPlacementApprovalRequests(input: {
         status: true,
         createdAt: true,
         approvedAt: true,
+        paymentOrder: { select: { status: true } },
         user: {
           select: {
             phoneNumber: true,
@@ -51,6 +52,15 @@ export function getPlacementApprovalRequest(id: string) {
       status: true,
       createdAt: true,
       approvedAt: true,
+      paymentOrder: {
+        include: {
+          attempts: {
+            where: { status: "VERIFIED" },
+            orderBy: { verifiedAt: "desc" },
+            take: 1,
+          },
+        },
+      },
       user: {
         select: {
           phoneNumber: true,

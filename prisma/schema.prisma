@@ -128,6 +128,29 @@ enum PlacementApprovalStatus {
   APPROVED
 }
 
+enum DiscountType {
+  PERCENT
+  FIXED_RIAL
+}
+
+enum PaymentOrderStatus {
+  PENDING
+  PAID
+}
+
+enum PaymentAttemptStatus {
+  CREATED
+  REDIRECT_READY
+  CANCELED
+  FAILED
+  VERIFIED
+}
+
+enum PaymentSource {
+  SEP
+  FREE_DISCOUNT
+}
+
 enum ContactStatus {
   NEW
   OPEN
@@ -198,6 +221,7 @@ model User {
   rewardWheelSpins           RewardWheelSpin[]
   placementApprovalRequests  PlacementApprovalRequest[]   @relation("PlacementApprovalLearner")
   approvedPlacementRequests  PlacementApprovalRequest[]   @relation("PlacementApprovalActor")
+  paymentOrders              PaymentOrder[]
 
   @@index([status, createdAt], map: "users_status_created_at_idx")
   @@map("users")
@@ -543,6 +567,7 @@ model Course {
   placementTestCourses            PlacementTestCourse[]
   placementVersionCourses         PlacementVersionCourse[]
   placementResults                PlacementResult[]
+  paymentOrders                   PaymentOrder[]
 
   @@index([status, publishedAt], map: "courses_status_published_at_idx")
   @@index([categoryId, status, publishedAt], map: "courses_category_status_published_at_idx")
@@ -1128,12 +1153,81 @@ model PlacementApprovalRequest {
   placementAttempt   PlacementAttempt        @relation(fields: [placementAttemptId], references: [id], onDelete: Restrict)
   suggestedCourse    Course                  @relation(fields: [suggestedCourseId], references: [id], onDelete: Restrict)
   approvedByUser     User?                   @relation("PlacementApprovalActor", fields: [approvedByUserId], references: [id], onDelete: Restrict)
+  paymentOrder       PaymentOrder?
 
   @@index([status, createdAt], map: "placement_approval_requests_status_created_idx")
   @@index([userId, createdAt], map: "placement_approval_requests_user_created_idx")
   @@index([suggestedCourseId], map: "placement_approval_requests_course_idx")
   @@index([approvedByUserId], map: "placement_approval_requests_approver_idx")
   @@map("placement_approval_requests")
+}
+
+model DiscountCode {
+  id              String           @id @default(uuid()) @db.Uuid
+  code            String           @unique @db.VarChar(80)
+  type            DiscountType
+  value           BigInt
+  isActive        Boolean          @default(true)
+  startsAt        DateTime?        @db.Timestamptz(3)
+  expiresAt       DateTime?        @db.Timestamptz(3)
+  createdAt       DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime         @updatedAt @db.Timestamptz(3)
+  paymentOrders   PaymentOrder[]
+  paymentAttempts PaymentAttempt[]
+
+  @@index([isActive], map: "discount_codes_active_idx")
+  @@map("discount_codes")
+}
+
+model PaymentOrder {
+  id                         String                   @id @default(uuid()) @db.Uuid
+  userId                     String                   @db.Uuid
+  courseId                   String                   @db.Uuid
+  placementApprovalRequestId String                   @unique @db.Uuid
+  status                     PaymentOrderStatus       @default(PENDING)
+  originalAmountRial         BigInt
+  discountAmountRial         BigInt                   @default(0)
+  payableAmountRial          BigInt
+  discountCodeId             String?                  @db.Uuid
+  discountCodeSnapshot       String?                  @db.VarChar(80)
+  paymentSource              PaymentSource?
+  paidAt                     DateTime?                @db.Timestamptz(3)
+  createdAt                  DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt                  DateTime                 @updatedAt @db.Timestamptz(3)
+  user                       User                     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  course                     Course                   @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  placementApprovalRequest   PlacementApprovalRequest @relation(fields: [placementApprovalRequestId], references: [id], onDelete: Restrict)
+  discountCode               DiscountCode?            @relation(fields: [discountCodeId], references: [id], onDelete: Restrict)
+  attempts                   PaymentAttempt[]
+
+  @@index([userId], map: "payment_orders_user_id_idx")
+  @@index([status], map: "payment_orders_status_idx")
+  @@map("payment_orders")
+}
+
+model PaymentAttempt {
+  id                   String               @id @default(uuid()) @db.Uuid
+  orderId              String               @db.Uuid
+  provider             String               @default("SEP") @db.VarChar(20)
+  status               PaymentAttemptStatus @default(CREATED)
+  originalAmountRial   BigInt
+  discountAmountRial   BigInt
+  payableAmountRial    BigInt
+  discountCodeId       String?              @db.Uuid
+  discountCodeSnapshot String?              @db.VarChar(80)
+  resNum               String               @unique @db.VarChar(80)
+  refNum               String?              @unique @db.VarChar(160)
+  gatewayState         String?              @db.VarChar(80)
+  failureCategory      String?              @db.VarChar(80)
+  createdAt            DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime             @updatedAt @db.Timestamptz(3)
+  verifiedAt           DateTime?            @db.Timestamptz(3)
+  failedAt             DateTime?            @db.Timestamptz(3)
+  order                PaymentOrder         @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  discountCode         DiscountCode?        @relation(fields: [discountCodeId], references: [id], onDelete: Restrict)
+
+  @@index([orderId], map: "payment_attempts_order_id_idx")
+  @@map("payment_attempts")
 }
 
 model PlacementAttemptAnswer {

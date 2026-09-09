@@ -146,7 +146,7 @@ export const footerGroups = getFooterGroups();
 
 export const announcement = {
   visible: true,
-  text: `مسیر یادگیری متناسب با هدف شما در ${officialBrand.persianName}.`,
+  text: `مسیر یادگیری متناسب با هدف شما در ${officialBrand.persianName}`,
 } as const;
 
 export const publicSite = {

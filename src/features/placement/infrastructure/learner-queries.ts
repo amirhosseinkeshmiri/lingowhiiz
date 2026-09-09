@@ -64,6 +64,7 @@ export async function getLearnerResult(attemptId: string, userId: string) {
             select: {
               id: true,
               status: true,
+              paymentOrder: { select: { status: true } },
               suggestedCourse: {
                 select: { title: true, slug: true, priceRial: true },
               },

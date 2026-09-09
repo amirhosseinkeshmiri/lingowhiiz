@@ -6,6 +6,9 @@ import { formatPhoneForAuthorizedAdmin } from "@/features/auth/domain/phone-disp
 import { formatRial } from "@/features/catalog/domain/money";
 import { approvePlacementRequestAction } from "@/features/placement-approval/application/actions";
 import { getPlacementApprovalRequest } from "@/features/placement-approval/infrastructure/queries";
+import { applyAdminDiscountAction } from "@/features/payments/application/actions";
+import { ensurePaymentOrderForApproval } from "@/features/payments/application/orders";
+import { DiscountApplyForm } from "@/features/payments/presentation/discount-form";
 
 export default async function PlacementRequestPage({
   params,
@@ -14,8 +17,13 @@ export default async function PlacementRequestPage({
 }) {
   const actor = await requireAdminRoutePermission("placement_requests.view");
   const { requestId } = await params;
-  const item = await getPlacementApprovalRequest(requestId);
+  let item = await getPlacementApprovalRequest(requestId);
   if (!item) notFound();
+  if (item.status === "APPROVED" && !item.paymentOrder) {
+    await ensurePaymentOrderForApproval(item.id, actor.userId);
+    item = await getPlacementApprovalRequest(requestId);
+    if (!item) notFound();
+  }
   return (
     <section className="admin-page">
       <header className="admin-page-heading">
@@ -52,7 +60,39 @@ export default async function PlacementRequestPage({
               : "مدیر"}
           </p>
         ) : null}
+        <p>
+          وضعیت پرداخت:{" "}
+          {item.paymentOrder?.status === "PAID"
+            ? "پرداخت شده"
+            : item.status === "APPROVED"
+              ? "در انتظار پرداخت"
+              : "پرداخت نشده"}
+        </p>
+        {item.paymentOrder?.status === "PAID" ? (
+          <>
+            <p>مبلغ: {formatRial(item.paymentOrder.payableAmountRial)}</p>
+            <p>تاریخ: {item.paymentOrder.paidAt?.toLocaleString("fa-IR")}</p>
+            <p>
+              RefNum:{" "}
+              <bdi dir="ltr">
+                {item.paymentOrder.attempts[0]?.refNum ?? "پرداخت رایگان"}
+              </bdi>
+            </p>
+          </>
+        ) : null}
       </section>
+      {item.paymentOrder?.status === "PENDING" &&
+      actor.permissions.has("discount_codes.edit") ? (
+        <section className="catalog-editor__section">
+          <h2>تخفیف پرداخت</h2>
+          <DiscountApplyForm
+            action={applyAdminDiscountAction}
+            approvalId={item.id}
+            defaultCode={item.paymentOrder.discountCodeSnapshot}
+            orderId={item.paymentOrder.id}
+          />
+        </section>
+      ) : null}
       {item.status === "PENDING_CONFIRMATION" &&
       actor.permissions.has("placement_requests.approve") ? (
         <form action={approvePlacementRequestAction}>

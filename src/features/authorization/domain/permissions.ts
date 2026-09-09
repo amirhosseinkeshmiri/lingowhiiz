@@ -26,6 +26,8 @@ export const permissionRegistry = {
   "placement_results.export": "خروجی نتایج",
   "placement_requests.view": "مشاهده درخواست‌های تأیید دوره",
   "placement_requests.approve": "تأیید دوره پیشنهادی",
+  "discount_codes.view": "مشاهده کدهای تخفیف",
+  "discount_codes.edit": "مدیریت کدهای تخفیف",
   "reward_wheels.view": "مشاهده گردونه‌ها",
   "reward_wheels.create": "ایجاد گردونه",
   "reward_wheels.edit": "ویرایش گردونه و جایزه‌ها",

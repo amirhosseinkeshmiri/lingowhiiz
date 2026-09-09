@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { requirePermission } from "@/features/authorization/application/guards";
 import { getPrisma } from "@/server/database/prisma";
+import { ValidationError } from "@/server/errors/app-error";
 import { resolveRequestId } from "@/server/security/request-id";
 import { assertSameOriginHeaders } from "@/server/security/same-origin";
 
@@ -23,35 +24,76 @@ export async function approvePlacementRequestAction(formData: FormData) {
       where: { id: input.requestId },
       select: {
         id: true,
+        userId: true,
         status: true,
         suggestedCourseId: true,
         placementAttemptId: true,
+        suggestedCourse: { select: { priceRial: true, status: true } },
       },
     });
-    if (current.status === "APPROVED") return current;
-    const updated = await tx.placementApprovalRequest.update({
-      where: { id: current.id },
-      data: {
-        status: "APPROVED",
-        approvedAt: new Date(),
-        approvedByUserId: actor.userId,
-      },
-    });
-    await tx.auditLog.create({
-      data: {
-        actorUserId: actor.userId,
-        requestId,
-        action: "placement.approval_approved",
-        entityType: "PlacementApprovalRequest",
-        entityId: current.id,
-        metadata: {
-          from: current.status,
-          to: "APPROVED",
-          courseId: current.suggestedCourseId,
-          attemptId: current.placementAttemptId,
+    if (
+      !current.suggestedCourse.priceRial ||
+      current.suggestedCourse.priceRial <= 0n
+    )
+      throw new ValidationError("برای دوره پیشنهادی قیمت معتبر ثبت نشده است.");
+    const updated =
+      current.status === "APPROVED"
+        ? current
+        : await tx.placementApprovalRequest.update({
+            where: { id: current.id },
+            data: {
+              status: "APPROVED",
+              approvedAt: new Date(),
+              approvedByUserId: actor.userId,
+            },
+          });
+    if (current.status !== "APPROVED") {
+      await tx.auditLog.create({
+        data: {
+          actorUserId: actor.userId,
+          requestId,
+          action: "placement.approval_approved",
+          entityType: "PlacementApprovalRequest",
+          entityId: current.id,
+          metadata: {
+            from: current.status,
+            to: "APPROVED",
+            courseId: current.suggestedCourseId,
+            attemptId: current.placementAttemptId,
+          },
         },
+      });
+    }
+    const existingOrder = await tx.paymentOrder.findUnique({
+      where: { placementApprovalRequestId: current.id },
+      select: { id: true },
+    });
+    const order = await tx.paymentOrder.upsert({
+      where: { placementApprovalRequestId: current.id },
+      update: {},
+      create: {
+        userId: current.userId,
+        courseId: current.suggestedCourseId,
+        placementApprovalRequestId: current.id,
+        originalAmountRial: current.suggestedCourse.priceRial,
+        payableAmountRial: current.suggestedCourse.priceRial,
       },
     });
+    if (!existingOrder)
+      await tx.auditLog.create({
+        data: {
+          actorUserId: actor.userId,
+          requestId,
+          action: "payment.order_provisioned",
+          entityType: "PaymentOrder",
+          entityId: order.id,
+          metadata: {
+            approvalId: current.id,
+            courseId: current.suggestedCourseId,
+            amountRial: current.suggestedCourse.priceRial.toString(),
+          },
+        },
+      });
     return updated;
   });
   revalidatePath("/admin/placement-requests");

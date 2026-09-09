@@ -119,12 +119,14 @@ export default async function AccountPage() {
                     مشاهده نتیجه
                   </Link>
                   {placement.value.result.approvalRequest?.status ===
-                  "APPROVED" ? (
+                    "APPROVED" &&
+                  placement.value.result.approvalRequest.paymentOrder
+                    ?.status !== "PAID" ? (
                     <Link
                       className="ui-button ui-button--secondary ui-button--medium"
                       href={`/account/course-payment/${placement.value.result.approvalRequest.id}`}
                     >
-                      مرحله پرداخت
+                      پرداخت و ثبت‌نام دوره
                     </Link>
                   ) : null}
                 </>

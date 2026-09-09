@@ -65,7 +65,7 @@ describe("PlacementResultCard", () => {
 
     expect(screen.getByText("تأیید شده")).toBeVisible();
     expect(
-      screen.getByRole("link", { name: "ادامه به مرحله پرداخت" }),
+      screen.getByRole("link", { name: "پرداخت و ثبت‌نام دوره" }),
     ).toHaveAttribute("href", "/account/course-payment/approval-1");
   });
 });

@@ -70,6 +70,16 @@ export default async function PlacementRequestsPage({
                 <p>
                   امتیاز {item.score} · {item.createdAt.toLocaleString("fa-IR")}
                 </p>
+                {item.status === "APPROVED" ? (
+                  <p>
+                    وضعیت پرداخت:{" "}
+                    {item.paymentOrder?.status === "PAID"
+                      ? "پرداخت شده"
+                      : "در انتظار پرداخت"}
+                  </p>
+                ) : (
+                  <p>وضعیت پرداخت: پرداخت نشده</p>
+                )}
               </div>
               <Link href={`/admin/placement-requests/${item.id}`}>
                 بررسی درخواست

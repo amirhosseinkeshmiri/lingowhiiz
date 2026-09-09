@@ -31,3 +31,5 @@ blob-report/
 # TypeScript
 *.tsbuildinfo
 chat.md
+
+TEMP/

@@ -10,7 +10,7 @@ import { roleKeys, roleRegistry } from "./roles";
 describe("authorization policy", () => {
   it("keeps a unique typed permission registry without wildcards", () => {
     expect(new Set(permissionKeys).size).toBe(permissionKeys.length);
-    expect(permissionKeys).toHaveLength(42);
+    expect(permissionKeys).toHaveLength(44);
     expect(permissionKeys.some((key) => key.includes("*"))).toBe(false);
     expect(isPermissionKey("dashboard.view")).toBe(true);
     expect(isPermissionKey("dashboard.veiw")).toBe(false);
