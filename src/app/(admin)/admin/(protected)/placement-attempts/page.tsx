@@ -27,10 +27,7 @@ export default async function PlacementAttemptsPage({
         <div>
           <p className="admin-eyebrow">داده آموزشی خصوصی</p>
           <h1>تلاش‌ها و نتایج تعیین سطح</h1>
-          <p>
-            شماره تماس در فهرست ماسک می‌شود و جزئیات فقط با دسترسی مجاز دیده
-            می‌شود.
-          </p>
+          <p>فهرست عملیاتی تماس، مصاحبه، تصمیم نهایی دوره و وضعیت پرداخت.</p>
         </div>
       </header>
       <form className="catalog-filters placement-attempt-filters">
@@ -153,12 +150,37 @@ export default async function PlacementAttemptsPage({
             <article key={attempt.id}>
               <div>
                 <span className="catalog-status">{attempt.status}</span>
-                <h2>{attempt.test.title}</h2>
-                <p dir="ltr">{attempt.maskedPhone}</p>
+                <h2>{attempt.learnerName}</h2>
+                <p>
+                  <a dir="ltr" href={`tel:${attempt.phoneNumber}`}>
+                    {attempt.displayPhone}
+                  </a>
+                </p>
                 <p>
                   نسخه {attempt.testVersion.versionNumber} ·{" "}
                   {attempt.score ?? "—"} از {attempt.maximumScore ?? "—"} ·{" "}
                   {attempt.calculatedLevelTitle ?? "بدون نتیجه"}
+                </p>
+                <p>
+                  پیشنهاد آزمون:{" "}
+                  {attempt.result?.suggestedCourse?.title ?? "ثبت نشده"}
+                </p>
+                <p>
+                  دوره نهایی:{" "}
+                  {attempt.approvalRequest?.approvedCourse?.title ??
+                    "هنوز تعیین نشده"}
+                </p>
+                <p>
+                  مصاحبه/تأیید:{" "}
+                  {attempt.approvalRequest?.status === "APPROVED"
+                    ? "تأیید شده"
+                    : "در انتظار مصاحبه"}{" "}
+                  · پرداخت:{" "}
+                  {attempt.approvalRequest?.paymentOrder?.status === "PAID"
+                    ? "پرداخت شده"
+                    : attempt.approvalRequest?.status === "APPROVED"
+                      ? "در انتظار پرداخت"
+                      : "فعال نشده"}
                 </p>
                 <small>
                   {attempt.reviewStatus} ·{" "}
@@ -168,6 +190,13 @@ export default async function PlacementAttemptsPage({
               <Link href={`/admin/placement-attempts/${attempt.id}`}>
                 بررسی تلاش
               </Link>
+              {attempt.approvalRequest ? (
+                <Link
+                  href={`/admin/placement-requests/${attempt.approvalRequest.id}`}
+                >
+                  بررسی و تعیین دوره
+                </Link>
+              ) : null}
             </article>
           ))}
         </div>

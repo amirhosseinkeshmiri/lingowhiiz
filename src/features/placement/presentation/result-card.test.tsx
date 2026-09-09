@@ -65,7 +65,22 @@ describe("PlacementResultCard", () => {
 
     expect(screen.getByText("تأیید شده")).toBeVisible();
     expect(
-      screen.getByRole("link", { name: "پرداخت و ثبت‌نام دوره" }),
+      screen.getByRole("link", { name: "پرداخت و ثبت‌نام Lecture 3" }),
+    ).toHaveAttribute("href", "/account/course-payment/approval-1");
+  });
+
+  it("uses the human-approved course for enrollment without replacing the test suggestion", () => {
+    const result = resultFixture("APPROVED");
+    result.approvalRequest!.approvedCourse = {
+      title: "Evolve 1",
+      slug: "evolve-1",
+      priceRial: 25_000_000n,
+    };
+    render(<PlacementResultCard result={result} />);
+    expect(screen.getByText("Evolve 1", { selector: "h2" })).toBeVisible();
+    expect(screen.getByText(/دوره نهایی شما Evolve 1 است/)).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "پرداخت و ثبت‌نام Evolve 1" }),
     ).toHaveAttribute("href", "/account/course-payment/approval-1");
   });
 });

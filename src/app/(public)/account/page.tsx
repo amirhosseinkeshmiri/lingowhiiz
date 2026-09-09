@@ -100,10 +100,10 @@ export default async function AccountPage() {
                     <p>
                       دوره پیشنهادی:{" "}
                       <strong>
-                        {
+                        {placement.value.result.approvalRequest.approvedCourse
+                          ?.title ??
                           placement.value.result.approvalRequest.suggestedCourse
-                            .title
-                        }
+                            .title}
                       </strong>{" "}
                       ·{" "}
                       {placement.value.result.approvalRequest.status ===
@@ -126,7 +126,11 @@ export default async function AccountPage() {
                       className="ui-button ui-button--secondary ui-button--medium"
                       href={`/account/course-payment/${placement.value.result.approvalRequest.id}`}
                     >
-                      پرداخت و ثبت‌نام دوره
+                      پرداخت و ثبت‌نام{" "}
+                      {placement.value.result.approvalRequest.approvedCourse
+                        ?.title ??
+                        placement.value.result.approvalRequest.suggestedCourse
+                          .title}
                     </Link>
                   ) : null}
                 </>

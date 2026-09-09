@@ -63,12 +63,18 @@ export default async function PlacementRequestsPage({
                 <h2>{item.suggestedCourse.title}</h2>
                 <p>
                   {getUserDisplayName(item.user.profile)} ·{" "}
-                  <bdi dir="ltr">
-                    {formatPhoneForAuthorizedAdmin(item.user.phoneNumber)}
-                  </bdi>
+                  <a href={`tel:${item.user.phoneNumber}`}>
+                    <bdi dir="ltr">
+                      {formatPhoneForAuthorizedAdmin(item.user.phoneNumber)}
+                    </bdi>
+                  </a>
                 </p>
                 <p>
                   امتیاز {item.score} · {item.createdAt.toLocaleString("fa-IR")}
+                </p>
+                <p>
+                  پیشنهاد آزمون: {item.suggestedCourse.title} · دوره نهایی:{" "}
+                  {item.approvedCourse?.title ?? "هنوز تعیین نشده"}
                 </p>
                 {item.status === "APPROVED" ? (
                   <p>

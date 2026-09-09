@@ -513,61 +513,62 @@ model CourseLanguage {
 }
 
 model Course {
-  id                              String                           @id @default(uuid()) @db.Uuid
-  categoryId                      String                           @db.Uuid
-  languageId                      String?                          @db.Uuid
-  title                           String                           @db.VarChar(180)
-  slug                            String                           @unique @db.VarChar(140)
-  shortDescription                String?                          @db.VarChar(420)
-  fullDescription                 String?                          @db.Text
-  goal                            String?                          @db.Text
-  audience                        String?                          @db.VarChar(320)
-  suitableAgeText                 String?                          @db.VarChar(160)
-  language                        String?                          @db.VarChar(80)
-  level                           String?                          @db.VarChar(120)
-  status                          PublicationStatus                @default(DRAFT)
-  registrationStatus              RegistrationStatus               @default(CLOSED)
-  featured                        Boolean                          @default(false)
-  durationText                    String?                          @db.VarChar(160)
-  sessionCount                    Int?
-  capacity                        Int?
-  pricingType                     PricingType                      @default(UNSET)
-  priceMinor                      BigInt?
-  discountPriceMinor              BigInt?
-  currency                        String?                          @db.Char(3)
-  descriptionDocument             Json?
+  id                                 String                           @id @default(uuid()) @db.Uuid
+  categoryId                         String                           @db.Uuid
+  languageId                         String?                          @db.Uuid
+  title                              String                           @db.VarChar(180)
+  slug                               String                           @unique @db.VarChar(140)
+  shortDescription                   String?                          @db.VarChar(420)
+  fullDescription                    String?                          @db.Text
+  goal                               String?                          @db.Text
+  audience                           String?                          @db.VarChar(320)
+  suitableAgeText                    String?                          @db.VarChar(160)
+  language                           String?                          @db.VarChar(80)
+  level                              String?                          @db.VarChar(120)
+  status                             PublicationStatus                @default(DRAFT)
+  registrationStatus                 RegistrationStatus               @default(CLOSED)
+  featured                           Boolean                          @default(false)
+  durationText                       String?                          @db.VarChar(160)
+  sessionCount                       Int?
+  capacity                           Int?
+  pricingType                        PricingType                      @default(UNSET)
+  priceMinor                         BigInt?
+  discountPriceMinor                 BigInt?
+  currency                           String?                          @db.Char(3)
+  descriptionDocument                Json?
   /// Legacy placement range retained for historical V1 matching only.
-  placementScoreMin               Int?
+  placementScoreMin                  Int?
   /// Legacy placement range retained for historical V1 matching only.
-  placementScoreMax               Int?
-  priceRial                       BigInt?
-  registrationInstructions        String?                          @db.Text
-  coverMediaId                    String?                          @db.Uuid
-  seoTitle                        String?                          @db.VarChar(180)
-  seoDescription                  String?                          @db.VarChar(320)
-  publishedAt                     DateTime?                        @db.Timestamptz(3)
-  archivedAt                      DateTime?                        @db.Timestamptz(3)
-  createdAt                       DateTime                         @default(now()) @db.Timestamptz(3)
-  updatedAt                       DateTime                         @updatedAt @db.Timestamptz(3)
-  category                        CourseCategory                   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  courseLanguage                  CourseLanguage?                  @relation(fields: [languageId], references: [id], onDelete: Restrict)
-  coverMedia                      MediaAsset?                      @relation("CourseCover", fields: [coverMediaId], references: [id], onDelete: Restrict)
-  modes                           CourseModeAssignment[]
-  schedules                       CourseSchedule[]
-  books                           CourseBook[]
-  prerequisites                   CoursePrerequisite[]
-  outcomes                        CourseOutcome[]
-  syllabusItems                   CourseSyllabusItem[]
-  instructors                     CourseInstructor[]
-  galleryItems                    CourseGalleryItem[]
-  placementRecommendations        PlacementLevelRecommendation[]
-  placementVersionRecommendations PlacementVersionRecommendation[]
-  contactSubmissions              ContactSubmission[]
-  placementApprovalRequests       PlacementApprovalRequest[]
-  placementTestCourses            PlacementTestCourse[]
-  placementVersionCourses         PlacementVersionCourse[]
-  placementResults                PlacementResult[]
-  paymentOrders                   PaymentOrder[]
+  placementScoreMax                  Int?
+  priceRial                          BigInt?
+  registrationInstructions           String?                          @db.Text
+  coverMediaId                       String?                          @db.Uuid
+  seoTitle                           String?                          @db.VarChar(180)
+  seoDescription                     String?                          @db.VarChar(320)
+  publishedAt                        DateTime?                        @db.Timestamptz(3)
+  archivedAt                         DateTime?                        @db.Timestamptz(3)
+  createdAt                          DateTime                         @default(now()) @db.Timestamptz(3)
+  updatedAt                          DateTime                         @updatedAt @db.Timestamptz(3)
+  category                           CourseCategory                   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  courseLanguage                     CourseLanguage?                  @relation(fields: [languageId], references: [id], onDelete: Restrict)
+  coverMedia                         MediaAsset?                      @relation("CourseCover", fields: [coverMediaId], references: [id], onDelete: Restrict)
+  modes                              CourseModeAssignment[]
+  schedules                          CourseSchedule[]
+  books                              CourseBook[]
+  prerequisites                      CoursePrerequisite[]
+  outcomes                           CourseOutcome[]
+  syllabusItems                      CourseSyllabusItem[]
+  instructors                        CourseInstructor[]
+  galleryItems                       CourseGalleryItem[]
+  placementRecommendations           PlacementLevelRecommendation[]
+  placementVersionRecommendations    PlacementVersionRecommendation[]
+  contactSubmissions                 ContactSubmission[]
+  suggestedPlacementApprovalRequests PlacementApprovalRequest[]       @relation("PlacementSuggestedCourse")
+  approvedPlacementApprovalRequests  PlacementApprovalRequest[]       @relation("PlacementApprovedCourse")
+  placementTestCourses               PlacementTestCourse[]
+  placementVersionCourses            PlacementVersionCourse[]
+  placementResults                   PlacementResult[]
+  paymentOrders                      PaymentOrder[]
 
   @@index([status, publishedAt], map: "courses_status_published_at_idx")
   @@index([categoryId, status, publishedAt], map: "courses_category_status_published_at_idx")
@@ -1143,6 +1144,7 @@ model PlacementApprovalRequest {
   userId             String                  @db.Uuid
   placementAttemptId String                  @unique @db.Uuid
   suggestedCourseId  String                  @db.Uuid
+  approvedCourseId   String?                 @db.Uuid
   score              Int
   status             PlacementApprovalStatus @default(PENDING_CONFIRMATION)
   approvedAt         DateTime?               @db.Timestamptz(3)
@@ -1151,13 +1153,15 @@ model PlacementApprovalRequest {
   updatedAt          DateTime                @updatedAt @db.Timestamptz(3)
   user               User                    @relation("PlacementApprovalLearner", fields: [userId], references: [id], onDelete: Restrict)
   placementAttempt   PlacementAttempt        @relation(fields: [placementAttemptId], references: [id], onDelete: Restrict)
-  suggestedCourse    Course                  @relation(fields: [suggestedCourseId], references: [id], onDelete: Restrict)
+  suggestedCourse    Course                  @relation("PlacementSuggestedCourse", fields: [suggestedCourseId], references: [id], onDelete: Restrict)
+  approvedCourse     Course?                 @relation("PlacementApprovedCourse", fields: [approvedCourseId], references: [id], onDelete: Restrict)
   approvedByUser     User?                   @relation("PlacementApprovalActor", fields: [approvedByUserId], references: [id], onDelete: Restrict)
   paymentOrder       PaymentOrder?
 
   @@index([status, createdAt], map: "placement_approval_requests_status_created_idx")
   @@index([userId, createdAt], map: "placement_approval_requests_user_created_idx")
   @@index([suggestedCourseId], map: "placement_approval_requests_course_idx")
+  @@index([approvedCourseId], map: "placement_approval_requests_approved_course_idx")
   @@index([approvedByUserId], map: "placement_approval_requests_approver_idx")
   @@map("placement_approval_requests")
 }

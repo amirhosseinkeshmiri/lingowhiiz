@@ -10,6 +10,7 @@ export function PlacementResultCard({ result }: { result: LearnerResult }) {
   const approved = approval?.status === "APPROVED";
   const paid = approval?.paymentOrder?.status === "PAID";
   const suggestedCourse = approval?.suggestedCourse.title ?? result.levelTitle;
+  const approvedCourse = approval?.approvedCourse?.title ?? suggestedCourse;
 
   return (
     <article className="placement-card placement-result-card">
@@ -77,10 +78,12 @@ export function PlacementResultCard({ result }: { result: LearnerResult }) {
               <span className="placement-status-badge">
                 {approved ? "تأیید شده" : "در انتظار تأیید"}
               </span>
-              <h2>{approval.suggestedCourse.title}</h2>
+              <h2>
+                {approved ? approvedCourse : approval.suggestedCourse.title}
+              </h2>
               <p>
                 {approved
-                  ? "سطح و دوره پیشنهادی شما توسط تیم آموزشی تأیید شده است."
+                  ? `پس از بررسی و مصاحبه، دوره نهایی شما ${approvedCourse} است.`
                   : "کارشناسان ما برای تأیید نهایی سطح و انجام مصاحبه آنلاین با شما تماس خواهند گرفت."}
               </p>
             </div>
@@ -89,7 +92,7 @@ export function PlacementResultCard({ result }: { result: LearnerResult }) {
                 className="ui-button ui-button--primary ui-button--medium"
                 href={`/account/course-payment/${approval.id}`}
               >
-                پرداخت و ثبت‌نام دوره
+                پرداخت و ثبت‌نام {approvedCourse}
               </Link>
             ) : null}
             {paid ? <strong>پرداخت با موفقیت انجام شد</strong> : null}

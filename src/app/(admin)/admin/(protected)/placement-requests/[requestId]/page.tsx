@@ -4,8 +4,11 @@ import { getUserDisplayName } from "@/features/account/domain/identity";
 import { requireAdminRoutePermission } from "@/features/authorization/application/guards";
 import { formatPhoneForAuthorizedAdmin } from "@/features/auth/domain/phone-display";
 import { formatRial } from "@/features/catalog/domain/money";
-import { approvePlacementRequestAction } from "@/features/placement-approval/application/actions";
-import { getPlacementApprovalRequest } from "@/features/placement-approval/infrastructure/queries";
+import {
+  getApprovalCourseOptions,
+  getPlacementApprovalRequest,
+} from "@/features/placement-approval/infrastructure/queries";
+import { CourseDecisionForm } from "@/features/placement-approval/presentation/course-decision-form";
 import { applyAdminDiscountAction } from "@/features/payments/application/actions";
 import { ensurePaymentOrderForApproval } from "@/features/payments/application/orders";
 import { DiscountApplyForm } from "@/features/payments/presentation/discount-form";
@@ -24,6 +27,10 @@ export default async function PlacementRequestPage({
     item = await getPlacementApprovalRequest(requestId);
     if (!item) notFound();
   }
+  const courses = await getApprovalCourseOptions(
+    item.suggestedCourse.languageId,
+    item.approvedCourse?.id,
+  );
   return (
     <section className="admin-page">
       <header className="admin-page-heading">
@@ -31,7 +38,7 @@ export default async function PlacementRequestPage({
           <p className="admin-eyebrow">
             {item.status === "APPROVED" ? "تأییدشده" : "در انتظار تأیید"}
           </p>
-          <h1>{item.suggestedCourse.title}</h1>
+          <h1>{item.approvedCourse?.title ?? item.suggestedCourse.title}</h1>
           <p>
             آزمون {item.placementAttempt.test.title} · امتیاز {item.score}
           </p>
@@ -39,13 +46,26 @@ export default async function PlacementRequestPage({
       </header>
       <section className="catalog-editor__section">
         <h2>زبان‌آموز</h2>
-        <p>{getUserDisplayName(item.user.profile)}</p>
+        <p>نام: {item.user.profile?.firstName ?? "ثبت نشده"}</p>
+        <p>نام خانوادگی: {item.user.profile?.lastName ?? "ثبت نشده"}</p>
         <p>
-          <bdi dir="ltr">
-            {formatPhoneForAuthorizedAdmin(item.user.phoneNumber)}
-          </bdi>
+          <a href={`tel:${item.user.phoneNumber}`}>
+            <bdi dir="ltr">
+              {formatPhoneForAuthorizedAdmin(item.user.phoneNumber)}
+            </bdi>
+          </a>
         </p>
-        <p>قیمت: {formatRial(item.suggestedCourse.priceRial) ?? "ثبت نشده"}</p>
+        <p>
+          پیشنهاد خودکار آزمون: <strong>{item.suggestedCourse.title}</strong>
+        </p>
+        <p>
+          دوره نهایی:{" "}
+          <strong>{item.approvedCourse?.title ?? "هنوز تعیین نشده"}</strong>
+          {item.approvedCourse &&
+          item.approvedCourse.id !== item.suggestedCourse.id
+            ? " · تغییر پس از مصاحبه"
+            : ""}
+        </p>
         <p>ثبت درخواست: {item.createdAt.toLocaleString("fa-IR")}</p>
         {item.approvedAt ? (
           <p>
@@ -81,6 +101,21 @@ export default async function PlacementRequestPage({
           </>
         ) : null}
       </section>
+      {actor.permissions.has("placement_requests.approve") &&
+      item.paymentOrder?.status !== "PAID" ? (
+        <CourseDecisionForm
+          approved={item.status === "APPROVED"}
+          approvedCourseId={item.approvedCourse?.id ?? null}
+          courses={courses}
+          requestId={item.id}
+          suggestedCourseId={item.suggestedCourse.id}
+        />
+      ) : null}
+      {item.paymentOrder?.status === "PAID" ? (
+        <div className="ui-alert ui-alert--information">
+          پرداخت انجام شده؛ دوره نهایی دیگر از این بخش قابل تغییر نیست.
+        </div>
+      ) : null}
       {item.paymentOrder?.status === "PENDING" &&
       actor.permissions.has("discount_codes.edit") ? (
         <section className="catalog-editor__section">
@@ -92,15 +127,6 @@ export default async function PlacementRequestPage({
             orderId={item.paymentOrder.id}
           />
         </section>
-      ) : null}
-      {item.status === "PENDING_CONFIRMATION" &&
-      actor.permissions.has("placement_requests.approve") ? (
-        <form action={approvePlacementRequestAction}>
-          <input name="requestId" type="hidden" value={item.id} />
-          <button className="ui-button ui-button--primary" type="submit">
-            تأیید دوره پیشنهادی
-          </button>
-        </form>
       ) : null}
     </section>
   );

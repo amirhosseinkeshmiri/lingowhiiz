@@ -33,26 +33,26 @@ export async function ensurePaymentOrderForApproval(
         suggestedCourse: {
           select: { id: true, priceRial: true, status: true },
         },
+        approvedCourse: {
+          select: { id: true, priceRial: true, status: true },
+        },
       },
     });
     if (!approval) throw new NotFoundError("درخواست تأیید پیدا نشد.");
     if (approval.status !== "APPROVED")
       throw new ConflictError("دوره هنوز تأیید نشده است.");
-    if (
-      approval.suggestedCourse.status !== "PUBLISHED" ||
-      !approval.suggestedCourse.priceRial ||
-      approval.suggestedCourse.priceRial <= 0n
-    )
+    const finalCourse = approval.approvedCourse ?? approval.suggestedCourse;
+    if (!finalCourse.priceRial || finalCourse.priceRial <= 0n)
       throw new ValidationError(
         "دوره تأییدشده در حال حاضر امکان پرداخت ندارد.",
       );
     const order = await tx.paymentOrder.create({
       data: {
         userId: approval.userId,
-        courseId: approval.suggestedCourse.id,
+        courseId: finalCourse.id,
         placementApprovalRequestId: approval.id,
-        originalAmountRial: approval.suggestedCourse.priceRial,
-        payableAmountRial: approval.suggestedCourse.priceRial,
+        originalAmountRial: finalCourse.priceRial,
+        payableAmountRial: finalCourse.priceRial,
       },
     });
     await tx.auditLog.create({

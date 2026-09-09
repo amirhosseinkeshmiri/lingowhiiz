@@ -32,6 +32,7 @@ export async function getPlacementApprovalRequests(input: {
           },
         },
         suggestedCourse: { select: { title: true } },
+        approvedCourse: { select: { title: true } },
       },
     }),
     getPrisma().placementApprovalRequest.count({ where }),
@@ -70,6 +71,15 @@ export function getPlacementApprovalRequest(id: string) {
         },
       },
       suggestedCourse: {
+        select: {
+          id: true,
+          title: true,
+          slug: true,
+          priceRial: true,
+          languageId: true,
+        },
+      },
+      approvedCourse: {
         select: { id: true, title: true, slug: true, priceRial: true },
       },
       placementAttempt: {
@@ -85,6 +95,35 @@ export function getPlacementApprovalRequest(id: string) {
       },
     },
   });
+}
+
+export async function getApprovalCourseOptions(
+  suggestedLanguageId: string | null,
+  approvedCourseId?: string | null,
+) {
+  const courses = await getPrisma().course.findMany({
+    where: {
+      OR: [
+        { status: "PUBLISHED", priceRial: { gt: 0 } },
+        ...(approvedCourseId ? [{ id: approvedCourseId }] : []),
+      ],
+    },
+    orderBy: { title: "asc" },
+    take: 200,
+    select: {
+      id: true,
+      title: true,
+      priceRial: true,
+      languageId: true,
+      courseLanguage: { select: { title: true } },
+      category: { select: { title: true } },
+    },
+  });
+  return courses.sort(
+    (a, b) =>
+      Number(b.languageId === suggestedLanguageId) -
+      Number(a.languageId === suggestedLanguageId),
+  );
 }
 
 export function getPaymentEligibility(requestId: string, userId: string) {

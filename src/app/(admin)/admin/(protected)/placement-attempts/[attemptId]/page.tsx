@@ -28,8 +28,10 @@ export default async function PlacementAttemptDetailPage({
           <h1>{attempt.test.title}</h1>
           <p>
             {attempt.user.displayName ?? "کاربر"} ·{" "}
-            <bdi dir="ltr">{attempt.user.maskedPhone}</bdi> · نسخه{" "}
-            {attempt.testVersion.versionNumber}
+            <a href={`tel:${attempt.user.phoneNumber}`}>
+              <bdi dir="ltr">{attempt.user.displayPhone}</bdi>
+            </a>{" "}
+            · نسخه {attempt.testVersion.versionNumber}
           </p>
         </div>
       </header>
