@@ -41,6 +41,18 @@ describe("admin recovery drafts", () => {
     expect(first).not.toBe(second);
   });
 
+  it("isolates instructor create/edit drafts from courses and other instructors", () => {
+    const create = adminRecoveryKey("instructor", "new");
+    const first = adminRecoveryKey("instructor", "instructor-1");
+    const second = adminRecoveryKey("instructor", "instructor-2");
+    const course = adminRecoveryKey("course", "instructor-1");
+    const draft = serializeAdminRecoveryDraft(first, new FormData());
+
+    expect(new Set([create, first, second, course])).toHaveLength(4);
+    expect(parseAdminRecoveryDraft(JSON.stringify(draft), second)).toBeNull();
+    expect(parseAdminRecoveryDraft(JSON.stringify(draft), course)).toBeNull();
+  });
+
   it("rejects expired, future, malformed, and version-mismatched values", () => {
     const key = adminRecoveryKey("placement-test", "new");
     const now = new Date("2026-08-26T08:00:00.000Z");

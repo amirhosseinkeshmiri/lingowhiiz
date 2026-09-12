@@ -15,6 +15,7 @@ import {
   calculateDiscount,
   normalizeDiscountCode,
 } from "../domain/discount";
+import { paymentAttemptActiveAfter } from "../domain/payment-attempt";
 
 export async function ensurePaymentOrderForApproval(
   approvalId: string,
@@ -136,7 +137,7 @@ export async function setOrderDiscount(input: {
         where: {
           orderId: order.id,
           status: { in: ["CREATED", "REDIRECT_READY"] },
-          createdAt: { gt: new Date(Date.now() - 15 * 60_000) },
+          createdAt: { gt: paymentAttemptActiveAfter() },
         },
         select: { id: true },
       });

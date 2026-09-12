@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { parsePaymentInitiationResponse } from "../domain/initiation-response";
+
 export function PaymentButton({ orderId }: { orderId: string }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -14,15 +16,10 @@ export function PaymentButton({ orderId }: { orderId: string }) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ orderId }),
       });
-      const body = (await response.json()) as {
-        redirectUrl?: string;
-        receiptUrl?: string;
-        message?: string;
-      };
-      if (!response.ok)
-        throw new Error(body.message || "اتصال به درگاه انجام نشد.");
-      const destination = body.redirectUrl ?? body.receiptUrl;
-      if (!destination) throw new Error("پاسخ درگاه معتبر نیست.");
+      const destination = await parsePaymentInitiationResponse(
+        response,
+        window.location.origin,
+      );
       window.location.assign(destination);
     } catch (caught) {
       setError(

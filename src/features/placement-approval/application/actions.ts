@@ -10,7 +10,9 @@ import {
   calculateDiscount,
   normalizeDiscountCode,
 } from "@/features/payments/domain/discount";
+import { paymentAttemptActiveAfter } from "@/features/payments/domain/payment-attempt";
 import { getPrisma } from "@/server/database/prisma";
+import { actionErrorMessage } from "@/server/errors/action-error";
 import { ConflictError, ValidationError } from "@/server/errors/app-error";
 import { resolveRequestId } from "@/server/security/request-id";
 import { assertSameOriginHeaders } from "@/server/security/same-origin";
@@ -21,6 +23,7 @@ const schema = z.object({
   discountCode: z.string().trim().max(80).default(""),
   confirmOverride: z.string().optional(),
 });
+export type PlacementApprovalActionState = { ok: boolean; message: string };
 async function actionContext() {
   const actor = await requirePermission("placement_requests.approve");
   const incoming = await headers();
@@ -44,7 +47,7 @@ function refresh(item: { id: string; placementAttemptId: string }) {
   revalidatePath(`/account/course-payment/${item.id}`);
 }
 
-export async function approvePlacementRequestAction(formData: FormData) {
+async function approvePlacementRequest(formData: FormData) {
   const { actor, requestId } = await actionContext();
   const input = schema.parse(Object.fromEntries(formData));
   const approval = await getPrisma().$transaction(async (tx) => {
@@ -123,7 +126,7 @@ export async function approvePlacementRequestAction(formData: FormData) {
   refresh(approval);
 }
 
-export async function changeApprovedCourseAction(formData: FormData) {
+async function changeApprovedCourse(formData: FormData) {
   const { actor, requestId } = await actionContext();
   const input = schema
     .omit({ discountCode: true })
@@ -140,14 +143,24 @@ export async function changeApprovedCourseAction(formData: FormData) {
       throw new ConflictError(
         "پرداخت انجام شده؛ دوره نهایی دیگر از این بخش قابل تغییر نیست.",
       );
-    const active = await tx.paymentAttempt.findFirst({
+    const blockingAttempt = await tx.paymentAttempt.findFirst({
       where: {
         orderId: current.paymentOrder.id,
-        status: { in: ["CREATED", "REDIRECT_READY"] },
+        OR: [
+          { status: "VERIFIED" },
+          {
+            status: { in: ["CREATED", "REDIRECT_READY"] },
+            createdAt: { gt: paymentAttemptActiveAfter() },
+          },
+        ],
       },
-      select: { id: true },
+      select: { id: true, status: true },
     });
-    if (active)
+    if (blockingAttempt?.status === "VERIFIED")
+      throw new ConflictError(
+        "پرداخت تأیید شده است؛ دوره نهایی دیگر قابل تغییر نیست.",
+      );
+    if (blockingAttempt)
       throw new ConflictError(
         "به‌دلیل وجود پرداخت در جریان، تغییر دوره نهایی ممکن نیست.",
       );
@@ -206,4 +219,35 @@ export async function changeApprovedCourseAction(formData: FormData) {
     return current;
   });
   refresh(approval);
+}
+
+function failure(
+  error: unknown,
+  fallback: string,
+): PlacementApprovalActionState {
+  return { ok: false, message: actionErrorMessage(error, fallback) };
+}
+
+export async function approvePlacementRequestAction(
+  _state: PlacementApprovalActionState,
+  formData: FormData,
+): Promise<PlacementApprovalActionState> {
+  try {
+    await approvePlacementRequest(formData);
+    return { ok: true, message: "دوره نهایی تأیید و پرداخت فعال شد." };
+  } catch (error) {
+    return failure(error, "تأیید دوره نهایی انجام نشد.");
+  }
+}
+
+export async function changeApprovedCourseAction(
+  _state: PlacementApprovalActionState,
+  formData: FormData,
+): Promise<PlacementApprovalActionState> {
+  try {
+    await changeApprovedCourse(formData);
+    return { ok: true, message: "دوره نهایی و مبلغ سفارش به‌روز شد." };
+  } catch (error) {
+    return failure(error, "تغییر دوره نهایی انجام نشد.");
+  }
 }

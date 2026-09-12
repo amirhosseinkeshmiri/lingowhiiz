@@ -12,6 +12,21 @@ export const SEP_VERIFY_ENDPOINT =
   "https://sep.shaparak.ir/verifyTxnRandomSessionkey/ipg/VerifyTransaction";
 export const SEP_CALLBACK_PATH = "/api/payments/sep/callback";
 
+export function validateSepPaymentRedirectUrl(value: string) {
+  const redirect = new URL(value);
+  if (
+    redirect.protocol !== "https:" ||
+    redirect.origin !== new URL(SEP_PAYMENT_ENDPOINT).origin ||
+    redirect.pathname !== new URL(SEP_PAYMENT_ENDPOINT).pathname ||
+    !redirect.searchParams.get("token") ||
+    redirect.username ||
+    redirect.password ||
+    redirect.hash
+  )
+    throw new ExternalServiceError();
+  return redirect.toString();
+}
+
 export function validateSepCallbackUrl(
   value: string,
   appUrl: URL,
@@ -100,7 +115,7 @@ export async function requestSepToken(
   if (!token) throw new ExternalServiceError();
   const redirect = new URL(SEP_PAYMENT_ENDPOINT);
   redirect.searchParams.set("token", token);
-  return { redirectUrl: redirect.toString() };
+  return { redirectUrl: validateSepPaymentRedirectUrl(redirect.toString()) };
 }
 
 export async function verifySepTransaction(

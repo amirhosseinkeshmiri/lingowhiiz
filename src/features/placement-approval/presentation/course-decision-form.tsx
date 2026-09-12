@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useActionState, useState } from "react";
 import {
   approvePlacementRequestAction,
   changeApprovedCourseAction,
+  type PlacementApprovalActionState,
 } from "../application/actions";
 
 type CourseOption = {
@@ -16,6 +17,10 @@ type CourseOption = {
 };
 const money = (value: bigint) =>
   `${new Intl.NumberFormat("fa-IR").format(value)} ریال`;
+const initialActionState: PlacementApprovalActionState = {
+  ok: false,
+  message: "",
+};
 
 export function CourseDecisionForm({
   requestId,
@@ -31,6 +36,10 @@ export function CourseDecisionForm({
   approved: boolean;
 }) {
   const initial = approvedCourseId ?? suggestedCourseId;
+  const [actionState, formAction, pending] = useActionState(
+    approved ? changeApprovedCourseAction : approvePlacementRequestAction,
+    initialActionState,
+  );
   const [selectedId, setSelectedId] = useState(initial);
   const [query, setQuery] = useState("");
   const selected = courses.find((course) => course.id === selectedId);
@@ -55,11 +64,18 @@ export function CourseDecisionForm({
   const override = selectedId !== suggestedCourseId;
   return (
     <form
-      action={
-        approved ? changeApprovedCourseAction : approvePlacementRequestAction
-      }
+      action={formAction}
+      aria-busy={pending || undefined}
       className="catalog-editor__section"
     >
+      {actionState.message ? (
+        <p
+          className={`ui-alert ${actionState.ok ? "ui-alert--success" : "ui-alert--danger"}`}
+          role={actionState.ok ? "status" : "alert"}
+        >
+          {actionState.message}
+        </p>
+      ) : null}
       <input name="requestId" type="hidden" value={requestId} />
       <label className="ui-field">
         <span>جست‌وجوی دوره</span>
@@ -121,8 +137,16 @@ export function CourseDecisionForm({
           <input dir="ltr" name="discountCode" />
         </label>
       ) : null}
-      <button className="ui-button ui-button--primary" type="submit">
-        {approved ? "تغییر دوره نهایی" : "تأیید نهایی و فعال‌سازی پرداخت"}
+      <button
+        className="ui-button ui-button--primary"
+        disabled={pending}
+        type="submit"
+      >
+        {pending
+          ? "در حال ذخیره…"
+          : approved
+            ? "تغییر دوره نهایی"
+            : "تأیید نهایی و فعال‌سازی پرداخت"}
       </button>
     </form>
   );

@@ -1,10 +1,17 @@
 "use client";
 
 import type { Prisma } from "@prisma/client";
-import { useActionState, useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 import { Input, Select, Textarea } from "@/components/ui";
+import { adminRecoveryKey } from "@/features/admin/domain/recovery-draft";
+import {
+  AdminErrorSummary,
+  AdminRecoveryNotice,
+  AdminSaveStatus,
+  useAdminAuthoringForm,
+} from "@/features/admin/presentation/admin-authoring";
 import {
   saveInstructorAction,
   type CatalogActionState,
@@ -14,6 +21,21 @@ type Record = Prisma.InstructorGetPayload<{
   include: { expertise: true; certificates: true };
 }>;
 const initialState: CatalogActionState = { ok: false, message: "" };
+const fieldLabels = {
+  displayName: "نام نمایشی",
+  slug: "نامک انگلیسی",
+  firstName: "نام",
+  lastName: "نام خانوادگی",
+  shortBio: "معرفی کوتاه",
+  biography: "زندگی‌نامه",
+  yearsOfExperience: "سال‌های تجربه تأییدشده",
+  profileMediaId: "تصویر پروفایل",
+  experienceSummary: "خلاصه تجربه",
+  expertise: "تخصص‌ها",
+  certificates: "مدارک مجاز برای نمایش",
+  seoTitle: "عنوان SEO",
+  seoDescription: "توضیح SEO",
+};
 
 export function InstructorEditor({
   instructor,
@@ -24,47 +46,52 @@ export function InstructorEditor({
   media: readonly { id: string; fileName: string; altText: string | null }[];
   canPublish: boolean;
 }) {
-  const [state, formAction, pending] = useActionState(
-    saveInstructorAction,
+  const authoring = useAdminAuthoringForm({
+    action: saveInstructorAction,
     initialState,
-  );
-  const formRef = useRef<HTMLFormElement>(null);
+    draftKey: adminRecoveryKey("instructor", instructor?.id ?? "new"),
+    serverUpdatedAt: instructor?.updatedAt.toISOString() ?? null,
+  });
+  const { state, pending, formRef } = authoring;
   const router = useRouter();
 
   useEffect(() => {
     if (state.ok && state.redirectTo) router.replace(state.redirectTo);
   }, [router, state]);
 
-  useEffect(() => {
-    const firstInvalidName = Object.keys(state.fieldErrors ?? {})[0];
-    if (!firstInvalidName) return;
-    const control = formRef.current?.elements.namedItem(firstInvalidName);
-    if (control instanceof HTMLElement) control.focus();
-  }, [state.fieldErrors]);
-
   const error = (name: string) => state.fieldErrors?.[name];
 
   return (
     <form
-      action={formAction}
+      {...authoring.formProps}
       className="catalog-editor"
       aria-busy={pending || undefined}
-      ref={formRef}
       noValidate
     >
-      {state.message ? (
-        <div
-          className={`catalog-message ${state.ok ? "is-success" : "is-error"}`}
-          role={state.ok ? "status" : "alert"}
-        >
+      {authoring.recoveryDraft ? (
+        <AdminRecoveryNotice
+          draft={authoring.recoveryDraft}
+          conflictsWithServer={authoring.recoveryConflictsWithServer}
+          onRestore={authoring.restoreRecovery}
+          onDiscard={authoring.discardRecovery}
+        />
+      ) : null}
+      <AdminSaveStatus status={authoring.saveStatus} />
+      {authoring.storageWarning ? (
+        <p className="ui-alert ui-alert--warning" role="status">
+          مرورگر نتوانست نسخه بازیابی محلی را نگهداری کند.
+        </p>
+      ) : null}
+      {!state.ok && state.message ? (
+        <AdminErrorSummary
+          message={state.message}
+          fieldErrors={state.fieldErrors}
+          fieldLabels={fieldLabels}
+          formRef={formRef}
+        />
+      ) : state.ok && state.message ? (
+        <div className="catalog-message is-success" role="status">
           <p>{state.message}</p>
-          {state.fieldErrors ? (
-            <ul>
-              {Object.entries(state.fieldErrors).map(([name, message]) => (
-                <li key={name}>{message}</li>
-              ))}
-            </ul>
-          ) : null}
         </div>
       ) : null}
       <input type="hidden" name="id" value={instructor?.id ?? ""} />

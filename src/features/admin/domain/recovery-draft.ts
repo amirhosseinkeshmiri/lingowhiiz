@@ -11,7 +11,11 @@ export type AdminRecoveryDraft = {
 };
 
 export type AdminRecoveryDomain =
-  "course" | "placement-test" | "placement-question" | "media-upload";
+  | "course"
+  | "instructor"
+  | "placement-test"
+  | "placement-question"
+  | "media-upload";
 
 const recoveryIgnoredFieldNames = new Set([
   "id",

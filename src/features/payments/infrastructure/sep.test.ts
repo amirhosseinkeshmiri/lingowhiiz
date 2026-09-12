@@ -1,13 +1,20 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  getSepConfiguration,
   requestSepToken,
   validateSepCallbackUrl,
+  validateSepPaymentRedirectUrl,
   verifySepTransaction,
 } from "./sep";
 
 describe("SEP provider", () => {
   afterEach(() => vi.unstubAllEnvs());
+  it("fails with a controlled provider error when required configuration is missing", () => {
+    vi.stubEnv("SEP_TERMINAL_ID", "");
+    vi.stubEnv("SEP_CALLBACK_URL", "");
+    expect(() => getSepConfiguration()).toThrow("An external service failed.");
+  });
   it("validates the exact callback origin and path", () => {
     expect(
       validateSepCallbackUrl(
@@ -25,6 +32,20 @@ describe("SEP provider", () => {
       expect(() =>
         validateSepCallbackUrl(value, new URL("https://lingowhiiz.com"), true),
       ).toThrow();
+  });
+  it("allows redirects only to the fixed SEP payment endpoint", () => {
+    expect(
+      validateSepPaymentRedirectUrl(
+        "https://sep.shaparak.ir/OnlinePG/SendToken?token=safe-token",
+      ),
+    ).toContain("token=safe-token");
+    for (const value of [
+      "https://evil.example/OnlinePG/SendToken?token=safe-token",
+      "http://sep.shaparak.ir/OnlinePG/SendToken?token=safe-token",
+      "https://sep.shaparak.ir/other?token=safe-token",
+      "https://sep.shaparak.ir/OnlinePG/SendToken",
+    ])
+      expect(() => validateSepPaymentRedirectUrl(value)).toThrow();
   });
   it("locks the audited token payload and sends Rials without conversion", async () => {
     vi.stubEnv("APP_URL", "https://lingowhiiz.com");

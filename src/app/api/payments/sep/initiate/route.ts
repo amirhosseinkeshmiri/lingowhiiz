@@ -16,11 +16,15 @@ import {
   finalizeFreeOrder,
   getOwnedPaymentOrder,
 } from "@/features/payments/application/orders";
+import { paymentAttemptActiveAfter } from "@/features/payments/domain/payment-attempt";
 import { requestSepToken } from "@/features/payments/infrastructure/sep";
 import { getPrisma } from "@/server/database/prisma";
 import { ConflictError, ValidationError } from "@/server/errors/app-error";
+import { normalizeError } from "@/server/errors/normalize-error";
+import { createLogger } from "@/server/logging/logger";
 
 const schema = z.object({ orderId: z.string().uuid() }).strict();
+const logger = createLogger();
 
 export async function POST(request: NextRequest) {
   const requestId = requestIdFor(request);
@@ -79,7 +83,7 @@ export async function POST(request: NextRequest) {
         where: {
           orderId: order.id,
           status: { in: ["CREATED", "REDIRECT_READY"] },
-          createdAt: { gt: new Date(Date.now() - 15 * 60_000) },
+          createdAt: { gt: paymentAttemptActiveAfter() },
         },
       });
       if (active)
@@ -152,6 +156,16 @@ export async function POST(request: NextRequest) {
       throw error;
     }
   } catch (error) {
+    const normalized = normalizeError(error);
+    logger[normalized.statusCode >= 500 ? "error" : "warn"](
+      "payment_initiation_failed",
+      {
+        requestId,
+        route: "/api/payments/sep/initiate",
+        status: normalized.statusCode,
+        errorCode: normalized.code,
+      },
+    );
     return authErrorResponse(error, requestId);
   }
 }
