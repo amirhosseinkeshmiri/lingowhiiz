@@ -14,7 +14,7 @@ export default async function PlacementAttemptsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireAdminRoutePermission("placement_attempts.view");
+  const actor = await requireAdminRoutePermission("placement_attempts.view");
   const raw = parseSearchParams(await searchParams);
   const filters = placementAttemptFilterSchema.parse(raw);
   const [result, tests] = await Promise.all([
@@ -190,7 +190,8 @@ export default async function PlacementAttemptsPage({
               <Link href={`/admin/placement-attempts/${attempt.id}`}>
                 بررسی تلاش
               </Link>
-              {attempt.approvalRequest ? (
+              {attempt.approvalRequest &&
+              actor.permissions.has("placement_requests.view") ? (
                 <Link
                   href={`/admin/placement-requests/${attempt.approvalRequest.id}`}
                 >

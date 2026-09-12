@@ -12,7 +12,7 @@ describe("admin navigation", () => {
       filterAdminNavigation(
         new Set(["dashboard.view", "roles.manage", "audit_logs.view"]),
       ),
-    ).toHaveLength(3);
+    ).toHaveLength(4);
     expect(
       filterAdminNavigation(new Set(["dashboard.view", "courses.view"])),
     ).toEqual([
@@ -70,5 +70,13 @@ describe("admin navigation", () => {
         ({ href }) => href,
       ),
     ).not.toContain("/admin/placement-requests");
+  });
+  it("shows access management only to role managers", () => {
+    expect(
+      filterAdminNavigation(new Set(["roles.manage"])).map(({ href }) => href),
+    ).toEqual(["/admin/access", "/admin/roles"]);
+    expect(
+      filterAdminNavigation(new Set(["users.view"])).map(({ href }) => href),
+    ).not.toContain("/admin/access");
   });
 });

@@ -250,6 +250,109 @@
 .admin-panel dd {
   margin: 0;
 }
+.access-search {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-end: var(--space-6);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  padding: var(--space-5);
+}
+.access-search > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.access-search .ui-input {
+  min-inline-size: min(100%, 18rem);
+  flex: 1 1 18rem;
+}
+.access-layout,
+.access-user-list,
+.access-editor form,
+.access-permission-groups {
+  display: grid;
+  gap: var(--space-4);
+}
+.access-user-list .admin-panel {
+  display: grid;
+  gap: var(--space-4);
+}
+.access-user-list h3,
+.access-user-list p,
+.access-editor h2,
+.access-editor header p {
+  margin: 0;
+}
+.access-editor {
+  align-self: start;
+}
+.access-editor > header {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-end: var(--space-4);
+}
+.access-admin-toggle,
+.access-permission-groups fieldset > label {
+  display: flex;
+  min-block-size: 2.75rem;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.access-admin-toggle {
+  border: var(--border-thin) solid var(--color-primary-border);
+  border-radius: var(--radius-control);
+  background: var(--color-primary-subtle);
+  padding: var(--space-4);
+}
+.access-admin-toggle span,
+.access-permission-groups label span {
+  display: grid;
+  gap: var(--space-1);
+}
+.access-admin-toggle small,
+.access-permission-groups label small {
+  color: var(--color-text-secondary);
+}
+.access-admin-toggle input,
+.access-permission-groups input {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  flex: 0 0 auto;
+  margin-block-start: 0.15rem;
+}
+.access-permission-groups {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+}
+.access-permission-groups fieldset {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--space-2);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-card);
+  padding: var(--space-4);
+}
+.access-permission-groups legend {
+  padding-inline: var(--space-2);
+  color: var(--color-primary);
+  font-weight: var(--font-weight-bold);
+}
+.access-permission-groups fieldset:disabled {
+  opacity: 0.62;
+}
+@media (min-width: 70rem) {
+  .access-layout:has(.access-editor) {
+    grid-template-columns: minmax(18rem, 0.7fr) minmax(0, 1.3fr);
+    align-items: start;
+  }
+  .access-editor {
+    position: sticky;
+    inset-block-start: 6rem;
+    max-block-size: calc(100vh - 8rem);
+    overflow-y: auto;
+  }
+}
 .admin-pagination,
 .admin-safe-links {
   display: flex;

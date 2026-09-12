@@ -2,7 +2,7 @@
 
 ## Architecture
 
-Authorization is a project-owned, permission-level RBAC layer under `src/features/authorization`. The domain registry defines 34 stable machine keys once. Infrastructure resolves current user-role-permission joins from PostgreSQL. Application helpers evaluate individual, any, or all permissions; page guards redirect unauthenticated users to a validated login return path and authenticated-but-forbidden users to `/admin/unauthorized`. The admin API returns 401 or 403 JSON with a request ID. UI visibility is never an authorization control.
+Authorization is a project-owned, permission-level RBAC layer under `src/features/authorization`. The domain registry defines stable machine keys once. Infrastructure resolves current user-role-permission joins from PostgreSQL. Application helpers evaluate individual, any, or all permissions; page guards redirect unauthenticated users to a validated login return path and authenticated-but-forbidden users to `/admin/unauthorized`. The admin API returns 401 or 403 JSON with a request ID. UI visibility is never an authorization control.
 
 `getAuthorizationContext` uses React request memoization only. Nothing is cached process-wide or stored in cookies/localStorage. Role changes take effect on the next server request without rotating the session. Future object authorization belongs to each domain application service: first require the operation permission, then scope the resource query/ownership decision without leaking existence.
 
@@ -18,7 +18,7 @@ All grants are explicit; wildcards are forbidden.
 | `staff`                  | `dashboard.view`, `users.view`, `courses.view`, `placement_tests.view`, `contacts.view`, `contacts.update`, `content.view` |
 | `content_editor`         | Dashboard/content view and edit; course view/create/edit; instructor view/create/edit; branch view/edit; media view/upload |
 | `support_agent`          | `dashboard.view`, `contacts.view`, `contacts.update`                                                                       |
-| `placement_test_manager` | Dashboard; placement test view/create/edit/publish; attempt view/review/note; result export                                |
+| `placement_test_manager` | Dashboard; placement test view/create/edit/publish; attempt view/review/note; result export; request view/approve          |
 | `administrator`          | All 34 stable permissions, preserving the broad historical administrator contract                                          |
 | `super_administrator`    | All 34 stable permissions, assigned only through owner bootstrap                                                           |
 
@@ -41,9 +41,32 @@ NODE_ENV=test npm run admin:bootstrap -- --phone="+989xxxxxxxxx" --confirm
 
 Production requires all of `--confirm`, `--environment=production`, and an exact `--confirm-host=<database-host>` match. Never paste credentials into shell history; use the platform secret environment and first verify migration/seed state. The command masks the target phone, is idempotent, and records either `authorization.super_admin_bootstrapped` or `authorization.super_admin_assignment_present`. It is never called by install, build, start, deploy, migration, or seed.
 
+## Managing administrator access
+
+Administrators with `roles.manage` can use `/admin/access` to search existing
+users by canonical/local Iranian mobile number or profile name. Enabling admin
+access creates a dedicated role through the existing `Role`, `UserRole`, and
+`RolePermission` relationships; it does not change or duplicate the learner
+identity. Disabling access removes administrative role assignments while the
+user, learner data, sessions, and audit history remain intact.
+
+The editor groups the central permission registry under Persian operational
+headings. Permission dependencies are applied atomically: for example,
+`placement_requests.approve` includes `placement_requests.view`, while
+`placement_attempts.review` includes `placement_attempts.view`. Read access to
+placement results and requests never implies approval authority. Every update
+is a transaction and records the target UUID, previous/new access state, and
+added/removed permission keys without phone or session data.
+
+Shared `super_administrator` assignments are protected. Ordinary access
+management cannot edit the acting administrator's own access, and the last
+active effective `roles.manage` holder cannot be demoted. Because permissions
+are loaded from PostgreSQL for every new server request, changes take effect on
+the target user's next navigation or refresh without sign-out.
+
 ## Security and deferrals
 
-Authorization uses live database state; client route manipulation cannot add grants. The seed and composite keys prevent duplicate assignments. Bootstrap audits contain actor/target UUID, source, and environment only. Admin denial audits contain no permission topology or personal data. Full user management, role mutation, and arbitrary assignment UI remain deferred.
+Authorization uses live database state; client route manipulation cannot add grants. The seed and composite keys prevent duplicate assignments. Bootstrap audits contain actor/target UUID, source, and environment only. Admin denial audits contain no permission topology or personal data. Generic role CRUD remains deferred; access management is intentionally limited to assigning a per-user permission set for existing accounts.
 
 ## Phase 8 permissions
 
@@ -51,7 +74,7 @@ The registry adds `instructors.view/create/edit/publish`, `branches.view/edit/pu
 
 ## Phase 9 permissions
 
-The synchronized registry contains 34 permissions. Placement managers receive test authoring/publication plus `placement_attempts.view`, `placement_attempts.review`, `placement_attempts.note`, and protected result export. Content editors and support agents receive no private attempt access; generic staff no longer receives attempt viewing.
+Placement managers receive test authoring/publication plus `placement_attempts.view`, `placement_attempts.review`, `placement_attempts.note`, protected result export, and separate `placement_requests.view` / `placement_requests.approve` capabilities. Content editors and support agents receive no private attempt access; generic staff no longer receives attempt viewing.
 
 Phase 10 learner access uses object ownership rather than RBAC: attempt, result, and history queries derive the user from the session and hide other users’ opaque IDs. Administrative access retains the separate Phase 9 permissions.
 

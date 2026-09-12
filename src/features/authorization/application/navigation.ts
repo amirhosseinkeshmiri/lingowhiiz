@@ -5,6 +5,7 @@ export type AdminNavigationItem = {
   label: string;
   href:
     | "/admin"
+    | "/admin/access"
     | "/admin/users"
     | "/admin/courses"
     | "/admin/course-languages"
@@ -26,6 +27,11 @@ export type AdminNavigationItem = {
 
 export const adminNavigation = [
   { label: "داشبورد", href: "/admin", requiredPermissions: ["dashboard.view"] },
+  {
+    label: "مدیریت دسترسی‌ها",
+    href: "/admin/access",
+    requiredPermissions: ["roles.manage"],
+  },
   {
     label: "کاربران",
     href: "/admin/users",

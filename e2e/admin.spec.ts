@@ -92,7 +92,9 @@ test("student is forbidden from admin page and API", async ({
     await page.goto("/admin");
     await expect(page).toHaveURL(/\/admin\/unauthorized$/);
     await expect(
-      page.getByRole("heading", { name: "اجازه ورود به این بخش را ندارید" }),
+      page.getByRole("heading", {
+        name: "شما دسترسی لازم برای این بخش را ندارید.",
+      }),
     ).toBeVisible();
     const response = await page.request.get("/api/admin/overview");
     expect(response.status()).toBe(403);
@@ -125,6 +127,8 @@ test("limited administrator sees only allowed navigation and loses access after 
     ).toHaveCount(0);
     await page.goto("/admin/roles");
     await expect(page).toHaveURL(/\/admin\/unauthorized$/);
+    await page.goto("/admin/access");
+    await expect(page).toHaveURL(/\/admin\/unauthorized$/);
     await fixture.prisma.userRole.delete({
       where: {
         userId_roleId: { userId: fixture.user.id, roleId: fixture.role.id },
@@ -133,6 +137,102 @@ test("limited administrator sees only allowed navigation and loses access after 
     await page.goto("/admin");
     await expect(page).toHaveURL(/\/admin\/unauthorized$/);
   } finally {
+    await fixture.cleanup();
+  }
+});
+
+test("access manager promotes a learner with granular permissions and revokes admin access", async ({
+  context,
+  page,
+}, testInfo) => {
+  const fixture = await createAuthorizedFixture(
+    context,
+    testInfo.project.name,
+    "administrator",
+    "8",
+  );
+  const targetPhone = `+98916000${projectDigits[testInfo.project.name] ?? "210"}8`;
+  const studentRole = await fixture.prisma.role.findUniqueOrThrow({
+    where: { key: "student" },
+  });
+  await fixture.prisma.user.deleteMany({ where: { phoneNumber: targetPhone } });
+  const target = await fixture.prisma.user.create({
+    data: {
+      phoneNumber: targetPhone,
+      profile: { create: { firstName: "کاربر", lastName: "دسترسی" } },
+      roles: { create: { roleId: studentRole.id } },
+    },
+  });
+  try {
+    const localPhone = `0${targetPhone.slice(3)}`;
+    await page.goto(`/admin/access?q=${localPhone}`);
+    await expect(
+      page.getByRole("heading", { name: "مدیریت دسترسی‌ها" }),
+    ).toBeVisible();
+    await page.getByRole("link", { name: "مدیریت دسترسی" }).click();
+    await expect(page.getByText("کاربر دسترسی", { exact: true })).toBeVisible();
+
+    const adminToggle = page.getByRole("checkbox", {
+      name: /دسترسی مدیریتی/,
+    });
+    await adminToggle.check();
+    await page.getByRole("checkbox", { name: /^مشاهده پاسخ‌ها/ }).check();
+    await page
+      .getByRole("checkbox", {
+        name: /^مشاهده درخواست‌های تأیید دوره/,
+      })
+      .check();
+    await page.getByRole("button", { name: "ذخیره دسترسی‌ها" }).click();
+    await expect(
+      page.getByText("دسترسی‌ها با موفقیت به‌روزرسانی شد."),
+    ).toBeVisible();
+
+    await expect
+      .poll(async () => {
+        const assignments = await fixture.prisma.userRole.findMany({
+          where: { userId: target.id },
+          select: {
+            role: {
+              select: {
+                permissions: {
+                  select: { permission: { select: { key: true } } },
+                },
+              },
+            },
+          },
+        });
+        return assignments
+          .flatMap(({ role }) => role.permissions)
+          .map(({ permission }) => permission.key)
+          .sort();
+      })
+      .toEqual([
+        "dashboard.view",
+        "placement_attempts.view",
+        "placement_requests.view",
+      ]);
+
+    await adminToggle.uncheck();
+    await page.getByRole("button", { name: "ذخیره دسترسی‌ها" }).click();
+    await expect
+      .poll(() =>
+        fixture.prisma.userRole.count({
+          where: {
+            userId: target.id,
+            role: {
+              permissions: {
+                some: { permission: { key: "dashboard.view" } },
+              },
+            },
+          },
+        }),
+      )
+      .toBe(0);
+    await expect(
+      fixture.prisma.user.findUnique({ where: { id: target.id } }),
+    ).resolves.not.toBeNull();
+  } finally {
+    await fixture.prisma.user.delete({ where: { id: target.id } });
     await fixture.cleanup();
   }
 });

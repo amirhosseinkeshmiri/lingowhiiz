@@ -72,3 +72,178 @@ export function hasAllPermissions(
 ) {
   return required.every((permission) => permissions.has(permission));
 }
+
+export const permissionGroups = [
+  {
+    key: "dashboard",
+    label: "داشبورد مدیریت",
+    permissions: ["dashboard.view"],
+  },
+  {
+    key: "users",
+    label: "کاربران",
+    permissions: ["users.view", "users.edit"],
+  },
+  {
+    key: "courses",
+    label: "دوره‌ها",
+    permissions: [
+      "courses.view",
+      "courses.create",
+      "courses.edit",
+      "courses.publish",
+    ],
+  },
+  {
+    key: "instructors",
+    label: "مدرس‌ها",
+    permissions: [
+      "instructors.view",
+      "instructors.create",
+      "instructors.edit",
+      "instructors.publish",
+    ],
+  },
+  {
+    key: "branches",
+    label: "شعب",
+    permissions: ["branches.view", "branches.edit", "branches.publish"],
+  },
+  {
+    key: "media",
+    label: "رسانه‌ها",
+    permissions: ["media.view", "media.upload", "media.delete"],
+  },
+  {
+    key: "placement",
+    label: "آزمون تعیین سطح",
+    permissions: [
+      "placement_tests.view",
+      "placement_tests.create",
+      "placement_tests.edit",
+      "placement_tests.publish",
+      "placement_attempts.view",
+      "placement_attempts.review",
+      "placement_attempts.note",
+      "placement_results.export",
+      "placement_requests.view",
+      "placement_requests.approve",
+    ],
+  },
+  {
+    key: "discounts",
+    label: "کدهای تخفیف",
+    permissions: ["discount_codes.view", "discount_codes.edit"],
+  },
+  {
+    key: "rewards",
+    label: "گردونه و جوایز",
+    permissions: [
+      "reward_wheels.view",
+      "reward_wheels.create",
+      "reward_wheels.edit",
+      "reward_wheels.publish",
+      "reward_wheel_results.view",
+      "reward_wheel_results.manage",
+    ],
+  },
+  {
+    key: "contacts",
+    label: "پیام‌ها و درخواست‌ها",
+    permissions: ["contacts.view", "contacts.update", "contacts.export"],
+  },
+  {
+    key: "content",
+    label: "محتوا",
+    permissions: ["content.view", "content.edit"],
+  },
+  {
+    key: "settings",
+    label: "تنظیمات",
+    permissions: ["settings.view", "settings.edit"],
+  },
+  {
+    key: "audit",
+    label: "گزارش فعالیت‌ها",
+    permissions: ["audit_logs.view"],
+  },
+  {
+    key: "access",
+    label: "مدیریت دسترسی‌ها",
+    permissions: ["roles.manage"],
+  },
+] as const satisfies readonly {
+  key: string;
+  label: string;
+  permissions: readonly PermissionKey[];
+}[];
+
+export const permissionDependencies: Partial<
+  Record<PermissionKey, readonly PermissionKey[]>
+> = {
+  "users.edit": ["users.view"],
+  "courses.create": ["courses.view"],
+  "courses.edit": ["courses.view"],
+  "courses.publish": ["courses.view"],
+  "instructors.create": ["instructors.view"],
+  "instructors.edit": ["instructors.view"],
+  "instructors.publish": ["instructors.view"],
+  "branches.edit": ["branches.view"],
+  "branches.publish": ["branches.view"],
+  "media.upload": ["media.view"],
+  "media.delete": ["media.view"],
+  "placement_tests.create": ["placement_tests.view"],
+  "placement_tests.edit": ["placement_tests.view"],
+  "placement_tests.publish": ["placement_tests.view"],
+  "placement_attempts.review": ["placement_attempts.view"],
+  "placement_attempts.note": ["placement_attempts.view"],
+  "placement_results.export": ["placement_attempts.view"],
+  "placement_requests.approve": ["placement_requests.view"],
+  "discount_codes.edit": ["discount_codes.view"],
+  "reward_wheels.create": ["reward_wheels.view"],
+  "reward_wheels.edit": ["reward_wheels.view"],
+  "reward_wheels.publish": ["reward_wheels.view"],
+  "reward_wheel_results.manage": ["reward_wheel_results.view"],
+  "contacts.update": ["contacts.view"],
+  "contacts.export": ["contacts.view"],
+  "content.edit": ["content.view"],
+  "settings.edit": ["settings.view"],
+};
+
+export function expandPermissionDependencies(
+  requested: Iterable<PermissionKey>,
+) {
+  const expanded = new Set<PermissionKey>(["dashboard.view", ...requested]);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const permission of expanded) {
+      for (const dependency of permissionDependencies[permission] ?? []) {
+        if (!expanded.has(dependency)) {
+          expanded.add(dependency);
+          changed = true;
+        }
+      }
+    }
+  }
+  return expanded;
+}
+
+export function removePermissionAndDependents(
+  current: Iterable<PermissionKey>,
+  removed: PermissionKey,
+) {
+  const remaining = new Set(current);
+  remaining.delete(removed);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const permission of remaining) {
+      if ((permissionDependencies[permission] ?? []).includes(removed)) {
+        remaining.delete(permission);
+        changed = true;
+      }
+    }
+  }
+  return remaining;
+}

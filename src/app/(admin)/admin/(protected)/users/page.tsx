@@ -49,6 +49,14 @@ export default async function AdminUsersPage() {
                 </dd>
               </div>
             </dl>
+            {context.permissions.has("roles.manage") ? (
+              <Link
+                className="ui-button ui-button--outline ui-button--small"
+                href={`/admin/access?user=${user.id}`}
+              >
+                مدیریت دسترسی
+              </Link>
+            ) : null}
           </article>
         ))}
       </div>

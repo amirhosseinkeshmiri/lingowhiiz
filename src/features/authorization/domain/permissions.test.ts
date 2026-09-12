@@ -5,6 +5,9 @@ import {
   hasPermission,
   isPermissionKey,
   permissionKeys,
+  permissionGroups,
+  expandPermissionDependencies,
+  removePermissionAndDependents,
 } from "./permissions";
 import { roleKeys, roleRegistry } from "./roles";
 describe("authorization policy", () => {
@@ -71,5 +74,32 @@ describe("authorization policy", () => {
     expect(roleRegistry.super_administrator.permissions).toEqual(
       permissionKeys,
     );
+  });
+  it("groups every manageable permission once with Persian labels", () => {
+    const grouped = permissionGroups.flatMap(({ permissions }) => permissions);
+    expect(grouped).toHaveLength(permissionKeys.length);
+    expect(new Set(grouped)).toEqual(new Set(permissionKeys));
+    expect(
+      permissionGroups.every(
+        (group) => group.label.trim() && group.permissions.length,
+      ),
+    ).toBe(true);
+  });
+  it("adds placement view dependencies and removes unusable dependents", () => {
+    expect(
+      expandPermissionDependencies(["placement_requests.approve"]),
+    ).toEqual(
+      new Set([
+        "dashboard.view",
+        "placement_requests.approve",
+        "placement_requests.view",
+      ]),
+    );
+    expect(
+      removePermissionAndDependents(
+        ["placement_requests.view", "placement_requests.approve"],
+        "placement_requests.view",
+      ),
+    ).toEqual(new Set());
   });
 });

@@ -22,15 +22,18 @@ export default async function PlacementRequestPage({
   const { requestId } = await params;
   let item = await getPlacementApprovalRequest(requestId);
   if (!item) notFound();
-  if (item.status === "APPROVED" && !item.paymentOrder) {
+  const canApprove = actor.permissions.has("placement_requests.approve");
+  if (item.status === "APPROVED" && !item.paymentOrder && canApprove) {
     await ensurePaymentOrderForApproval(item.id, actor.userId);
     item = await getPlacementApprovalRequest(requestId);
     if (!item) notFound();
   }
-  const courses = await getApprovalCourseOptions(
-    item.suggestedCourse.languageId,
-    item.approvedCourse?.id,
-  );
+  const courses = canApprove
+    ? await getApprovalCourseOptions(
+        item.suggestedCourse.languageId,
+        item.approvedCourse?.id,
+      )
+    : [];
   return (
     <section className="admin-page">
       <header className="admin-page-heading">
@@ -101,8 +104,7 @@ export default async function PlacementRequestPage({
           </>
         ) : null}
       </section>
-      {actor.permissions.has("placement_requests.approve") &&
-      item.paymentOrder?.status !== "PAID" ? (
+      {canApprove && item.paymentOrder?.status !== "PAID" ? (
         <CourseDecisionForm
           approved={item.status === "APPROVED"}
           approvedCourseId={item.approvedCourse?.id ?? null}
