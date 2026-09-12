@@ -78,11 +78,16 @@ test("guest and support agent complete the private contact workflow", async ({
   try {
     await page.goto("/contact?utm_source=e2e&utm_campaign=phase11");
     await expect(page).toHaveTitle(/ارتباط با لینگوویز/);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.getByLabel("نام و نام خانوادگی")).toBeVisible();
     await expect(
-      page.getByText("هنوز از سوی مالک تأیید نشده‌اند"),
+      page.getByRole("heading", {
+        level: 1,
+        name: "با لینگوویز در ارتباط باشید",
+      }),
     ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /شروع تعیین سطح/ }),
+    ).toHaveAttribute("href", "/placement-test");
+    await expect(page.getByLabel("نام و نام خانوادگی")).toBeVisible();
     await expect(
       page.getByText(/0912|نشانی نمونه|example\.com\/telegram/i),
     ).toHaveCount(0);

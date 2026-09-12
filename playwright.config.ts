@@ -74,6 +74,13 @@ export default defineConfig({
         viewport: { width: 1440, height: 900 },
       },
     },
+    {
+      name: "desktop-1728",
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1728, height: 1000 },
+      },
+    },
   ],
   webServer: {
     command: "npm run dev",

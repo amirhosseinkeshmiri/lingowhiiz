@@ -6,6 +6,24 @@ import { getUserDisplayName } from "@/features/account/domain/identity";
 import { formatPhoneForAuthorizedAdmin } from "@/features/auth/domain/phone-display";
 import { getPrisma } from "@/server/database/prisma";
 
+export function getPublishedContactBranches() {
+  return getPrisma().branch.findMany({
+    where: { status: "PUBLISHED" },
+    orderBy: { title: "asc" },
+    take: 20,
+    select: {
+      id: true,
+      title: true,
+      shortDescription: true,
+      address: true,
+      phone: true,
+      email: true,
+      businessHours: true,
+      mapUrl: true,
+    },
+  });
+}
+
 import type { ContactFilters } from "../domain/filters";
 import { maskContactPhone } from "../domain/privacy";
 

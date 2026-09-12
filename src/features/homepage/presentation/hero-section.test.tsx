@@ -38,5 +38,8 @@ describe("HeroSection", () => {
       screen.getByRole("link", { name: "مشاهده دوره‌ها" }),
     ).toHaveAttribute("href", "/courses");
     expect(screen.getByTestId("hero-background")).toBeInTheDocument();
+    expect(
+      screen.getByText("ترکی استانبولی").parentElement?.querySelector("img"),
+    ).toHaveAttribute("src", "/images/langs/flag-tr.svg.webp");
   });
 });

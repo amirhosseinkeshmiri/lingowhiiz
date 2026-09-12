@@ -94,6 +94,10 @@ export const courseLanguageImages: readonly SystemFlag[] = [
 export const courseLanguageImagePaths = courseLanguageImages.map(
   ({ path }) => path,
 );
+
+export function getSystemFlagById(id: string) {
+  return courseLanguageImages.find((flag) => flag.id === id) ?? null;
+}
 const systemPaths = new Set(courseLanguageImagePaths);
 
 export function isCourseLanguageSystemImage(path: string) {

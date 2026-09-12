@@ -9,6 +9,7 @@ import {
   isRouteActive,
   publicRoutes,
 } from "@/config/public-site";
+import { Brand } from "./brand";
 
 const focusableSelector =
   'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -115,6 +116,18 @@ export function Navigation({
     };
   }, [open]);
 
+  useEffect(() => {
+    const closeAfterHistoryNavigation = () => setOpen(false);
+    window.addEventListener("popstate", closeAfterHistoryNavigation);
+    return () =>
+      window.removeEventListener("popstate", closeAfterHistoryNavigation);
+  }, []);
+
+  const mobileItems = getPrimaryNavigation(publicBranchesEnabled).filter(
+    (item) => item !== publicRoutes.placementTest,
+  );
+  const authenticated = accountNavigation.href === "/account";
+
   return (
     <>
       <nav className="desktop-navigation" aria-label="ناوبری اصلی">
@@ -145,20 +158,24 @@ export function Navigation({
         ref={triggerRef}
         className="mobile-menu-trigger"
         type="button"
-        aria-label="بازکردن فهرست"
+        aria-label="باز کردن منو"
         aria-expanded={open}
         aria-controls={drawerId}
         onClick={() => setOpen(true)}
       >
-        <span aria-hidden="true">☰</span>
-        <span>فهرست</span>
+        <span className="mobile-menu-trigger__icon" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </span>
+        <span>منو</span>
       </button>
       {open ? (
         <div className="mobile-menu-layer">
           <button
             className="mobile-menu-backdrop"
             type="button"
-            aria-label="بستن فهرست"
+            aria-label="بستن منو"
             tabIndex={-1}
             onClick={() => setOpen(false)}
           />
@@ -168,15 +185,15 @@ export function Navigation({
             id={drawerId}
             role="dialog"
             aria-modal="true"
-            aria-label="فهرست اصلی"
+            aria-label="منوی اصلی"
           >
             <div className="mobile-menu__top">
-              <strong>فهرست اصلی</strong>
+              <Brand />
               <button
                 ref={closeRef}
                 className="mobile-menu__close"
                 type="button"
-                aria-label="بستن فهرست"
+                aria-label="بستن منو"
                 onClick={() => setOpen(false)}
               >
                 ×
@@ -184,7 +201,7 @@ export function Navigation({
             </div>
             <nav aria-label="ناوبری موبایل">
               <ul>
-                {getPrimaryNavigation(publicBranchesEnabled).map((item) => (
+                {mobileItems.map((item) => (
                   <li key={item.href}>
                     <ActiveLink
                       href={item.href}
@@ -202,11 +219,30 @@ export function Navigation({
             </nav>
             <div className="mobile-menu__actions">
               <ActiveLink
-                className="ui-button ui-button--outline ui-button--medium"
-                href={accountNavigation.href}
-                label={accountNavigation.label}
+                className="ui-button ui-button--primary ui-button--large mobile-menu__placement"
+                href={publicRoutes.placementTest.href}
+                label="شروع تعیین سطح"
                 onClick={() => setOpen(false)}
               />
+              <div className="mobile-menu__account">
+                <span>
+                  {authenticated ? "حساب کاربری" : "ورود به لینگوویز"}
+                </span>
+                {authenticated ? (
+                  <small>
+                    {accountNavigation.label
+                      .replace(/^سلام\s*/, "")
+                      .replace(/\s*👋$/, "")}
+                  </small>
+                ) : (
+                  <small>پیگیری نتیجه‌ها و درخواست‌ها</small>
+                )}
+                <ActiveLink
+                  href={accountNavigation.href}
+                  label={authenticated ? "مشاهده حساب" : "ورود"}
+                  onClick={() => setOpen(false)}
+                />
+              </div>
             </div>
           </div>
         </div>

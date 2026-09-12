@@ -6,8 +6,12 @@ import Link from "next/link";
 import { Breadcrumbs } from "@/components/public";
 import { createPublicMetadata } from "@/config/metadata";
 import { getCurrentUser } from "@/features/auth/application/session";
-import { getPublishedContactCourses } from "@/features/contact/infrastructure/queries";
+import {
+  getPublishedContactBranches,
+  getPublishedContactCourses,
+} from "@/features/contact/infrastructure/queries";
 import { ContactForm } from "@/features/contact/presentation/contact-form";
+import { ContactLocations } from "@/features/contact/presentation/contact-locations";
 import { getPrisma } from "@/server/database/prisma";
 
 import "../catalog.css";
@@ -27,8 +31,9 @@ export default async function Page({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [courses, user, rawParams] = await Promise.all([
-    getPublishedContactCourses(),
+  const [courses, branches, user, rawParams] = await Promise.all([
+    getPublishedContactCourses().catch(() => []),
+    getPublishedContactBranches().catch(() => []),
     getCurrentUser(),
     searchParams,
   ]);
@@ -66,25 +71,34 @@ export default async function Page({
         ]}
       />
       <header className="contact-hero">
-        <p className="home-eyebrow">ارتباط با لینگوویز</p>
-        <h1>درخواستتان را برای بررسی ثبت کنید.</h1>
-        <p>
-          درباره دوره‌ها، آزمون تعیین سطح یا خدمات آموزشی پیام بفرستید. اطلاعات
-          مستقیم تماس پس از تأیید مالک در همین صفحه منتشر خواهد شد.
-        </p>
-        <div className="contact-actions">
-          <Link href="/courses">دوره‌ها</Link>
-          <Link href="/placement-test">آزمون تعیین سطح</Link>
+        <div>
+          <p className="home-eyebrow">ارتباط با لینگوویز</p>
+          <h1>با لینگوویز در ارتباط باشید</h1>
+          <p>
+            برای مشاوره دوره‌ها، تعیین سطح یا هر سؤال آموزشی، راه مناسب ارتباط
+            را انتخاب کنید.
+          </p>
+        </div>
+        <div className="contact-intents" aria-label="میانبرهای ارتباط">
+          <Link href="/placement-test">
+            <strong>برای انتخاب دوره مطمئن نیستید؟</strong>
+            <span>شروع تعیین سطح</span>
+          </Link>
+          <Link href="/courses">
+            <strong>درباره دوره‌ها سؤال دارید؟</strong>
+            <span>مشاهده دوره‌ها</span>
+          </Link>
         </div>
       </header>
+      <ContactLocations branches={branches} />
       <section
         className="contact-form-card"
         aria-labelledby="contact-form-title"
       >
         <div>
-          <p className="home-eyebrow">فرم تماس</p>
-          <h2 id="contact-form-title">پیام جدید</h2>
-          <p>همه فیلدهای دارای ستاره الزامی هستند.</p>
+          <p className="home-eyebrow">درخواست تماس</p>
+          <h2 id="contact-form-title">پیامتان را برای ما بفرستید</h2>
+          <p>اطلاعات لازم را وارد کنید تا تیم لینگوویز درخواست را بررسی کند.</p>
         </div>
         <ContactForm
           courses={courses}
@@ -95,14 +109,6 @@ export default async function Page({
           attribution={attribution}
         />
       </section>
-      <aside className="contact-channel-note">
-        <h2>راه‌های تماس مستقیم</h2>
-        <p>
-          شماره تلفن، نشانی، نقشه، ساعت کاری و پیوندهای بله، تلگرام و اینستاگرام
-          هنوز از سوی مالک تأیید نشده‌اند؛ بنابراین فقط فرم امن درخواست در دسترس
-          است و اطلاعات تأییدنشده نمایش داده نمی‌شود.
-        </p>
-      </aside>
     </div>
   );
 }

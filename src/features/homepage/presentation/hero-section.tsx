@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { publicRoutes } from "@/config/public-site";
+import { getSystemFlagById } from "@/features/catalog/domain/course-language";
 
 import { hero } from "../content/homepage-content";
 import { HeroBackgroundSlideshow } from "./hero-background-slideshow";
@@ -10,7 +11,7 @@ const heroLanguages = [
   { label: "انگلیسی", image: "/images/langs/english.svg.webp" },
   { label: "آلمانی", image: "/images/langs/deutch.svg.webp" },
   { label: "فرانسوی", image: "/images/langs/french.svg.webp" },
-  { label: "ترکی استانبولی", image: null },
+  { label: "ترکی استانبولی", image: getSystemFlagById("tr")?.path ?? null },
   { label: "اسپانیایی", image: "/images/langs/spanish.svg.webp" },
 ] as const;
 

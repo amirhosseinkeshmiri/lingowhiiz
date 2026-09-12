@@ -187,32 +187,49 @@ test("mobile menu traps focus, closes with Escape, and restores focus", async ({
     "Mobile navigation is hidden at desktop width",
   );
   await page.goto("/blog");
-  const trigger = page.getByRole("button", { name: "بازکردن فهرست" });
+  const trigger = page.getByRole("button", { name: "باز کردن منو" });
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
   await trigger.press("Enter");
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
-  const dialog = page.getByRole("dialog", { name: "فهرست اصلی" });
+  const dialog = page.getByRole("dialog", { name: "منوی اصلی" });
   await expect(dialog).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "بستن فهرست" }).last(),
+    page.getByRole("button", { name: "بستن منو" }).last(),
   ).toBeFocused();
   await expect(page.locator("main")).toHaveJSProperty("inert", true);
   await expect(dialog.getByRole("link", { name: "مجله" })).toHaveAttribute(
     "aria-current",
     "page",
   );
-  await expect(dialog.getByRole("link", { name: "تعیین سطح" })).toHaveAttribute(
-    "href",
-    "/placement-test",
-  );
-  await expect(dialog.locator(".mobile-menu__actions a")).toHaveCount(1);
+  await expect(
+    dialog.getByRole("link", { name: "شروع تعیین سطح" }),
+  ).toHaveAttribute("href", "/placement-test");
+  await expect(dialog.locator(".mobile-menu__actions a")).toHaveCount(2);
   await expect(dialog.getByRole("link", { name: "ورود" })).toHaveAttribute(
     "href",
     "/login",
   );
+  expect(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    ),
+  ).toBe(false);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
+
+  await trigger.click();
+  await page
+    .locator(".mobile-menu-backdrop")
+    .click({ position: { x: 4, y: 4 } });
+  await expect(dialog).toBeHidden();
+
+  await trigger.click();
+  await dialog.getByRole("link", { name: "ارتباط با ما" }).click();
+  await expect(page).toHaveURL(/\/contact$/);
+  await expect(dialog).toBeHidden();
 });
 
 test("desktop navigation exposes active route and valid footer links", async ({
