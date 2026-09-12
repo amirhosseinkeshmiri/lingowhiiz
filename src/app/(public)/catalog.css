@@ -706,16 +706,24 @@
   display: grid;
   gap: var(--space-5);
 }
+.contact-form-field {
+  min-inline-size: 0;
+}
 .contact-form .ui-textarea {
-  min-block-size: 12rem;
+  min-block-size: clamp(11.25rem, 18vw, 12.5rem);
   resize: vertical;
 }
-.contact-form .ui-button {
+.contact-form-actions {
+  display: flex;
+  justify-content: flex-start;
+}
+.contact-form-actions .ui-button {
   justify-self: start;
 }
 .contact-privacy-note {
   max-inline-size: 70ch;
   color: var(--color-text-tertiary);
+  line-height: 1.9;
 }
 .contact-honeypot {
   position: absolute;
@@ -734,12 +742,51 @@
   .contact-locations__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+@media (min-width: 64rem) {
   .contact-form-grid {
+    grid-template-areas:
+      "name phone"
+      "email contact-method"
+      "course subject"
+      "message message"
+      "privacy privacy"
+      "submit submit";
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    column-gap: var(--space-6);
+    row-gap: var(--space-6);
+  }
+  .contact-form-field--name {
+    grid-area: name;
+  }
+  .contact-form-field--phone {
+    grid-area: phone;
+  }
+  .contact-form-field--email {
+    grid-area: email;
+  }
+  .contact-form-field--contact-method {
+    grid-area: contact-method;
+  }
+  .contact-form-field--course {
+    grid-area: course;
+  }
+  .contact-form-field--subject {
+    grid-area: subject;
+  }
+  .contact-form-field--message {
+    grid-area: message;
+  }
+  .contact-privacy-note {
+    grid-area: privacy;
+  }
+  .contact-form-actions {
+    grid-area: submit;
   }
 }
 @media (max-width: 24rem) {
-  .contact-form .ui-button,
+  .contact-form-actions .ui-button,
   .contact-actions a,
   .contact-method {
     inline-size: 100%;

@@ -80,83 +80,111 @@ export function ContactForm({
         </div>
       ) : null}
       <div className="contact-form-grid">
-        <Input
-          name="fullName"
-          label="نام و نام خانوادگی"
-          defaultValue={defaults.fullName}
-          autoComplete="name"
-          minLength={2}
-          maxLength={160}
-          required
-          error={fieldErrors.fullName}
-        />
-        <Input
-          name="phoneNumber"
-          label="شماره موبایل"
-          description="شماره موبایل ایران را با یکی از قالب‌های رایج وارد کنید."
-          defaultValue={defaults.phoneNumber}
-          autoComplete="tel"
-          inputMode="tel"
-          dir="ltr"
-          required
-          error={fieldErrors.phoneNumber}
-        />
-        <Input
-          name="email"
-          label="ایمیل"
-          type="email"
-          autoComplete="email"
-          dir="ltr"
-          maxLength={254}
-          optional
-          error={fieldErrors.email}
-        />
-        <Select
-          name="preferredContactMethod"
-          label="روش تماس ترجیحی"
-          description="این انتخاب فقط ترجیح شماست و روش یا زمان پاسخ را تضمین نمی‌کند."
-          defaultValue="NO_PREFERENCE"
-          required
-          error={fieldErrors.preferredContactMethod}
-        >
-          <option value="NO_PREFERENCE">بدون ترجیح</option>
-          <option value="PHONE">تماس تلفنی</option>
-          <option value="SMS">پیامک</option>
-          <option value="EMAIL">ایمیل</option>
-        </Select>
-        <Select
-          name="courseId"
-          label="دوره مرتبط"
-          defaultValue=""
-          optional
-          error={fieldErrors.courseId}
-        >
-          <option value="">بدون انتخاب</option>
-          {courses.map((course) => (
-            <option key={course.id} value={course.id}>
-              {course.title}
-            </option>
-          ))}
-        </Select>
-        <Input
-          name="subject"
-          label="موضوع"
-          minLength={3}
-          maxLength={160}
-          required
-          error={fieldErrors.subject}
-        />
+        <div className="contact-form-field contact-form-field--name">
+          <Input
+            name="fullName"
+            label="نام و نام خانوادگی"
+            defaultValue={defaults.fullName}
+            autoComplete="name"
+            minLength={2}
+            maxLength={160}
+            required
+            error={fieldErrors.fullName}
+          />
+        </div>
+        <div className="contact-form-field contact-form-field--phone">
+          <Input
+            name="phoneNumber"
+            label="شماره موبایل"
+            description="شماره موبایل ایران را با یکی از قالب‌های رایج وارد کنید."
+            defaultValue={defaults.phoneNumber}
+            autoComplete="tel"
+            inputMode="tel"
+            dir="ltr"
+            required
+            error={fieldErrors.phoneNumber}
+          />
+        </div>
+        <div className="contact-form-field contact-form-field--email">
+          <Input
+            name="email"
+            label="ایمیل"
+            type="email"
+            autoComplete="email"
+            dir="ltr"
+            maxLength={254}
+            optional
+            error={fieldErrors.email}
+          />
+        </div>
+        <div className="contact-form-field contact-form-field--contact-method">
+          <Select
+            name="preferredContactMethod"
+            label="روش تماس ترجیحی"
+            description="این انتخاب فقط ترجیح شماست و روش یا زمان پاسخ را تضمین نمی‌کند."
+            defaultValue="NO_PREFERENCE"
+            required
+            error={fieldErrors.preferredContactMethod}
+          >
+            <option value="NO_PREFERENCE">بدون ترجیح</option>
+            <option value="PHONE">تماس تلفنی</option>
+            <option value="SMS">پیامک</option>
+            <option value="EMAIL">ایمیل</option>
+          </Select>
+        </div>
+        <div className="contact-form-field contact-form-field--course">
+          <Select
+            name="courseId"
+            label="دوره مرتبط"
+            defaultValue=""
+            optional
+            error={fieldErrors.courseId}
+          >
+            <option value="">بدون انتخاب</option>
+            {courses.map((course) => (
+              <option key={course.id} value={course.id}>
+                {course.title}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div className="contact-form-field contact-form-field--subject">
+          <Input
+            name="subject"
+            label="موضوع"
+            minLength={3}
+            maxLength={160}
+            required
+            error={fieldErrors.subject}
+          />
+        </div>
+        <div className="contact-form-field contact-form-field--message">
+          <Textarea
+            name="message"
+            label="پیام"
+            description="از درج رمز، کد ورود یا اطلاعات مالی خودداری کنید."
+            rows={6}
+            minLength={10}
+            maxLength={5_000}
+            required
+            error={fieldErrors.message}
+          />
+        </div>
+        <p className="contact-privacy-note">
+          اطلاعات این فرم فقط برای بررسی و پاسخ به درخواست شما ثبت می‌شود. ارسال
+          فرم به معنی رضایت برای بازاریابی یا عضویت خبرنامه نیست.
+        </p>
+        <div className="contact-form-actions">
+          <button
+            className="ui-button ui-button--primary ui-button--large"
+            type="submit"
+            disabled={pending}
+            aria-busy={pending}
+          >
+            {pending ? "در حال ثبت…" : "ثبت درخواست"}
+          </button>
+        </div>
       </div>
-      <Textarea
-        name="message"
-        label="پیام"
-        description="از درج رمز، کد ورود یا اطلاعات مالی خودداری کنید."
-        rows={8}
-        minLength={10}
-        maxLength={5_000}
-        required
-        error={fieldErrors.message}
-      />
       <div className="contact-honeypot" aria-hidden="true">
         <label htmlFor="contact-website">وب‌سایت</label>
         <input
@@ -171,18 +199,6 @@ export function ContactForm({
       {Object.entries(attribution).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <p className="contact-privacy-note">
-        اطلاعات این فرم فقط برای بررسی و پاسخ به درخواست شما ثبت می‌شود. ارسال
-        فرم به معنی رضایت برای بازاریابی یا عضویت خبرنامه نیست.
-      </p>
-      <button
-        className="ui-button ui-button--primary ui-button--large"
-        type="submit"
-        disabled={pending}
-        aria-busy={pending}
-      >
-        {pending ? "در حال ثبت…" : "ثبت درخواست"}
-      </button>
     </form>
   );
 }
