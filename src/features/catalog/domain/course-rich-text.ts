@@ -44,6 +44,46 @@ function normalizePlainText(value: string) {
     .trim();
 }
 
+const HERO_INTRO_TARGET_LENGTH = 260;
+
+function sentenceAwareIntro(value: string) {
+  const text = normalizePlainText(value);
+  if (text.length <= HERO_INTRO_TARGET_LENGTH) return text;
+
+  const sentences = text.match(/[^.!؟]+[.!؟]+/gu) ?? [];
+  if (!sentences.length) return text;
+
+  const selected = [sentences[0]!.trim()];
+  const secondSentence = sentences[1]?.trim();
+  if (
+    secondSentence &&
+    `${selected[0]} ${secondSentence}`.length <= HERO_INTRO_TARGET_LENGTH
+  ) {
+    selected.push(secondSentence);
+  }
+
+  return selected.join(" ");
+}
+
+export function courseHeroIntro(
+  shortDescription: string | null | undefined,
+  document: CourseDescriptionDocument | null,
+) {
+  const shortIntro = sentenceAwareIntro(shortDescription ?? "");
+  if (shortIntro) return shortIntro;
+  if (!document) return "";
+
+  const firstParagraph = document.blocks.find(
+    (block) =>
+      "text" in block &&
+      block.type === "paragraph" &&
+      normalizePlainText(block.text),
+  );
+  return firstParagraph && "text" in firstParagraph
+    ? sentenceAwareIntro(firstParagraph.text)
+    : "";
+}
+
 export function parseCourseDescriptionDocument(value: unknown) {
   const decoded =
     typeof value === "string"

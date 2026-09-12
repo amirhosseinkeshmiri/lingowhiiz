@@ -116,6 +116,23 @@ test("premium course detail remains truthful, accessible and responsive", async 
     await expect(coverImage).toBeVisible();
     await expect(hero.getByRole("link", { name: "انگلیسی" })).toBeVisible();
     await expect(hero.getByText("دسته واقعی دوره")).toBeVisible();
+    await expect(
+      hero.getByText(
+        "معرفی کوتاه و واقعی دوره که با عنوان بلند، رفتار واکنش‌گرا و خوانایی صفحه را بررسی می‌کند.",
+      ),
+    ).toBeVisible();
+    await expect(hero.getByText(/این متن بلند از داده واقعی/)).toHaveCount(0);
+    const descriptionLink = hero.getByRole("link", {
+      name: "مشاهده توضیحات کامل",
+    });
+    await expect(descriptionLink).toHaveAttribute(
+      "href",
+      "#course-description",
+    );
+    const descriptionSection = page.locator("#course-description");
+    await expect(descriptionSection).toContainText(
+      "ادامه متن نیز فقط برای سنجش چیدمان",
+    );
     await expect(hero.getByText(/آنلاین.*حضوری|حضوری.*آنلاین/)).toBeVisible();
     await expect(hero.getByText("سه ماه · ۲۴ جلسه")).toBeVisible();
     await expect(
@@ -186,6 +203,20 @@ test("premium course detail remains truthful, accessible and responsive", async 
       ),
     ).toBe(true);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+    await descriptionLink.click();
+    await expect(page).toHaveURL(/#course-description$/);
+    const offsetFromStickyHeader = async () =>
+      descriptionSection.evaluate((section) => {
+        const header = document.querySelector(".public-header");
+        if (!header) throw new Error("Public header was not rendered.");
+        return (
+          section.getBoundingClientRect().top -
+          header.getBoundingClientRect().bottom
+        );
+      });
+    await expect.poll(offsetFromStickyHeader).toBeLessThanOrEqual(40);
+    expect(await offsetFromStickyHeader()).toBeGreaterThanOrEqual(0);
   } finally {
     await prisma.course.delete({ where: { id: course.id } });
     await prisma.mediaAsset.delete({ where: { id: cover.id } });

@@ -9,6 +9,7 @@ import { getPublicEnvironment } from "@/config/env";
 import { getPublishedCourse } from "@/features/catalog/infrastructure/queries";
 import { formatRial } from "@/features/catalog/domain/money";
 import {
+  courseHeroIntro,
   legacyDescriptionDocument,
   parseCourseDescriptionDocument,
 } from "@/features/catalog/domain/course-rich-text";
@@ -123,6 +124,10 @@ export default async function CourseDetailPage({
       // Published legacy records remain readable without interpreting arbitrary markup.
     }
   }
+  const heroIntro = courseHeroIntro(
+    course.shortDescription,
+    hasDescription ? descriptionDocument : null,
+  );
   const schema = {
     "@context": "https://schema.org",
     "@type": "Course",
@@ -170,8 +175,19 @@ export default async function CourseDetailPage({
             <span>{course.category.title}</span>
           </div>
           <h1>{course.title}</h1>
-          {course.shortDescription ? (
-            <p className="description">{course.shortDescription}</p>
+          {heroIntro ? (
+            <div className="catalog-detail__intro">
+              <p>{heroIntro}</p>
+              {hasDescription ? (
+                <a
+                  className="catalog-detail__description-link"
+                  href="#course-description"
+                >
+                  مشاهده توضیحات کامل
+                  <span aria-hidden="true">↓</span>
+                </a>
+              ) : null}
+            </div>
           ) : null}
           {hasHeroMetadata ? (
             <dl className="catalog-detail__meta">
@@ -273,7 +289,10 @@ export default async function CourseDetailPage({
       <div className="catalog-detail__body">
         <div className="catalog-detail__content">
           {hasDescription && descriptionDocument.blocks.length ? (
-            <section className="catalog-detail__section">
+            <section
+              className="catalog-detail__section"
+              id="course-description"
+            >
               <h2>درباره این دوره</h2>
               <CourseDescription document={descriptionDocument} />
             </section>
