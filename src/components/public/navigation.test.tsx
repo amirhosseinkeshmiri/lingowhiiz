@@ -14,13 +14,27 @@ describe("mobile public navigation", () => {
     pathname = "/courses";
     document.body.style.overflow = "";
   });
-  it("opens accessibly, exposes guest and placement actions, and closes with Escape", () => {
+  it("keeps the closed overlay hidden and inert", () => {
     render(<Navigation />);
     const trigger = screen.getByRole("button", { name: "باز کردن منو" });
     expect(trigger).toHaveAttribute("aria-expanded", "false");
+    const overlay = document.querySelector(".mobile-menu-layer");
+    expect(overlay).toHaveAttribute("aria-hidden", "true");
+    expect(overlay).toHaveAttribute("inert");
+    expect(screen.queryByRole("dialog", { name: "منوی اصلی" })).toBeNull();
+  });
+  it("opens accessibly, exposes guest and placement actions, and closes with Escape", () => {
+    render(<Navigation />);
+    const trigger = screen.getByRole("button", { name: "باز کردن منو" });
     fireEvent.click(trigger);
     expect(trigger).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("dialog", { name: "منوی اصلی" })).toBeVisible();
+    expect(trigger).toHaveAccessibleName("بستن منو");
+    expect(trigger.querySelectorAll("i")).toHaveLength(3);
+    const dialog = screen.getByRole("dialog", { name: "منوی اصلی" });
+    expect(dialog).toBeVisible();
+    expect(
+      within(dialog).getByRole("link", { name: "دوره‌ها" }),
+    ).toHaveAttribute("aria-current", "page");
     expect(
       screen.getByRole("link", { name: "شروع تعیین سطح" }),
     ).toHaveAttribute("href", "/placement-test");
@@ -32,8 +46,9 @@ describe("mobile public navigation", () => {
     ).toHaveAttribute("href", "/login");
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
   });
-  it("closes from the backdrop and presents an authenticated account block", () => {
+  it("closes from the morphing header button and presents an authenticated account block", () => {
     render(
       <Navigation
         accountNavigation={{ href: "/account", label: "سلام سارا 👋" }}
@@ -45,7 +60,21 @@ describe("mobile public navigation", () => {
       "href",
       "/account",
     );
-    fireEvent.click(screen.getAllByRole("button", { name: "بستن منو" })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "بستن منو" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+  it("starts closing immediately when a navigation link is used", () => {
+    render(<Navigation />);
+    fireEvent.click(screen.getByRole("button", { name: "باز کردن منو" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: "منوی اصلی" })).getByRole(
+        "link",
+        { name: "مجله" },
+      ),
+    );
+    expect(
+      screen.getByRole("button", { name: "باز کردن منو" }),
+    ).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

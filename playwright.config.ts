@@ -47,6 +47,20 @@ export default defineConfig({
       },
     },
     {
+      name: "mobile-480",
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 480, height: 900 },
+      },
+    },
+    {
+      name: "mobile-600",
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 600, height: 960 },
+      },
+    },
+    {
       name: "tablet-768",
       use: {
         ...devices["Desktop Chrome"],

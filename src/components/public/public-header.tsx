@@ -18,7 +18,7 @@ export async function PublicHeader({
     : null;
   const accountNavigation = getHeaderAccountNavigation(Boolean(user), profile);
   return (
-    <header className="public-header">
+    <header className="public-header public-header--solid-mobile">
       <div className="ui-container public-header__content">
         <Brand />
         <Navigation

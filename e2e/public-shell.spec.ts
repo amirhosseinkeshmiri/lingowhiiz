@@ -55,7 +55,7 @@ test("renders an accessible RTL shell without overflow", async ({ page }) => {
     await logo.evaluate((image) => (image as HTMLImageElement).naturalWidth),
   ).toBeGreaterThan(0);
   const logoBox = await logo.boundingBox();
-  const expectedLogoSize = (page.viewportSize()?.width ?? 0) >= 1024 ? 80 : 72;
+  const expectedLogoSize = (page.viewportSize()?.width ?? 0) >= 1024 ? 80 : 64;
   expect(logoBox?.width).toBe(expectedLogoSize);
   expect(logoBox?.height).toBe(expectedLogoSize);
   expect((await page.getByRole("banner").boundingBox())?.height).toBeLessThan(
@@ -137,6 +137,14 @@ test("keeps the polished homepage hero actions accessible without overflow", asy
     const login = page.getByRole("banner").getByRole("link", { name: "ورود" });
     await expect(login).toHaveAttribute("href", "/login");
     expect((await login.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  } else {
+    const header = page.getByRole("banner");
+    await expect(header).toHaveClass(/public-header--solid-mobile/);
+    expect(
+      await header.evaluate(
+        (element) => getComputedStyle(element).backgroundColor,
+      ),
+    ).not.toBe("rgba(0, 0, 0, 0)");
   }
 });
 
@@ -187,16 +195,23 @@ test("mobile menu traps focus, closes with Escape, and restores focus", async ({
     "Mobile navigation is hidden at desktop width",
   );
   await page.goto("/blog");
-  const trigger = page.getByRole("button", { name: "باز کردن منو" });
+  const trigger = page.locator(".mobile-menu-trigger");
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator(".mobile-menu-layer")).toHaveAttribute(
+    "aria-hidden",
+    "true",
+  );
   await trigger.press("Enter");
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  await expect(trigger).toHaveAttribute("aria-label", "بستن منو");
   const dialog = page.getByRole("dialog", { name: "منوی اصلی" });
   await expect(dialog).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "بستن منو" }).last(),
-  ).toBeFocused();
+  await expect(trigger).toBeFocused();
   await expect(page.locator("main")).toHaveJSProperty("inert", true);
+  await expect(page.locator("body")).toHaveCSS("overflow", "hidden");
+  await expect(
+    trigger.locator(".mobile-menu-trigger__icon i").nth(1),
+  ).toHaveCSS("opacity", "0");
   await expect(dialog.getByRole("link", { name: "مجله" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -209,6 +224,9 @@ test("mobile menu traps focus, closes with Escape, and restores focus", async ({
     "href",
     "/login",
   );
+  const menuBox = await page.locator(".mobile-menu").boundingBox();
+  expect(menuBox?.x).toBe(0);
+  expect(menuBox?.width).toBe(page.viewportSize()?.width);
   expect(
     await page.evaluate(
       () =>
@@ -219,17 +237,28 @@ test("mobile menu traps focus, closes with Escape, and restores focus", async ({
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute("aria-label", "باز کردن منو");
 
   await trigger.click();
-  await page
-    .locator(".mobile-menu-backdrop")
-    .click({ position: { x: 4, y: 4 } });
+  await trigger.click();
   await expect(dialog).toBeHidden();
 
   await trigger.click();
   await dialog.getByRole("link", { name: "ارتباط با ما" }).click();
   await expect(page).toHaveURL(/\/contact$/);
   await expect(dialog).toBeHidden();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/blog$/);
+  await expect(page.locator(".mobile-menu-layer")).toHaveAttribute(
+    "aria-hidden",
+    "true",
+  );
+  await page.goForward();
+  await expect(page).toHaveURL(/\/contact$/);
+  await expect(page.locator(".mobile-menu-layer")).toHaveAttribute(
+    "aria-hidden",
+    "true",
+  );
 });
 
 test("desktop navigation exposes active route and valid footer links", async ({
@@ -286,6 +315,22 @@ test("desktop navigation exposes active route and valid footer links", async ({
 test("remains usable with reduced motion and 200% zoom", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
+  if ((page.viewportSize()?.width ?? 0) < 1024) {
+    const trigger = page.locator(".mobile-menu-trigger");
+    await trigger.click();
+    await expect(page.locator(".mobile-menu")).toHaveCSS(
+      "transition-duration",
+      "0s",
+    );
+    await expect(page.locator(".mobile-menu nav li").first()).toHaveCSS(
+      "transition-duration",
+      "0s",
+    );
+    await expect(
+      trigger.locator(".mobile-menu-trigger__icon i").first(),
+    ).toHaveCSS("transition-duration", "0s");
+    await page.keyboard.press("Escape");
+  }
   await page.evaluate(() => {
     document.documentElement.style.zoom = "2";
   });

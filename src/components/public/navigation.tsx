@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { CSSProperties } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import {
@@ -9,7 +10,6 @@ import {
   isRouteActive,
   publicRoutes,
 } from "@/config/public-site";
-import { Brand } from "./brand";
 
 const focusableSelector =
   'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -49,10 +49,19 @@ export function Navigation({
   accountNavigation?: { href: "/login" | "/account"; label: string };
 }) {
   const [open, setOpen] = useState(false);
+  const [menuTop, setMenuTop] = useState(72);
   const drawerId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
+
+  const toggleMenu = () => {
+    if (!open) {
+      const header = triggerRef.current?.closest("header");
+      if (header)
+        setMenuTop(Math.max(0, header.getBoundingClientRect().bottom));
+    }
+    setOpen((current) => !current);
+  };
 
   useEffect(() => {
     const header = triggerRef.current?.closest("header");
@@ -74,14 +83,19 @@ export function Navigation({
   useEffect(() => {
     if (!open) return;
     const trigger = triggerRef.current;
+    if (!trigger) return;
+    const brand = trigger
+      .closest("header")
+      ?.querySelector<HTMLElement>(".public-brand");
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    if (brand) brand.inert = true;
     document
-      .querySelectorAll<HTMLElement>("[data-public-background]")
+      .querySelectorAll<HTMLElement>(".announcement, [data-public-background]")
       .forEach((element) => {
         element.inert = true;
       });
-    closeRef.current?.focus();
+    trigger.focus();
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -90,6 +104,7 @@ export function Navigation({
       }
       if (event.key !== "Tab" || !drawerRef.current) return;
       const focusable = [
+        trigger,
         ...drawerRef.current.querySelectorAll<HTMLElement>(focusableSelector),
       ];
       const first = focusable.at(0);
@@ -104,11 +119,21 @@ export function Navigation({
     };
 
     document.addEventListener("keydown", handleKeyDown);
+    const syncMenuTop = () => {
+      const header = triggerRef.current?.closest("header");
+      if (header)
+        setMenuTop(Math.max(0, header.getBoundingClientRect().bottom));
+    };
+    window.addEventListener("resize", syncMenuTop);
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("resize", syncMenuTop);
       document.body.style.overflow = previousOverflow;
+      if (brand) brand.inert = false;
       document
-        .querySelectorAll<HTMLElement>("[data-public-background]")
+        .querySelectorAll<HTMLElement>(
+          ".announcement, [data-public-background]",
+        )
         .forEach((element) => {
           element.inert = false;
         });
@@ -158,51 +183,44 @@ export function Navigation({
         ref={triggerRef}
         className="mobile-menu-trigger"
         type="button"
-        aria-label="باز کردن منو"
+        aria-label={open ? "بستن منو" : "باز کردن منو"}
         aria-expanded={open}
         aria-controls={drawerId}
-        onClick={() => setOpen(true)}
+        onClick={toggleMenu}
       >
         <span className="mobile-menu-trigger__icon" aria-hidden="true">
           <i />
           <i />
           <i />
         </span>
-        <span>منو</span>
       </button>
-      {open ? (
-        <div className="mobile-menu-layer">
-          <button
-            className="mobile-menu-backdrop"
-            type="button"
-            aria-label="بستن منو"
-            tabIndex={-1}
-            onClick={() => setOpen(false)}
-          />
-          <div
-            ref={drawerRef}
-            className="mobile-menu"
-            id={drawerId}
-            role="dialog"
-            aria-modal="true"
-            aria-label="منوی اصلی"
-          >
-            <div className="mobile-menu__top">
-              <Brand />
-              <button
-                ref={closeRef}
-                className="mobile-menu__close"
-                type="button"
-                aria-label="بستن منو"
-                onClick={() => setOpen(false)}
-              >
-                ×
-              </button>
+      <div
+        aria-hidden={!open}
+        className="mobile-menu-layer"
+        data-open={open}
+        inert={!open}
+        style={{ "--mobile-menu-top": `${menuTop}px` } as CSSProperties}
+      >
+        <div
+          ref={drawerRef}
+          className="mobile-menu"
+          id={drawerId}
+          role="dialog"
+          aria-modal="true"
+          aria-label="منوی اصلی"
+        >
+          <div className="mobile-menu__content">
+            <div className="mobile-menu__intro" aria-hidden="true">
+              <span>مسیرهای لینگوویز</span>
+              <i />
             </div>
             <nav aria-label="ناوبری موبایل">
               <ul>
-                {mobileItems.map((item) => (
-                  <li key={item.href}>
+                {mobileItems.map((item, index) => (
+                  <li
+                    key={item.href}
+                    style={{ "--menu-index": index } as CSSProperties}
+                  >
                     <ActiveLink
                       href={item.href}
                       label={item.label}
@@ -226,7 +244,7 @@ export function Navigation({
               />
               <div className="mobile-menu__account">
                 <span>
-                  {authenticated ? "حساب کاربری" : "ورود به لینگوویز"}
+                  {authenticated ? "حساب کاربری" : "ورود به حساب کاربری"}
                 </span>
                 {authenticated ? (
                   <small>
@@ -246,7 +264,7 @@ export function Navigation({
             </div>
           </div>
         </div>
-      ) : null}
+      </div>
     </>
   );
 }
