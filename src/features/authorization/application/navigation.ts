@@ -16,6 +16,7 @@ export type AdminNavigationItem = {
     | "/admin/placement-tests"
     | "/admin/placement-attempts"
     | "/admin/placement-requests"
+    | "/admin/finance"
     | "/admin/discount-codes"
     | "/admin/reward-wheels"
     | "/admin/contacts"
@@ -80,6 +81,11 @@ export const adminNavigation = [
   {
     label: "تأیید دوره‌های پیشنهادی",
     href: "/admin/placement-requests",
+    requiredPermissions: ["placement_requests.view"],
+  },
+  {
+    label: "مالی",
+    href: "/admin/finance",
     requiredPermissions: ["placement_requests.view"],
   },
   {

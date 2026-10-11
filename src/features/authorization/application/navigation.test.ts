@@ -64,12 +64,24 @@ describe("admin navigation", () => {
       filterAdminNavigation(new Set(["placement_requests.view"])).map(
         ({ href }) => href,
       ),
-    ).toEqual(["/admin/placement-requests"]);
+    ).toEqual(["/admin/placement-requests", "/admin/finance"]);
     expect(
       filterAdminNavigation(new Set(["placement_attempts.view"])).map(
         ({ href }) => href,
       ),
     ).not.toContain("/admin/placement-requests");
+  });
+  it("keeps finance navigation aligned with existing payment visibility", () => {
+    expect(
+      filterAdminNavigation(new Set(["placement_requests.view"])).map(
+        ({ href }) => href,
+      ),
+    ).toContain("/admin/finance");
+    expect(
+      filterAdminNavigation(new Set(["placement_requests.approve"])).map(
+        ({ href }) => href,
+      ),
+    ).not.toContain("/admin/finance");
   });
   it("shows access management only to role managers", () => {
     expect(

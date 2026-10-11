@@ -6,6 +6,12 @@ The automatic `suggestedCourseId` remains historical placement output. Approval 
 
 Each paid gateway try has an immutable `PaymentAttempt` quote and UUID `ResNum`. The runtime requests a token from SEP, returns only the trusted SEP payment URL, accepts the URL-encoded callback, checks its amount against the attempt, and verifies `RefNum` server-to-server. A unique database constraint protects `RefNum`; verification and order finalization run in a serializable transaction. A zero-payable discounted order is finalized locally as `FREE_DISCOUNT` and never sends amount zero to SEP. There is currently no enrollment model, so payment completion is persisted and surfaced in learner/admin UI without inventing an LMS subsystem.
 
+## گزارش مالی مدیریت
+
+بخش «مالی» یک گزارش کاملاً خواندنی برای مدیرانی است که دسترسی مشاهده درخواست‌های تأیید دوره را دارند. درآمد فقط از سفارش‌های `PAID` و بر اساس زمان `paidAt` محاسبه می‌شود. مبلغ اولیه، تخفیف و مبلغ خالص از تصویر ثابت همان سفارش خوانده می‌شوند، نه از قیمت فعلی دوره. تکمیل‌های `FREE_DISCOUNT` در گزارش دیده می‌شوند اما درآمد نقدی محسوب نمی‌شوند.
+
+مدیر می‌تواند گزارش را بر اساس بازه تاریخ، دوره، زبان، دسته‌بندی، نوع پرداخت و جست‌وجو محدود و همان نتیجه را به Excel صادر کند. خروجی شامل تراکنش‌ها و خلاصه همان فیلترهاست. این بخش امکان تغییر مبلغ، تأیید مجدد درگاه، ثبت پرداخت دستی یا بازگشت وجه ندارد.
+
 Runtime configuration:
 
 - `SEP_TERMINAL_ID` — server-only merchant terminal identifier.
