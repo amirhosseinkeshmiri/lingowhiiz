@@ -222,9 +222,38 @@ model User {
   placementApprovalRequests  PlacementApprovalRequest[]   @relation("PlacementApprovalLearner")
   approvedPlacementRequests  PlacementApprovalRequest[]   @relation("PlacementApprovalActor")
   paymentOrders              PaymentOrder[]
+  crmInteractions            CrmInteraction[] @relation("CrmContact")
+  recordedCrmInteractions    CrmInteraction[] @relation("CrmRecorder")
 
   @@index([status, createdAt], map: "users_status_created_at_idx")
   @@map("users")
+}
+
+enum CrmInteractionType {
+  PHONE
+  SMS
+  WHATSAPP
+  IN_PERSON
+  OTHER
+}
+
+model CrmInteraction {
+  id          String             @id @default(uuid()) @db.Uuid
+  userId      String             @db.Uuid
+  createdById String             @db.Uuid
+  occurredAt  DateTime           @db.Timestamptz(3)
+  type        CrmInteractionType
+  subject     String?            @db.VarChar(160)
+  description String             @db.VarChar(4000)
+  followUpAt  DateTime?          @db.Timestamptz(3)
+  createdAt   DateTime           @default(now()) @db.Timestamptz(3)
+  user        User               @relation("CrmContact", fields: [userId], references: [id], onDelete: Restrict)
+  createdBy   User               @relation("CrmRecorder", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([userId, occurredAt, id], map: "crm_interactions_timeline_idx")
+  @@index([userId, followUpAt], map: "crm_interactions_follow_up_idx")
+  @@index([createdById], map: "crm_interactions_recorder_idx")
+  @@map("crm_interactions")
 }
 
 model RewardWheel {

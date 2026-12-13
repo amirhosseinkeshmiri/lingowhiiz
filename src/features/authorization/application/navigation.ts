@@ -7,6 +7,7 @@ export type AdminNavigationItem = {
     | "/admin"
     | "/admin/access"
     | "/admin/users"
+    | "/admin/crm"
     | "/admin/courses"
     | "/admin/course-languages"
     | "/admin/course-categories"
@@ -27,6 +28,11 @@ export type AdminNavigationItem = {
 };
 
 export const adminNavigation = [
+  {
+    label: "مدیریت ارتباط با کاربران",
+    href: "/admin/crm",
+    requiredPermissions: ["crm.view"],
+  },
   { label: "داشبورد", href: "/admin", requiredPermissions: ["dashboard.view"] },
   {
     label: "مدیریت دسترسی‌ها",

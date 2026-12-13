@@ -13,10 +13,15 @@ import { roleKeys, roleRegistry } from "./roles";
 describe("authorization policy", () => {
   it("keeps a unique typed permission registry without wildcards", () => {
     expect(new Set(permissionKeys).size).toBe(permissionKeys.length);
-    expect(permissionKeys).toHaveLength(44);
+    expect(permissionKeys).toHaveLength(47);
     expect(permissionKeys.some((key) => key.includes("*"))).toBe(false);
     expect(isPermissionKey("dashboard.view")).toBe(true);
     expect(isPermissionKey("dashboard.veiw")).toBe(false);
+  });
+  it("adds CRM viewing without granting unrelated operational permissions", () => {
+    expect(expandPermissionDependencies(["crm.manage", "crm.export"])).toEqual(
+      new Set(["dashboard.view", "crm.view", "crm.manage", "crm.export"]),
+    );
   });
   it("evaluates individual, any, and all requirements", () => {
     const granted = new Set(["dashboard.view", "content.view"] as const);

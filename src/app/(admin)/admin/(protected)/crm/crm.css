@@ -1,0 +1,33 @@
+.crm-page {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.crm-filters,
+.crm-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-4);
+  align-items: end;
+}
+
+.crm-page :is(input, select, textarea) {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.crm-timeline {
+  padding: 0;
+  list-style: none;
+}
+
+.crm-timeline li {
+  border-block-start: 1px solid var(--color-border);
+  padding-block: var(--space-4);
+}
+
+.crm-description {
+  white-space: pre-wrap;
+}
