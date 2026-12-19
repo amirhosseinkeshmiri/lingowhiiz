@@ -1,5 +1,10 @@
 import { permissionKeys, type PermissionKey } from "./permissions.ts";
 
+// Campaign grants require an explicit rollout, including for built-in admins.
+const defaultAdminPermissions = Object.freeze(
+  permissionKeys.filter((key) => !key.startsWith("campaigns.")),
+);
+
 export const roleRegistry = {
   student: { label: "زبان‌آموز", permissions: [] },
   staff: {
@@ -56,11 +61,11 @@ export const roleRegistry = {
     label: "مدیر سامانه",
     // Phase 4 historically granted every stable permission. Preserve that
     // compatibility; future narrowing requires an owner-approved data plan.
-    permissions: permissionKeys,
+    permissions: defaultAdminPermissions,
   },
   super_administrator: {
     label: "مدیر ارشد سامانه",
-    permissions: permissionKeys,
+    permissions: defaultAdminPermissions,
   },
 } as const satisfies Record<
   string,

@@ -8,6 +8,7 @@ export type AdminNavigationItem = {
     | "/admin/access"
     | "/admin/users"
     | "/admin/crm"
+    | "/admin/campaigns"
     | "/admin/courses"
     | "/admin/course-languages"
     | "/admin/course-categories"
@@ -28,6 +29,11 @@ export type AdminNavigationItem = {
 };
 
 export const adminNavigation = [
+  {
+    label: "کمپین‌ها",
+    href: "/admin/campaigns",
+    requiredPermissions: ["campaigns.view"],
+  },
   {
     label: "مدیریت ارتباط با کاربران",
     href: "/admin/crm",

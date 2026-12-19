@@ -222,8 +222,9 @@ model User {
   placementApprovalRequests  PlacementApprovalRequest[]   @relation("PlacementApprovalLearner")
   approvedPlacementRequests  PlacementApprovalRequest[]   @relation("PlacementApprovalActor")
   paymentOrders              PaymentOrder[]
-  crmInteractions            CrmInteraction[] @relation("CrmContact")
-  recordedCrmInteractions    CrmInteraction[] @relation("CrmRecorder")
+  crmInteractions            CrmInteraction[]             @relation("CrmContact")
+  recordedCrmInteractions    CrmInteraction[]             @relation("CrmRecorder")
+  campaignSubmissions        CampaignSubmission[]
 
   @@index([status, createdAt], map: "users_status_created_at_idx")
   @@map("users")
@@ -254,6 +255,71 @@ model CrmInteraction {
   @@index([userId, followUpAt], map: "crm_interactions_follow_up_idx")
   @@index([createdById], map: "crm_interactions_recorder_idx")
   @@map("crm_interactions")
+}
+
+model Campaign {
+  id                 String               @id @default(uuid()) @db.Uuid
+  internalName       String               @db.VarChar(160)
+  slug               String               @unique @db.VarChar(120)
+  publicationStatus  PublicationStatus    @default(DRAFT)
+  startsAt           DateTime?            @db.Timestamptz(3)
+  endsAt             DateTime?            @db.Timestamptz(3)
+  desktopHeroMediaId String?              @db.Uuid
+  mobileHeroMediaId  String?              @db.Uuid
+  pageTitle          String?
+  headline           String?
+  offerText          String?
+  description        String?
+  formTitle          String?
+  submitButtonText   String?
+  successMessage     String?
+  endedMessage       String?
+  createdAt          DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime             @updatedAt @db.Timestamptz(3)
+  publishedAt        DateTime?            @db.Timestamptz(3)
+  archivedAt         DateTime?            @db.Timestamptz(3)
+  desktopHeroMedia   MediaAsset?          @relation("CampaignDesktopHero", fields: [desktopHeroMediaId], references: [id], onDelete: Restrict)
+  mobileHeroMedia    MediaAsset?          @relation("CampaignMobileHero", fields: [mobileHeroMediaId], references: [id], onDelete: Restrict)
+  submissions        CampaignSubmission[]
+
+  @@index([publicationStatus, startsAt, endsAt], map: "campaigns_publication_window_idx")
+  @@index([desktopHeroMediaId], map: "campaigns_desktop_hero_idx")
+  @@index([mobileHeroMediaId], map: "campaigns_mobile_hero_idx")
+  @@map("campaigns")
+}
+
+/// Administrative follow-up only.
+enum CampaignSubmissionStatus {
+  NEW
+  CONTACTED
+  REGISTERED
+}
+
+model CampaignSubmission {
+  id                    String                   @id @default(uuid()) @db.Uuid
+  campaignId            String                   @db.Uuid
+  userId                String?                  @db.Uuid
+  /// Canonical phone and names are the original intake snapshot.
+  normalizedPhoneNumber String                   @db.VarChar(16)
+  firstName             String                   @db.VarChar(60)
+  lastName              String                   @db.VarChar(60)
+  age                   Int?
+  gender                String?
+  status                CampaignSubmissionStatus @default(NEW)
+  createdAt             DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime                 @updatedAt @db.Timestamptz(3)
+  /// Set only after the submitted phone has been verified for the linked user.
+  linkedAt              DateTime?                @db.Timestamptz(3)
+  statusChangedAt       DateTime?                @db.Timestamptz(3)
+  campaign              Campaign                 @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  user                  User?                    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([campaignId, normalizedPhoneNumber], map: "campaign_submissions_campaign_phone_key")
+  @@index([campaignId, createdAt, id], map: "campaign_submissions_campaign_created_idx")
+  @@index([campaignId, status, createdAt, id], map: "campaign_submissions_campaign_status_idx")
+  @@index([userId, createdAt, id], map: "campaign_submissions_user_created_idx")
+  @@index([normalizedPhoneNumber, userId], map: "campaign_submissions_phone_user_idx")
+  @@map("campaign_submissions")
 }
 
 model RewardWheel {
@@ -825,6 +891,8 @@ model MediaAsset {
   placementQuestions        PlacementQuestion[]
   placementVersionQuestions PlacementVersionQuestion[]
   courseLanguageImages      CourseLanguage[]           @relation("CourseLanguageImage")
+  campaignDesktopHeroes     Campaign[]                 @relation("CampaignDesktopHero")
+  campaignMobileHeroes      Campaign[]                 @relation("CampaignMobileHero")
 
   @@index([status, createdAt], map: "media_assets_status_created_at_idx")
   @@index([createdByUserId, createdAt], map: "media_assets_creator_created_at_idx")

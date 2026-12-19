@@ -34,6 +34,7 @@ export default async function CrmPage({
       <header className="admin-page-heading">
         <div>
           <h1>مدیریت ارتباط با کاربران</h1>
+          <Link href="/admin/crm/campaigns">شرکت‌کنندگان کمپین‌ها</Link>
           <p>مخاطبان، سوابق ارتباط و تاریخ پیگیری را بررسی کنید.</p>
         </div>
         {actor.permissions.has("crm.export") ? (

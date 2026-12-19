@@ -102,6 +102,8 @@ describe("media library queries", () => {
         placementQuestions: 0,
         placementVersionQuestions: 0,
         courseLanguageImages: 0,
+        campaignDesktopHeroes: 1,
+        campaignMobileHeroes: 2,
       },
       courseCovers: [{ id: "course-1", title: "English A1" }],
       instructorProfiles: [],
@@ -124,6 +126,8 @@ describe("media library queries", () => {
           title: "English A1",
           href: "/admin/courses/course-1/edit",
         },
+        { type: "تصویر دسکتاپ کمپین", href: "/admin/campaigns" },
+        { type: "تصویر موبایل کمپین", href: "/admin/campaigns" },
       ],
     });
     expect(detail).not.toHaveProperty("courseCovers");

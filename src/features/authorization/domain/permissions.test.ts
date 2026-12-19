@@ -13,7 +13,7 @@ import { roleKeys, roleRegistry } from "./roles";
 describe("authorization policy", () => {
   it("keeps a unique typed permission registry without wildcards", () => {
     expect(new Set(permissionKeys).size).toBe(permissionKeys.length);
-    expect(permissionKeys).toHaveLength(47);
+    expect(permissionKeys).toHaveLength(50);
     expect(permissionKeys.some((key) => key.includes("*"))).toBe(false);
     expect(isPermissionKey("dashboard.view")).toBe(true);
     expect(isPermissionKey("dashboard.veiw")).toBe(false);
@@ -22,6 +22,28 @@ describe("authorization policy", () => {
     expect(expandPermissionDependencies(["crm.manage", "crm.export"])).toEqual(
       new Set(["dashboard.view", "crm.view", "crm.manage", "crm.export"]),
     );
+  });
+  it("registers campaign permissions without default role grants", () => {
+    const campaignKeys = [
+      "campaigns.view",
+      "campaigns.manage",
+      "campaigns.export",
+    ] as const;
+    for (const key of campaignKeys) {
+      expect(isPermissionKey(key)).toBe(true);
+      for (const role of Object.values(roleRegistry)) {
+        expect(role.permissions).not.toContain(key);
+      }
+    }
+
+    for (const key of ["campaigns.manage", "campaigns.export"] as const) {
+      expect(expandPermissionDependencies([key])).toEqual(
+        new Set(["dashboard.view", "campaigns.view", key]),
+      );
+    }
+    expect(
+      removePermissionAndDependents(campaignKeys, "campaigns.view"),
+    ).toEqual(new Set());
   });
   it("evaluates individual, any, and all requirements", () => {
     const granted = new Set(["dashboard.view", "content.view"] as const);
@@ -76,8 +98,12 @@ describe("authorization policy", () => {
     expect(roleRegistry.support_agent.permissions).not.toContain(
       "reward_wheels.edit",
     );
+    const existingPermissions = permissionKeys.filter(
+      (key) => !key.startsWith("campaigns."),
+    );
+    expect(roleRegistry.administrator.permissions).toEqual(existingPermissions);
     expect(roleRegistry.super_administrator.permissions).toEqual(
-      permissionKeys,
+      existingPermissions,
     );
   });
   it("groups every manageable permission once with Persian labels", () => {

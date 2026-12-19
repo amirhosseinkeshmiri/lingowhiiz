@@ -3,6 +3,7 @@ import "server-only";
 import { getPublicEnvironment } from "@/config/env";
 import { getAuthorizationContext } from "@/features/authorization/application/context";
 import { getPrisma } from "@/server/database/prisma";
+import { activeCampaign } from "@/features/campaigns/public-intake";
 
 import { hasPublicMediaReference } from "../domain/references";
 import { createMediaFileResponse } from "../infrastructure/delivery";
@@ -37,8 +38,20 @@ export async function deliverMedia(storageKey: string) {
     getPublicEnvironment().publicBranchesEnabled,
   );
   if (!isPublic) {
-    const authorization = await getAuthorizationContext();
-    if (!authorization?.permissions.has("media.view")) return null;
+    const campaign = await getPrisma().campaign.findFirst({
+      where: {
+        ...activeCampaign(new Date()),
+        OR: [
+          { desktopHeroMedia: { storageKey } },
+          { mobileHeroMedia: { storageKey } },
+        ],
+      },
+      select: { id: true },
+    });
+    if (!campaign) {
+      const authorization = await getAuthorizationContext();
+      if (!authorization?.permissions.has("media.view")) return null;
+    }
   }
   return createMediaFileResponse({
     storage: getMediaStorage(),

@@ -33,6 +33,8 @@ const referenceCountSelect = {
   placementQuestions: true,
   placementVersionQuestions: true,
   courseLanguageImages: true,
+  campaignDesktopHeroes: true,
+  campaignMobileHeroes: true,
 } as const;
 
 function uploadFailure(error: unknown, uploadedCount = 0): MediaActionState {

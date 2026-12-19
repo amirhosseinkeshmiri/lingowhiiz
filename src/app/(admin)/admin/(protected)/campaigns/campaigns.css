@@ -1,0 +1,40 @@
+.campaign-admin {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.campaign-admin fieldset {
+  min-inline-size: 0;
+}
+.campaign-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  align-items: end;
+  gap: var(--space-4);
+}
+.campaign-admin :is(input, select, textarea) {
+  display: block;
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+.campaign-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.campaign-hero,
+.campaign-media-results {
+  display: grid;
+  gap: var(--space-3);
+}
+.campaign-hero img {
+  max-inline-size: 100%;
+  block-size: auto;
+}
+.campaign-hero button {
+  max-inline-size: 100%;
+  white-space: normal;
+}
+.campaign-preview {
+  white-space: pre-wrap;
+}

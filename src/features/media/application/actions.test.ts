@@ -97,28 +97,36 @@ describe("media deletion actions", () => {
     expect(mocks.assertSameOriginHeaders).toHaveBeenCalledOnce();
   });
 
-  it.each(["courseCovers", "instructorProfiles"])(
-    "blocks deletion when %s references the asset",
-    async (relation) => {
-      const id = "123e4567-e89b-42d3-a456-426614174000";
-      mocks.mediaFindUnique.mockResolvedValue({
-        storageKey: "123e4567-e89b-42d3-a456-426614174000.webp",
-        mimeType: "image/webp",
-        fileSize: 100,
-        _count: { ...zeroReferences, [relation]: 1 },
-      });
+  it.each([
+    "courseCovers",
+    "instructorProfiles",
+    "campaignDesktopHeroes",
+    "campaignMobileHeroes",
+  ])("blocks deletion when %s references the asset", async (relation) => {
+    const id = "123e4567-e89b-42d3-a456-426614174000";
+    mocks.mediaFindUnique.mockResolvedValue({
+      storageKey: "123e4567-e89b-42d3-a456-426614174000.webp",
+      mimeType: "image/webp",
+      fileSize: 100,
+      _count: { ...zeroReferences, [relation]: 1 },
+    });
 
-      await expect(
-        deleteMediaAction({ ok: false, message: "" }, formWith(id)),
-      ).resolves.toMatchObject({
-        ok: false,
-        message:
-          "این فایل در بخش‌های دیگری از سایت استفاده شده و قابل حذف نیست.",
-      });
-      expect(mocks.mediaDelete).not.toHaveBeenCalled();
-      expect(mocks.storageDelete).not.toHaveBeenCalled();
-    },
-  );
+    await expect(
+      deleteMediaAction({ ok: false, message: "" }, formWith(id)),
+    ).resolves.toMatchObject({
+      ok: false,
+      message: "این فایل در بخش‌های دیگری از سایت استفاده شده و قابل حذف نیست.",
+    });
+    expect(mocks.mediaDelete).not.toHaveBeenCalled();
+    expect(mocks.storageDelete).not.toHaveBeenCalled();
+    expect(mocks.mediaFindUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          _count: { select: expect.objectContaining({ [relation]: true }) },
+        }),
+      }),
+    );
+  });
 
   it("bulk-deletes unused files and skips referenced files", async () => {
     const unused = "123e4567-e89b-42d3-a456-426614174000";

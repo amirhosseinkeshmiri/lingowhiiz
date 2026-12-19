@@ -7,6 +7,7 @@ import { Pagination } from "@/features/catalog/presentation/pagination";
 import { addInteraction } from "@/features/crm/actions";
 import { tehranMinute, typeLabels, userIdSchema } from "@/features/crm/domain";
 import { InteractionForm } from "@/features/crm/form";
+import { CrmCampaignHistory } from "@/features/campaigns/crm";
 import {
   contactScope,
   contactSelect,
@@ -25,7 +26,7 @@ export default async function CrmContactPage({
   searchParams,
 }: {
   params: Promise<{ userId: string }>;
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{ page?: string; campaignPage?: string }>;
 }) {
   const actor = await requireAdminRoutePermission("crm.view");
   const { userId } = await params;
@@ -40,10 +41,8 @@ export default async function CrmContactPage({
     1,
     Math.ceil(row._count.crmInteractions / pageSize),
   );
-  const page = Math.min(
-    pageCount,
-    boundedPage((await searchParams).page, pageCount),
-  );
+  const filters = await searchParams;
+  const page = Math.min(pageCount, boundedPage(filters.page, pageCount));
   const [[contact], history] = await Promise.all([
     withFollowUps([row]),
     db.crmInteraction.findMany({
@@ -66,6 +65,11 @@ export default async function CrmContactPage({
       <section className="admin-panel">
         <ContactSummary contact={contact} />
       </section>
+      <CrmCampaignHistory
+        phone={contact.phoneNumber}
+        page={boundedPage(filters.campaignPage)}
+        canManage={actor.permissions.has("crm.manage")}
+      />
       {actor.permissions.has("crm.manage") ? (
         <section className="admin-panel">
           <h2>افزودن ارتباط</h2>

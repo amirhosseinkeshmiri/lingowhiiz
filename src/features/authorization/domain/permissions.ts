@@ -46,6 +46,9 @@ export const permissionRegistry = {
   "crm.view": "مشاهده سوابق ارتباط",
   "crm.manage": "ثبت ارتباط با کاربر",
   "crm.export": "خروجی اکسل سوابق ارتباط",
+  "campaigns.view": "مشاهده کمپین‌ها و شرکت‌کنندگان",
+  "campaigns.manage": "مدیریت کمپین‌ها و وضعیت پیگیری",
+  "campaigns.export": "خروجی اکسل شرکت‌کنندگان کمپین",
 } as const;
 
 export type PermissionKey = keyof typeof permissionRegistry;
@@ -77,6 +80,11 @@ export function hasAllPermissions(
 }
 
 export const permissionGroups = [
+  {
+    key: "campaigns",
+    label: "کمپین‌ها",
+    permissions: ["campaigns.view", "campaigns.manage", "campaigns.export"],
+  },
   {
     key: "crm",
     label: "مدیریت ارتباط با کاربران",
@@ -191,6 +199,8 @@ export const permissionDependencies: Partial<
 > = {
   "crm.manage": ["crm.view"],
   "crm.export": ["crm.view"],
+  "campaigns.manage": ["campaigns.view"],
+  "campaigns.export": ["campaigns.view"],
   "users.edit": ["users.view"],
   "courses.create": ["courses.view"],
   "courses.edit": ["courses.view"],

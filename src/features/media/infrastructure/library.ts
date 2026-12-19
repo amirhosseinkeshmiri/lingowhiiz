@@ -17,6 +17,8 @@ const referenceCountSelect = {
   placementQuestions: true,
   placementVersionQuestions: true,
   courseLanguageImages: true,
+  campaignDesktopHeroes: true,
+  campaignMobileHeroes: true,
 } satisfies Prisma.MediaAssetCountOutputTypeSelect;
 
 const usedWhere = {
@@ -28,6 +30,8 @@ const usedWhere = {
     { placementQuestions: { some: {} } },
     { placementVersionQuestions: { some: {} } },
     { courseLanguageImages: { some: {} } },
+    { campaignDesktopHeroes: { some: {} } },
+    { campaignMobileHeroes: { some: {} } },
   ],
 } satisfies Prisma.MediaAssetWhereInput;
 
@@ -197,6 +201,23 @@ export async function getMediaAssetDetail(id: string) {
       title: language.title,
       href: "/admin/course-languages",
     })),
+    ...(
+      [
+        ["desktop", asset._count.campaignDesktopHeroes, "تصویر دسکتاپ کمپین"],
+        ["mobile", asset._count.campaignMobileHeroes, "تصویر موبایل کمپین"],
+      ] as const
+    ).flatMap(([key, count, label]) =>
+      count > 0
+        ? [
+            {
+              key: `campaign-${key}`,
+              type: label,
+              title: `${count.toLocaleString("fa-IR")} ارجاع`,
+              href: "/admin/campaigns",
+            },
+          ]
+        : [],
+    ),
   ];
   const storage = getMediaStorage();
   const fileExists = storage.exists
