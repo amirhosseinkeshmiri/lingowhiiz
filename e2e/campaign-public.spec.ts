@@ -133,7 +133,7 @@ test("admin draft, publication, guest intake, CRM history and archive", async ({
       .fill(tehran(now + 600_000));
     for (const [label, value] of Object.entries({
       "عنوان صفحه": "کمپین آزمون",
-      "تیتر اصلی": "پیشنهاد ویژه",
+      "تیتر اصلی": "بزرگ‌ترین تخفیف یلدا، برای کوتاه‌ترین مسیر یادگیری زبان!",
       "متن پیشنهاد": "تخفیف ویژه",
       توضیحات: "توضیحات کمپین آزمایشی",
       "عنوان فرم": "فرم شرکت",
@@ -178,7 +178,7 @@ test("admin draft, publication, guest intake, CRM history and archive", async ({
       ).rejects.toMatchObject({ code: "P2003" });
     await page.goto(copied!);
     await expect(
-      page.getByRole("heading", { name: "پیشنهاد ویژه" }),
+      page.getByRole("heading", { name: /بزرگ‌ترین تخفیف یلدا/ }),
     ).toBeVisible();
     const hero = page.locator(".campaign-landing picture img");
     const selected = (page.viewportSize()?.width ?? 0) < 768 ? mobile : desktop;
@@ -195,6 +195,16 @@ test("admin draft, publication, guest intake, CRM history and archive", async ({
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(page.viewportSize()!.width);
+    const registration = `${landing}/register`;
+    const cta = page.getByRole("link", { name: "ثبت‌نام", exact: true });
+    await expect(page.locator("form")).toHaveCount(0);
+    await cta.click();
+    await expect(page).toHaveURL(new URL(registration, baseURL!).href);
+    await expect(page.getByRole("heading", { name: "فرم شرکت" })).toBeVisible();
+    await page.getByRole("link", { name: "بازگشت به کمپین" }).click();
+    await expect(page).toHaveURL(copied!);
+    await cta.click();
+    await expect(page.locator("form input:not([type=hidden])")).toHaveCount(2);
     await page.getByLabel("نام و نام خانوادگی").fill("نام آزمایشی");
     await page.getByLabel("شماره موبایل").fill("123");
     await page.getByRole("button", { name: "ثبت درخواست" }).click();
@@ -202,7 +212,7 @@ test("admin draft, publication, guest intake, CRM history and archive", async ({
       "شماره موبایل معتبر",
     );
     for (let attempt = 0; attempt < 2; attempt++) {
-      await page.goto(landing);
+      await page.goto(registration);
       await page.getByLabel("نام و نام خانوادگی").fill("نام آزمایشی");
       await page
         .getByLabel("شماره موبایل")
@@ -249,6 +259,13 @@ test("admin draft, publication, guest intake, CRM history and archive", async ({
       )
       .toBe("ARCHIVED");
     await page.goto(landing);
+    await expect(cta).toHaveCount(0);
+    await page.goto(registration);
+    await expect(
+      page.getByRole("heading", {
+        name: "این کمپین در حال حاضر در دسترس نیست.",
+      }),
+    ).toBeVisible();
     await expect(page.getByRole("button", { name: "ثبت درخواست" })).toHaveCount(
       0,
     );
@@ -264,14 +281,17 @@ test("admin draft, publication, guest intake, CRM history and archive", async ({
     await expect(
       staffPage.getByText("تماس گرفته شد", { exact: true }),
     ).toBeVisible();
-    await staffPage.goto("/admin/crm/campaigns");
-    await staffPage.getByLabel("نام یا شماره موبایل").fill(number);
-    await staffPage
+    const participantsPage = await staff.newPage();
+    await participantsPage.goto("/admin/crm/campaigns", {
+      waitUntil: "domcontentloaded",
+    });
+    await participantsPage.getByLabel("نام یا شماره موبایل").fill(number);
+    await participantsPage
       .getByRole("button", { name: "جست‌وجو", exact: true })
       .click();
-    await staffPage.getByRole("link", { name: "نام آزمایشی" }).click();
+    await participantsPage.getByRole("link", { name: "نام آزمایشی" }).click();
     await expect(
-      staffPage.getByRole("link", { name: "مشاهده مخاطب موجود" }),
+      participantsPage.getByRole("link", { name: "مشاهده مخاطب موجود" }),
     ).toHaveAttribute("href", `/admin/crm/${user.id}`);
   } finally {
     await staff.close();

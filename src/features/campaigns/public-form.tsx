@@ -17,10 +17,24 @@ export function CampaignForm({
     ok: false,
     message: "",
   });
-  if (state.ok) return <p role="status">{state.message}</p>;
+  if (state.ok)
+    return (
+      <p className="campaign-feedback campaign-feedback--success" role="status">
+        {state.message}
+      </p>
+    );
   return (
     <form action={submit} noValidate aria-busy={pending}>
-      {state.message ? <p role="alert">{state.message}</p> : null}
+      {state.message && !pending ? (
+        <p className="campaign-feedback campaign-feedback--error" role="alert">
+          {state.message}
+        </p>
+      ) : null}
+      {pending ? (
+        <p className="campaign-feedback" role="status">
+          در حال ثبت درخواست…
+        </p>
+      ) : null}
       <label>
         نام و نام خانوادگی
         <input
@@ -43,10 +57,7 @@ export function CampaignForm({
           required
         />
       </label>
-      <button
-        className="ui-button ui-button--primary ui-button--medium"
-        disabled={pending}
-      >
+      <button className="campaign-cta" disabled={pending}>
         {pending ? "در حال ثبت…" : submitLabel}
       </button>
     </form>

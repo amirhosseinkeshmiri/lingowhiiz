@@ -1,8 +1,6 @@
 import Image from "next/image";
 import { createPublicMetadata } from "@/config/metadata";
 import { heroPreviewPath } from "@/features/campaigns/domain";
-import { submitCampaign } from "@/features/campaigns/public-action";
-import { CampaignForm } from "@/features/campaigns/public-form";
 import {
   getPublicCampaign,
   unavailableMessage,
@@ -49,38 +47,41 @@ export default async function PublicCampaign({ params }: Props) {
   const fallback = mobile ?? desktop;
   return (
     <div dir="rtl" className="campaign-landing ui-container">
-      {fallback ? (
-        <picture>
-          {desktop ? (
-            <source
-              media="(min-width: 48rem)"
-              srcSet={heroPreviewPath(desktop.storageKey)}
+      <section
+        className={
+          fallback ? "campaign-banner" : "campaign-banner campaign-banner--text"
+        }
+      >
+        {fallback ? (
+          <picture>
+            {desktop ? (
+              <source
+                media="(min-width: 48rem)"
+                srcSet={heroPreviewPath(desktop.storageKey)}
+              />
+            ) : null}
+            <Image
+              unoptimized
+              src={heroPreviewPath(fallback.storageKey)}
+              width={1200}
+              height={600}
+              loading="eager"
+              alt={fallback.isDecorative ? "" : (fallback.altText ?? "")}
             />
-          ) : null}
-          <Image
-            unoptimized
-            src={heroPreviewPath(fallback.storageKey)}
-            width={1200}
-            height={600}
-            alt={fallback.isDecorative ? "" : (fallback.altText ?? "")}
-          />
-        </picture>
-      ) : null}
-      <header>
-        <h1>{campaign.headline || campaign.pageTitle || "کمپین لینگوویز"}</h1>
-        {campaign.offerText ? (
-          <p>
-            <strong>{campaign.offerText}</strong>
-          </p>
+          </picture>
         ) : null}
-        {campaign.description ? <p>{campaign.description}</p> : null}
-      </header>
-      <section>
-        <h2>{campaign.formTitle || "ثبت درخواست"}</h2>
-        <CampaignForm
-          action={submitCampaign.bind(null, slug)}
-          submitLabel={campaign.submitButtonText || "ثبت درخواست"}
-        />
+        <header className="campaign-copy">
+          <h1>{campaign.headline || campaign.pageTitle || "کمپین لینگوویز"}</h1>
+          {campaign.description ? <p>{campaign.description}</p> : null}
+          {campaign.offerText ? (
+            <p className="campaign-offer">
+              <strong>{campaign.offerText}</strong>
+            </p>
+          ) : null}
+          <a className="campaign-cta" href={`/campaigns/${slug}/register`}>
+            ثبت‌نام
+          </a>
+        </header>
       </section>
     </div>
   );
