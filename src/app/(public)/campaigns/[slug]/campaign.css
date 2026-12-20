@@ -5,25 +5,28 @@
 }
 
 .campaign-banner {
-  --campaign-paper: #fff3dc;
+  position: relative;
   display: grid;
   overflow: hidden;
   isolation: isolate;
   border-radius: clamp(1.25rem, 3vw, 2.5rem);
-  background: var(--campaign-paper);
+  background: #ffd340;
   color: #22162b;
 }
 
 .campaign-banner picture {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   display: block;
-  min-inline-size: 0;
-  background: var(--campaign-paper);
 }
 
 .campaign-banner img {
   display: block;
   inline-size: 100%;
-  block-size: auto;
+  block-size: 100%;
+  object-fit: cover;
+  object-position: center;
 }
 
 .campaign-copy {
@@ -39,7 +42,7 @@
   margin: 0;
   font-weight: 900;
   line-height: 1.35;
-  font-size: clamp(1.85rem, 4.3vw, 4.25rem);
+  font-size: clamp(1.6rem, 3.35vw, 3.6rem);
 }
 
 .campaign-copy p {
@@ -137,23 +140,28 @@
 
 @media (min-width: 48rem) {
   .campaign-banner:not(.campaign-banner--text) {
-    grid-template-columns: 1fr 1fr;
+    aspect-ratio: 32 / 15;
   }
-  .campaign-banner picture {
-    grid-column: 2;
-    grid-row: 1;
-    align-self: stretch;
-    display: grid;
-    align-items: center;
-  }
-  .campaign-copy {
-    grid-column: 1;
-    grid-row: 1;
+  .campaign-banner:not(.campaign-banner--text) .campaign-copy {
+    inline-size: 56%;
+    padding-inline: clamp(1rem, 3.25vw, 3.5rem) 0.75rem;
   }
 }
 
 @media (max-width: 47.99rem) {
+  .campaign-banner:not(.campaign-banner--text) {
+    aspect-ratio: 3 / 5;
+    min-block-size: 33rem;
+  }
+  .campaign-copy {
+    align-content: start;
+    gap: 0.65rem;
+    padding: 1.15rem 1.25rem;
+  }
+  .campaign-copy p {
+    line-height: 1.6;
+  }
   .campaign-copy .campaign-cta {
-    inline-size: 100%;
+    min-inline-size: 8rem;
   }
 }
