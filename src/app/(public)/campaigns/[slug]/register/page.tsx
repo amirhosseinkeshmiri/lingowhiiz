@@ -25,15 +25,14 @@ export default async function CampaignRegistration({
         <a className="campaign-back" href={`/campaigns/${slug}`}>
           بازگشت به کمپین
         </a>
-        <h1>
-          {campaign ? campaign.formTitle || "ثبت درخواست" : unavailableMessage}
-        </h1>
         {campaign ? (
           <CampaignForm
             action={submitCampaign.bind(null, slug)}
-            submitLabel={campaign.submitButtonText || "ثبت درخواست"}
+            title={campaign.formTitle || "ثبت‌نام در کمپین"}
           />
-        ) : null}
+        ) : (
+          <h1>{unavailableMessage}</h1>
+        )}
       </div>
     </section>
   );

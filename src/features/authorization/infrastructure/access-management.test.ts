@@ -29,9 +29,11 @@ function transaction(target: unknown, managerCount = 2) {
     $executeRaw: vi.fn().mockResolvedValue(1),
     user: {
       findUnique: vi.fn().mockResolvedValue(target),
+      findFirst: vi.fn().mockResolvedValue(null),
       count: vi.fn().mockResolvedValue(managerCount),
     },
     userRole: {
+      findFirst: vi.fn().mockResolvedValue(null),
       deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
       upsert: vi.fn().mockResolvedValue({}),
     },

@@ -92,7 +92,9 @@ test("placement manager authors and publishes a simplified V2 test", async ({
     await page.getByLabel("عنوان آزمون").fill("آزمون ساده تعیین سطح");
     await page.getByLabel("حداکثر امتیاز").fill("30");
     await page.getByRole("button", { name: "افزودن دوره" }).click();
-    await page.getByLabel("دوره", { exact: true }).selectOption(course.id);
+    await page
+      .getByRole("combobox", { name: "دوره", exact: true })
+      .selectOption(course.id);
     await page.getByRole("button", { name: "افزودن سؤال بعدی" }).click();
     await page.getByLabel("متن سؤال").fill("کدام گزینه درست است؟");
     for (const [index, value] of ["یک", "دو", "سه", "چهار"].entries())
@@ -102,7 +104,7 @@ test("placement manager authors and publishes a simplified V2 test", async ({
     await expect(page).toHaveURL(/\/admin\/placement-tests\/[^/]+\/edit$/);
     testId = new URL(page.url()).pathname.split("/")[3] ?? "";
 
-    await page.getByRole("button", { name: "ذخیره و انتشار" }).click();
+    await page.getByRole("button", { name: "انتشار آزمون" }).click();
     await expect(
       page.getByText(/تغییرات ذخیره و نسخه .* منتشر شد/),
     ).toBeVisible();

@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
       requestId,
     });
     const response = NextResponse.json(
-      { ok: true, requestId },
+      { ok: true, requestId, created: result.created },
       { headers: { ...privateHeaders, "x-request-id": requestId } },
     );
     response.cookies.set(sessionCookieName(environment), result.token, {

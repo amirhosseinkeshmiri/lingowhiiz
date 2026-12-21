@@ -32,6 +32,10 @@ describe("authorization policy", () => {
     for (const key of campaignKeys) {
       expect(isPermissionKey(key)).toBe(true);
       for (const role of Object.values(roleRegistry)) {
+        if (role === roleRegistry.platform_owner) {
+          expect(role.permissions).toContain(key);
+          continue;
+        }
         expect(role.permissions).not.toContain(key);
       }
     }
@@ -59,7 +63,7 @@ describe("authorization policy", () => {
     );
   });
   it("defines least-privilege specialist roles and explicit full roles", () => {
-    expect(roleKeys).toHaveLength(7);
+    expect(roleKeys).toHaveLength(8);
     expect(roleRegistry.student.permissions).toEqual([]);
     expect(roleRegistry.content_editor.permissions).not.toContain(
       "courses.publish",

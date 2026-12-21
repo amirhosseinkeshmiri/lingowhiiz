@@ -18,6 +18,11 @@ test("admin draft, publication, guest intake, CRM history and archive", async ({
     "Requires local test database and media fixtures",
   );
   assertDisposableTestDatabase(url!);
+  if (
+    process.env.SMS_PROVIDER !== "development" ||
+    !process.env.OTP_HASH_SECRET
+  )
+    throw new Error("Development SMS and a disposable OTP secret are required");
   const db = new PrismaClient({
     adapter: new PrismaPg({ connectionString: url! }),
   });
@@ -207,7 +212,7 @@ test("admin draft, publication, guest intake, CRM history and archive", async ({
     await expect(page.locator("form input:not([type=hidden])")).toHaveCount(2);
     await page.getByLabel("نام و نام خانوادگی").fill("نام آزمایشی");
     await page.getByLabel("شماره موبایل").fill("123");
-    await page.getByRole("button", { name: "ثبت درخواست" }).click();
+    await page.getByRole("button", { name: "دریافت کد تأیید" }).click();
     await expect(page.locator("form").getByRole("alert")).toContainText(
       "شماره موبایل معتبر",
     );
@@ -221,10 +226,57 @@ test("admin draft, publication, guest intake, CRM history and archive", async ({
             ? phone
             : number.replace(/\d/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]!),
         );
-      await page.getByRole("button", { name: "ثبت درخواست" }).click();
+      await page.getByRole("button", { name: "دریافت کد تأیید" }).click();
       await expect(
-        page.getByRole("status").filter({ hasText: "درخواست ثبت شد" }),
+        page.getByRole("heading", { name: "تأیید شماره موبایل" }),
       ).toBeVisible();
+      expect(
+        await db.campaignSubmission.count({
+          where: { campaignId: campaign.id },
+        }),
+      ).toBe(attempt);
+      // Supply a random test-only code in the disposable database. The browser
+      // still has to verify the real challenge through the public action.
+      const challenge = await db.otpChallenge.findFirstOrThrow({
+        where: {
+          phoneNumber: phone,
+          purpose: "PHONE_VERIFICATION",
+          invalidatedAt: null,
+          consumedAt: null,
+        },
+      });
+      const code = String(randomInt(100000, 1000000));
+      const { deriveOtpHash } =
+        await import("../src/features/auth/domain/crypto");
+      await db.otpChallenge.update({
+        where: { id: challenge.id },
+        data: {
+          codeHash: deriveOtpHash({
+            challengeId: challenge.id,
+            code,
+            secret: process.env.OTP_HASH_SECRET!,
+          }),
+        },
+      });
+      await page
+        .getByLabel("کد تأیید پیامک‌شده")
+        .fill(code.replace(/\d/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]!));
+      await page.getByRole("button", { name: "تأیید و تکمیل ثبت‌نام" }).click();
+      await expect(
+        page
+          .getByRole("status")
+          .filter({ hasText: attempt ? "قبلاً" : "درخواست ثبت شد" }),
+      ).toBeVisible();
+      expect(
+        (await context.cookies()).some(
+          (cookie) => cookie.name === "lingowhiiz_session",
+        ),
+      ).toBe(false);
+      expect(
+        await db.campaignSubmission.findFirst({
+          where: { campaignId: campaign.id },
+        }),
+      ).toMatchObject({ userId: user.id, linkedAt: expect.any(Date) });
     }
     expect(
       await db.campaignSubmission.count({ where: { campaignId: campaign.id } }),
@@ -266,9 +318,9 @@ test("admin draft, publication, guest intake, CRM history and archive", async ({
         name: "این کمپین در حال حاضر در دسترس نیست.",
       }),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: "ثبت درخواست" })).toHaveCount(
-      0,
-    );
+    await expect(
+      page.getByRole("button", { name: "دریافت کد تأیید" }),
+    ).toHaveCount(0);
     expect((await page.request.get(selected.publicUrl)).status()).toBe(404);
     await staffPage.goto("/admin/media");
     await expect(staffPage.getByRole("heading", { level: 1 })).toContainText(
@@ -295,6 +347,7 @@ test("admin draft, publication, guest intake, CRM history and archive", async ({
     ).toHaveAttribute("href", `/admin/crm/${user.id}`);
   } finally {
     await staff.close();
+    await db.otpChallenge.deleteMany({ where: { phoneNumber: phone } });
     await db.auditLog.deleteMany({ where: { actorUserId: admin.id } });
     await db.campaignSubmission.deleteMany({
       where: { campaign: { slug } },

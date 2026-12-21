@@ -153,7 +153,7 @@ test("authenticated learner completes a private trusted placement journey", asyn
     const text = await payload.text();
     expect(text).not.toContain("isCorrect");
     expect(text).not.toContain("scoreWeight");
-    await page.getByLabel(/watched/).click();
+    await page.getByText("watched", { exact: true }).click();
     await expect(page.getByText("پاسخ ذخیره شد")).toBeVisible();
     await page.getByRole("button", { name: "سؤال بعدی" }).click();
     await expect(
@@ -161,7 +161,7 @@ test("authenticated learner completes a private trusted placement journey", asyn
         name: "کدام گزینه برای آزمون انتخاب شده است؟",
       }),
     ).toBeVisible();
-    await page.getByLabel(/گزینه دو/).click();
+    await page.getByText("گزینه دو", { exact: true }).click();
     await expect(page.getByText("پاسخ ذخیره شد")).toBeVisible();
     await page.reload();
     await expect(page.getByLabel(/گزینه دو/)).toBeChecked();

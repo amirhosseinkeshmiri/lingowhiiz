@@ -1,3 +1,11 @@
+import {
+  updateManagedUserAccess,
+  getAccessUser,
+} from "../infrastructure/access-management";
+import { DevelopmentSmsProvider } from "@/features/auth/infrastructure/sms";
+import { requestOtp, verifyOtp } from "@/features/auth/application/service";
+import { roleKeys, roleRegistry } from "../domain/roles";
+import { permissionKeys } from "../domain/permissions";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { assertDisposableTestDatabase } from "@/server/database/database-url";
 import { getPrisma } from "@/server/database/prisma";
@@ -77,11 +85,11 @@ describe("authorization persistence", () => {
 
   it("queries bounded truthful dashboard, role, and redacted audit data", async () => {
     const overview = await getAdminOverview();
-    expect(overview.metrics.roles).toBe(7);
-    expect(overview.metrics.permissions).toBe(40);
+    expect(overview.metrics.roles).toBe(roleKeys.length);
+    expect(overview.metrics.permissions).toBe(permissionKeys.length);
     expect(overview.recentAudit.length).toBeLessThanOrEqual(8);
     const roles = await getRoleSummary();
-    expect(roles).toHaveLength(7);
+    expect(roles).toHaveLength(roleKeys.length);
     const audit = await getAuditPage(1);
     expect(audit.items.length).toBeLessThanOrEqual(20);
     if (audit.items[0]) expect(audit.items[0]).not.toHaveProperty("metadata");
@@ -110,7 +118,9 @@ describe("authorization persistence", () => {
       }),
     ).resolves.toMatchObject({ alreadyAssigned: true });
     const permissions = await getUserPermissions(user.id);
-    expect(permissions.size).toBe(40);
+    expect(permissions).toEqual(
+      new Set(roleRegistry.super_administrator.permissions),
+    );
     expect(
       await getPrisma().userRole.count({
         where: { userId: user.id, role: { key: "super_administrator" } },
@@ -129,5 +139,73 @@ describe("authorization persistence", () => {
         },
       }),
     ).toBe(2);
+  });
+  it("reserves senior management for owners and preserves protection after custom edits", async () => {
+    const db = getPrisma();
+    const owner = await db.user.findUniqueOrThrow({
+      where: { phoneNumber: studentPhone },
+    });
+    const senior = await db.user.findUniqueOrThrow({
+      where: { phoneNumber: bootstrapPhone },
+    });
+    await db.userRole.create({
+      data: {
+        user: { connect: { id: owner.id } },
+        role: { connect: { key: "platform_owner" } },
+      },
+    });
+    expect(await getUserPermissions(owner.id)).toEqual(new Set(permissionKeys));
+    let code = "";
+    const input = {
+      phoneNumber: studentPhone,
+      networkIdentity: "owner-login",
+      requestId: "fresh-owner-login",
+    };
+    for (let i = 0; i < 2; i++) {
+      await requestOtp({
+        ...input,
+        smsProvider: new DevelopmentSmsProvider(true, (value) => {
+          code = value;
+        }),
+      });
+      const signedIn = await verifyOtp({ ...input, code });
+      expect(signedIn.created).toBe(false);
+      expect(await getUserPermissions(signedIn.user.id)).toEqual(
+        new Set(permissionKeys),
+      );
+    }
+    await db.otpChallenge.deleteMany({ where: { phoneNumber: studentPhone } });
+    const manage = (
+      actorUserId: string,
+      targetUserId: string,
+      adminEnabled: boolean,
+    ) =>
+      db.$transaction((tx) =>
+        updateManagedUserAccess(tx, {
+          actorUserId,
+          targetUserId,
+          adminEnabled,
+          permissions: ["campaigns.manage"],
+          requestId: "owner-test",
+        }),
+      );
+    await expect(manage(senior.id, owner.id, false)).rejects.toThrow("مالک");
+    expect((await getAccessUser(senior.id, owner.id))?.isProtected).toBe(false);
+    await manage(owner.id, senior.id, true);
+    expect(await getUserPermissions(senior.id)).toEqual(
+      new Set(["dashboard.view", "campaigns.view", "campaigns.manage"]),
+    );
+    expect((await getAccessUser(senior.id, senior.id))?.isProtected).toBe(true);
+    await manage(owner.id, senior.id, false);
+    expect((await getUserPermissions(senior.id)).size).toBe(0);
+    expect(
+      await db.auditLog.count({
+        where: {
+          actorUserId: owner.id,
+          entityId: senior.id,
+          action: "authorization.admin_access_revoked",
+        },
+      }),
+    ).toBe(1);
   });
 });

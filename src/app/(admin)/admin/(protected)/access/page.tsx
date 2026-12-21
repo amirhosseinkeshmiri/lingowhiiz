@@ -31,7 +31,9 @@ export default async function AccessManagementPage({
   });
   const [result, selectedUser] = await Promise.all([
     getAccessUsers({ query: filters.q, page: filters.page }),
-    filters.user ? getAccessUser(filters.user) : Promise.resolve(null),
+    filters.user
+      ? getAccessUser(filters.user, actor.userId)
+      : Promise.resolve(null),
   ]);
   const params = new URLSearchParams(filters.q ? { q: filters.q } : {});
 

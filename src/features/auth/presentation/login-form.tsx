@@ -1,11 +1,12 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/forms";
-import { OTP_CODE_MAX_LENGTH } from "../domain/otp-policy";
-import { safeReturnPath } from "../domain/return-path";
+import { OtpInput, countdown, useRetryTimer } from "./otp-controls";
+import { RegistrationSuccess } from "@/components/ui/registration-success";
+import { authenticatedLoginDestination } from "../domain/return-path";
 
-type Step = "phone" | "otp";
+type Step = "phone" | "otp" | "welcome";
 export function LoginForm({ returnTo }: { returnTo?: string }) {
   const router = useRouter();
   const [step, setStep] = useState<Step>("phone");
@@ -13,18 +14,11 @@ export function LoginForm({ returnTo }: { returnTo?: string }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [seconds, setSeconds] = useState(0);
+  const resend = useRetryTimer();
+  const verify = useRetryTimer();
   const otpHeading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    if (seconds <= 0) return;
-    const timer = window.setInterval(
-      () => setSeconds((value) => Math.max(0, value - 1)),
-      1000,
-    );
-    return () => window.clearInterval(timer);
-  }, [seconds]);
-
   async function requestCode() {
+    if (busy || resend.seconds) return;
     setBusy(true);
     setError("");
     try {
@@ -37,14 +31,21 @@ export function LoginForm({ returnTo }: { returnTo?: string }) {
         message?: string;
         retryAfterSeconds?: number;
       };
-      if (!response.ok) throw new Error(body.message ?? "ارسال کد انجام نشد.");
+      if (!response.ok) {
+        resend.start(Number(response.headers.get("Retry-After")));
+        setError(
+          response.status >= 500
+            ? "ارسال کد انجام نشد. دوباره تلاش کنید."
+            : (body.message ?? "ارسال کد انجام نشد."),
+        );
+        return;
+      }
+      setCode("");
       setStep("otp");
-      setSeconds(body.retryAfterSeconds ?? 60);
+      resend.start(body.retryAfterSeconds ?? 60);
       window.setTimeout(() => otpHeading.current?.focus(), 0);
-    } catch (caught) {
-      setError(
-        caught instanceof Error ? caught.message : "ارسال کد انجام نشد.",
-      );
+    } catch {
+      setError("ارسال کد انجام نشد. اتصال خود را بررسی کنید.");
     } finally {
       setBusy(false);
     }
@@ -52,6 +53,7 @@ export function LoginForm({ returnTo }: { returnTo?: string }) {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (busy || verify.seconds) return;
     if (step === "phone") {
       await requestCode();
       return;
@@ -64,117 +66,138 @@ export function LoginForm({ returnTo }: { returnTo?: string }) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ phoneNumber: phone, code }),
       });
-      const body = (await response.json()) as { message?: string };
-      if (!response.ok)
-        throw new Error(
-          body.message ?? "کد واردشده معتبر نیست یا منقضی شده است.",
+      const body = (await response.json()) as {
+        message?: string;
+        created?: boolean;
+      };
+      if (!response.ok) {
+        verify.start(Number(response.headers.get("Retry-After")));
+        setError(
+          response.status >= 500
+            ? "بررسی کد انجام نشد. دوباره تلاش کنید."
+            : (body.message ?? "کد واردشده معتبر نیست یا منقضی شده است."),
         );
-      router.replace(safeReturnPath(returnTo));
+        return;
+      }
+      if (body.created) {
+        setStep("welcome");
+        return;
+      }
+      router.replace(authenticatedLoginDestination(returnTo));
       router.refresh();
-    } catch (caught) {
-      setError(
-        caught instanceof Error
-          ? caught.message
-          : "کد واردشده معتبر نیست یا منقضی شده است.",
-      );
+    } catch {
+      setError("بررسی کد انجام نشد. اتصال خود را بررسی کنید.");
     } finally {
       setBusy(false);
     }
   }
 
+  if (step === "welcome") {
+    const destination = authenticatedLoginDestination(returnTo);
+    return (
+      <RegistrationSuccess
+        title="به خانواده لینگوویز خوش اومدی!"
+        description="حساب کاربری شما با موفقیت ایجاد شد."
+        reassurance="مشاوران آموزشی ما به‌زودی با شما تماس می‌گیرند تا در انتخاب بهترین مسیر یادگیری زبان همراهتان باشند."
+        primary={{ href: destination, label: "ورود به پنل کاربری" }}
+      />
+    );
+  }
   return (
-    <form className="auth-form" onSubmit={submit} noValidate aria-busy={busy}>
-      {error ? (
-        <div className="auth-error" role="alert">
-          {error}
-        </div>
-      ) : null}
-      {step === "phone" ? (
-        <>
-          <Input
-            id="phone"
-            label="شماره موبایل"
-            description="مثال: ۰۹۱۲۳۴۵۶۷۸۹"
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-            inputMode="tel"
-            autoComplete="tel-national"
-            dir="ltr"
-            required
-            disabled={busy}
-          />
-          <button
-            className="ui-button ui-button--primary"
-            disabled={busy}
-            type="submit"
-          >
-            {busy ? "در حال ارسال…" : "دریافت کد ورود"}
-          </button>
-        </>
-      ) : (
-        <>
-          <h2 ref={otpHeading} tabIndex={-1}>
-            کد یک‌بارمصرف
-          </h2>
-          <p>
-            کد ارسال‌شده را وارد کنید. پیام پاسخ، وجود یا نبود حساب قبلی را مشخص
-            نمی‌کند.
-          </p>
-          <Input
-            id="otp"
-            className="auth-otp"
-            label="کد تأیید پیامک‌شده"
-            value={code}
-            onChange={(event) =>
-              setCode(
-                event.target.value
-                  .replace(/\D/g, "")
-                  .slice(0, OTP_CODE_MAX_LENGTH),
-              )
-            }
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            pattern="[0-9]*"
-            dir="ltr"
-            required
-            disabled={busy}
-          />
-          <button
-            className="ui-button ui-button--primary"
-            disabled={busy}
-            type="submit"
-          >
-            {busy ? "در حال بررسی…" : "ورود"}
-          </button>
-          <div className="auth-actions">
-            <button
-              className="ui-button ui-button--ghost"
-              type="button"
-              disabled={busy || seconds > 0}
-              onClick={requestCode}
-            >
-              {seconds > 0
-                ? `ارسال دوباره تا ${seconds} ثانیه`
-                : "ارسال دوباره کد"}
-            </button>
-            <button
-              className="ui-button ui-button--ghost"
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                setStep("phone");
-                setCode("");
-                setError("");
-              }}
-            >
-              تغییر شماره
-            </button>
+    <>
+      <p className="auth-eyebrow">ورود امن به لینگوویز</p>
+      <h1 id="login-title">ورود با شماره موبایل</h1>
+      <p>
+        برای ورود، یک کد یک‌بارمصرف کوتاه‌مدت برای شماره شما ارسال می‌شود. ورود
+        به معنی رضایت بازاریابی نیست.
+      </p>
+      <form className="auth-form" onSubmit={submit} noValidate aria-busy={busy}>
+        {error ? (
+          <div className="auth-error" role="alert">
+            {error}
           </div>
-          <p className="ui-visually-hidden" aria-live="polite">
-            {seconds === 0 ? "امکان ارسال دوباره کد فراهم است." : ""}
-          </p>
-        </>
-      )}
-    </form>
+        ) : null}
+        {step === "phone" ? (
+          <>
+            <Input
+              id="phone"
+              label="شماره موبایل"
+              description="مثال: ۰۹۱۲۳۴۵۶۷۸۹"
+              value={phone}
+              onChange={(event) => {
+                setPhone(event.target.value);
+                resend.start(0);
+              }}
+              inputMode="tel"
+              autoComplete="tel-national"
+              dir="ltr"
+              required
+              disabled={busy}
+            />
+            <button
+              className="ui-button ui-button--primary"
+              disabled={busy || resend.seconds > 0 || verify.seconds > 0}
+              type="submit"
+            >
+              {resend.seconds || verify.seconds
+                ? countdown(Math.max(resend.seconds, verify.seconds))
+                : busy
+                  ? "در حال ارسال…"
+                  : "دریافت کد ورود"}
+            </button>
+          </>
+        ) : (
+          <>
+            <h2 ref={otpHeading} tabIndex={-1}>
+              کد یک‌بارمصرف
+            </h2>
+            <p>
+              کد ارسال‌شده را وارد کنید. پیام پاسخ، وجود یا نبود حساب قبلی را
+              مشخص نمی‌کند.
+            </p>
+            <OtpInput code={code} onCode={setCode} busy={busy} />
+            <button
+              className="ui-button ui-button--primary"
+              disabled={busy || verify.seconds > 0}
+              type="submit"
+            >
+              {verify.seconds
+                ? countdown(verify.seconds)
+                : busy
+                  ? "در حال بررسی…"
+                  : "ورود"}
+            </button>
+            <div className="auth-actions">
+              <button
+                className="ui-button ui-button--ghost"
+                type="button"
+                disabled={busy || resend.seconds > 0}
+                onClick={requestCode}
+              >
+                {resend.seconds > 0
+                  ? countdown(resend.seconds)
+                  : "ارسال دوباره کد"}
+              </button>
+              <button
+                className="ui-button ui-button--ghost"
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setStep("phone");
+                  resend.start(0);
+                  setCode("");
+                  setError("");
+                }}
+              >
+                تغییر شماره
+              </button>
+            </div>
+            <p className="ui-visually-hidden" aria-live="polite">
+              {resend.seconds === 0 ? "امکان ارسال دوباره کد فراهم است." : ""}
+            </p>
+          </>
+        )}
+      </form>
+    </>
   );
 }

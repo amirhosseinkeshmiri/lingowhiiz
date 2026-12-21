@@ -6,6 +6,7 @@ const defaultAdminPermissions = Object.freeze(
 );
 
 export const roleRegistry = {
+  platform_owner: { label: "مالک پلتفرم", permissions: permissionKeys },
   student: { label: "زبان‌آموز", permissions: [] },
   staff: {
     label: "کارشناس",

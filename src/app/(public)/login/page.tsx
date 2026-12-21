@@ -22,12 +22,6 @@ export default async function Page({
   return (
     <section className="auth-page ui-container" aria-labelledby="login-title">
       <div className="auth-card">
-        <p className="auth-eyebrow">ورود امن به لینگوویز</p>
-        <h1 id="login-title">ورود با شماره موبایل</h1>
-        <p>
-          برای ورود، یک کد یک‌بارمصرف کوتاه‌مدت برای شماره شما ارسال می‌شود.
-          ورود به معنی رضایت بازاریابی نیست.
-        </p>
         <LoginForm {...(returnTo ? { returnTo } : {})} />
       </div>
     </section>

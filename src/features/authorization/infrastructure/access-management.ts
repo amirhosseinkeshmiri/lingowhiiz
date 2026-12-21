@@ -11,6 +11,12 @@ import {
   type PermissionKey,
 } from "../domain/permissions";
 
+import { resolvedPermissions } from "./permissions";
+
+const MANAGED_SUPER_PREFIX = "managed_access_super_";
+function isSuper(key: string) {
+  return key === "super_administrator" || key.startsWith(MANAGED_SUPER_PREFIX);
+}
 const MANAGED_ROLE_PREFIX = "managed_access_";
 const roleSelection = {
   id: true,
@@ -21,22 +27,22 @@ const roleSelection = {
   },
 } satisfies Prisma.RoleSelect;
 
-function managedRoleKey(userId: string) {
-  return `${MANAGED_ROLE_PREFIX}${userId.replaceAll("-", "")}`;
+function managedRoleKey(userId: string, senior: boolean) {
+  return (
+    (senior ? MANAGED_SUPER_PREFIX : MANAGED_ROLE_PREFIX) +
+    userId.replaceAll("-", "")
+  );
 }
 
-function resolvedPermissions(
-  roles: readonly {
-    role: {
-      permissions: readonly { permission: { key: string } }[];
-    };
-  }[],
-) {
-  const permissions = new Set<PermissionKey>();
-  for (const { role } of roles)
-    for (const { permission } of role.permissions)
-      if (isPermissionKey(permission.key)) permissions.add(permission.key);
-  return permissions;
+async function activeOwner(db: Prisma.TransactionClient, userId: string) {
+  return db.user.findFirst({
+    where: {
+      id: userId,
+      status: "ACTIVE",
+      roles: { some: { role: { key: "platform_owner" } } },
+    },
+    select: { id: true },
+  });
 }
 
 export async function getAccessUsers({
@@ -106,7 +112,7 @@ export async function getAccessUsers({
   };
 }
 
-export async function getAccessUser(userId: string) {
+export async function getAccessUser(userId: string, actorUserId: string) {
   const user = await getPrisma().user.findUnique({
     where: { id: userId },
     select: {
@@ -125,9 +131,10 @@ export async function getAccessUser(userId: string) {
     ...user,
     permissions: [...permissions],
     hasAdminAccess: permissions.has("dashboard.view"),
-    isProtected: user.roles.some(
-      ({ role }) => role.key === "super_administrator",
-    ),
+    isProtected:
+      user.roles.some(({ role }) => role.key === "platform_owner") ||
+      (user.roles.some(({ role }) => isSuper(role.key)) &&
+        !(await activeOwner(getPrisma(), actorUserId))),
   };
 }
 
@@ -157,7 +164,10 @@ export async function updateManagedUserAccess(
     },
   });
   if (!target) throw new NotFoundError("کاربر انتخاب‌شده پیدا نشد.");
-  if (target.roles.some(({ role }) => role.key === "super_administrator"))
+  if (target.roles.some(({ role }) => role.key === "platform_owner"))
+    throw new ConflictError("دسترسی مالک پلتفرم از این بخش قابل تغییر نیست.");
+  const senior = target.roles.some(({ role }) => isSuper(role.key));
+  if (senior && !(await activeOwner(tx, input.actorUserId)))
     throw new ConflictError("دسترسی مدیر ارشد از این بخش قابل تغییر نیست.");
   if (input.adminEnabled && target.status !== "ACTIVE")
     throw new ConflictError("فقط حساب فعال می‌تواند دسترسی مدیریتی بگیرد.");
@@ -191,10 +201,12 @@ export async function updateManagedUserAccess(
   }
 
   const administrativeRoleIds = target.roles
-    .filter(({ role }) =>
-      role.permissions.some(
-        ({ permission }) => permission.key === "dashboard.view",
-      ),
+    .filter(
+      ({ role }) =>
+        isSuper(role.key) ||
+        role.permissions.some(({ permission }) =>
+          isPermissionKey(permission.key),
+        ),
     )
     .map(({ role }) => role.id);
   if (administrativeRoleIds.length)
@@ -205,7 +217,7 @@ export async function updateManagedUserAccess(
       },
     });
 
-  const customKey = managedRoleKey(target.id);
+  const customKey = managedRoleKey(target.id, senior);
   let managedRoleId: string | null = null;
   if (input.adminEnabled) {
     const permissionRows = await tx.permission.findMany({
@@ -220,16 +232,26 @@ export async function updateManagedUserAccess(
       where: { key: customKey },
       create: {
         key: customKey,
-        label: "مدیر با دسترسی اختصاصی",
+        label: senior
+          ? "مدیر ارشد با دسترسی اختصاصی"
+          : "مدیر با دسترسی اختصاصی",
         description: "نقش اختصاصی ایجادشده از مدیریت دسترسی کاربران",
       },
       update: {
-        label: "مدیر با دسترسی اختصاصی",
+        label: senior
+          ? "مدیر ارشد با دسترسی اختصاصی"
+          : "مدیر با دسترسی اختصاصی",
         description: "نقش اختصاصی ایجادشده از مدیریت دسترسی کاربران",
       },
       select: { id: true },
     });
     managedRoleId = role.id;
+    if (
+      await tx.userRole.findFirst({
+        where: { roleId: role.id, userId: { not: target.id } },
+      })
+    )
+      throw new ConflictError("نقش اختصاصی به حساب دیگری متصل است.");
     await tx.rolePermission.deleteMany({ where: { roleId: role.id } });
     await tx.rolePermission.createMany({
       data: permissionRows.map(({ id }) => ({

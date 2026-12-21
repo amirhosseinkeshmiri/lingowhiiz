@@ -165,3 +165,42 @@
     min-inline-size: 8rem;
   }
 }
+
+.campaign-registration .campaign-card {
+  border-block-start: 0.4rem solid #ffd340;
+  box-shadow: 0 1rem 2.5rem #29172e12;
+}
+.campaign-step {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+.campaign-step p {
+  margin: 0;
+  line-height: 1.9;
+}
+.campaign-step bdi {
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+.campaign-step .ui-label {
+  display: flex;
+  align-items: center;
+}
+.campaign-step .auth-otp {
+  letter-spacing: 0.18em;
+}
+.campaign-step .auth-actions {
+  justify-content: space-evenly;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .campaign-step {
+    animation: campaign-enter 0.2s ease-out;
+  }
+  @keyframes campaign-enter {
+    from {
+      opacity: 0;
+      transform: translateY(0.35rem);
+    }
+  }
+}

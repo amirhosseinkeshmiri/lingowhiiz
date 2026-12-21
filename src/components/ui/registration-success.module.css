@@ -1,0 +1,57 @@
+.success {
+  display: grid;
+  text-align: center;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+  line-height: 1.95;
+}
+.success h1 {
+  font-size: clamp(1.45rem, 4vw, 2rem);
+  line-height: 1.55;
+  margin: 0;
+}
+.success p {
+  margin: 0;
+  white-space: pre-line;
+}
+.success strong {
+  color: var(--color-text-secondary);
+  margin-block-end: var(--space-3);
+}
+.mark {
+  position: relative;
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  inline-size: 6.5rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ffefb6;
+}
+.mark img {
+  height: auto;
+  object-fit: contain;
+}
+.mark span {
+  position: absolute;
+  inset: auto 0 0 auto;
+  inline-size: 2.25rem;
+  line-height: 2.25rem;
+  color: white;
+  background: #126447;
+  border-radius: 50%;
+  font-weight: 900;
+  font-size: 1.45rem;
+  box-shadow: 0 0 0 3px var(--color-surface);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .success {
+    animation: appear 0.24s ease-out;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+      transform: translateY(0.4rem);
+    }
+  }
+}

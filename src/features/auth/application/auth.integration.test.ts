@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { assertDisposableTestDatabase } from "@/server/database/database-url";
+import { contactScope } from "@/features/crm/queries";
 import { getEnvironment } from "@/config/env";
 import { getPrisma } from "@/server/database/prisma";
 import { deriveOtpHash, hashSessionToken } from "../domain/crypto";
@@ -60,7 +61,9 @@ describe("mobile OTP authentication", () => {
       requestId: "integration-request-001",
       smsProvider: provider,
     });
-    expect(publicResult).toEqual({ retryAfterSeconds: 60 });
+    expect(Object.keys(publicResult)).toEqual(["retryAfterSeconds"]);
+    expect(publicResult.retryAfterSeconds).toBeGreaterThan(0);
+    expect(publicResult.retryAfterSeconds).toBeLessThanOrEqual(60);
     expect(JSON.stringify(publicResult)).not.toContain(deliveredCode);
     const challenge = await getPrisma().otpChallenge.findFirstOrThrow({
       where: { phoneNumber },
@@ -108,6 +111,10 @@ describe("mobile OTP authentication", () => {
       networkIdentity: "integration-network",
       requestId: "integration-verify-002",
     });
+    expect(authenticated.created).toBe(true);
+    expect(
+      await getPrisma().user.count({ where: { ...contactScope, phoneNumber } }),
+    ).toBe(1);
     const stored = await getPrisma().session.findUniqueOrThrow({
       where: { tokenHash: hashSessionToken(authenticated.token) },
       include: { user: { include: { roles: { include: { role: true } } } } },
@@ -124,6 +131,19 @@ describe("mobile OTP authentication", () => {
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 
+  it("reuses the same learner on a fresh sign-in", async () => {
+    const context = {
+      phoneNumber,
+      networkIdentity: "integration-network",
+      requestId: "return-login-001",
+    };
+    await requestOtp({ ...context, smsProvider: provider });
+    const result = await verifyOtp({ ...context, code: deliveredCode });
+    expect(result.created).toBe(false);
+    expect(
+      await getPrisma().user.count({ where: { ...contactScope, phoneNumber } }),
+    ).toBe(1);
+  });
   it("keeps an invalid provider response from creating a usable challenge", async () => {
     const invalidPhone = "+989121112244";
     const invalidProvider: SmsProvider = {

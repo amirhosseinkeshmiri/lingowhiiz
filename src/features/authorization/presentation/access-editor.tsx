@@ -67,7 +67,7 @@ export function AccessEditor({
       {locked ? (
         <div className="ui-alert ui-alert--information" role="note">
           {user.isProtected
-            ? "دسترسی مدیر ارشد از این بخش قابل تغییر نیست."
+            ? "شما اجازه تغییر دسترسی این حساب محافظت‌شده را ندارید."
             : "برای جلوگیری از قفل‌شدن حساب، دسترسی خودتان را از این بخش تغییر ندهید."}
         </div>
       ) : null}

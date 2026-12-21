@@ -30,7 +30,7 @@ describe("reference seed data", () => {
         .flat()
         .every((key) => known.has(key)),
     ).toBe(true);
-    expect(systemRoles).toHaveLength(7);
+    expect(systemRoles).toHaveLength(8);
     expect(permissions.map(({ key }) => key)).toEqual(permissionKeys);
     expect(Object.keys(rolePermissionKeys).sort()).toEqual(
       systemRoles.map(({ key }) => key).sort(),

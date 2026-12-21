@@ -1,3 +1,4 @@
+import { permissionKeys } from "@/features/authorization/domain/permissions";
 import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -69,6 +70,6 @@ describe("PostgreSQL foundation", () => {
       withDatabaseTransaction(async (transaction) =>
         transaction.permission.count(),
       ),
-    ).resolves.toBe(40);
+    ).resolves.toBe(permissionKeys.length);
   });
 });

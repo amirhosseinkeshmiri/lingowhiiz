@@ -15,6 +15,19 @@ describe("MemoryRateLimiter", () => {
     });
   });
 
+  it("reports the remaining window without extending it on blocked requests", async () => {
+    vi.useFakeTimers();
+    const limiter = new MemoryRateLimiter();
+    for (let i = 0; i < 3; i++) await limiter.consume("phone", 3, 900);
+    vi.advanceTimersByTime(600000);
+    await expect(limiter.consume("phone", 3, 900)).rejects.toMatchObject({
+      retryAfterSeconds: 300,
+    });
+    vi.advanceTimersByTime(300000);
+    await expect(limiter.consume("phone", 3, 900)).resolves.toMatchObject({
+      remaining: 2,
+    });
+  });
   it("bounds unique identities and fails closed when capacity is exhausted", async () => {
     const limiter = new MemoryRateLimiter(2);
     await limiter.consume("one", 2, 60);

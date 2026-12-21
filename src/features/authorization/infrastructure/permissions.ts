@@ -1,7 +1,28 @@
 import "server-only";
 import { normalizeDatabaseError } from "@/server/database/errors";
 import { getPrisma } from "@/server/database/prisma";
-import { isPermissionKey, type PermissionKey } from "../domain/permissions";
+import {
+  permissionKeys,
+  isPermissionKey,
+  type PermissionKey,
+} from "../domain/permissions";
+
+export function resolvedPermissions(
+  roles: readonly {
+    role: {
+      key: string;
+      permissions: readonly { permission: { key: string } }[];
+    };
+  }[],
+) {
+  if (roles.some(({ role }) => role.key === "platform_owner"))
+    return new Set<PermissionKey>(permissionKeys);
+  const permissions = new Set<PermissionKey>();
+  for (const { role } of roles)
+    for (const { permission } of role.permissions)
+      if (isPermissionKey(permission.key)) permissions.add(permission.key);
+  return permissions;
+}
 
 export async function getUserPermissions(
   userId: string,
@@ -12,6 +33,7 @@ export async function getUserPermissions(
       select: {
         role: {
           select: {
+            key: true,
             permissions: {
               select: { permission: { select: { key: true } } },
             },
@@ -19,14 +41,7 @@ export async function getUserPermissions(
         },
       },
     });
-    const resolved = new Set<PermissionKey>();
-    for (const assignment of assignments) {
-      for (const grant of assignment.role.permissions) {
-        if (isPermissionKey(grant.permission.key))
-          resolved.add(grant.permission.key);
-      }
-    }
-    return resolved;
+    return resolvedPermissions(assignments);
   } catch (error) {
     throw normalizeDatabaseError(error);
   }

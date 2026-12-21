@@ -67,7 +67,6 @@ export async function CrmCampaignHistory({
           <bdi dir="ltr">{formatPhoneForAuthorizedAdmin(phone)}</bdi>
         </p>
       ) : null}
-      <p>شماره واردشده در فرم کمپین به‌صورت مستقل تأیید نشده است.</p>
       {contact ? (
         <Link href={`/admin/crm/${contact.id}`}>مشاهده مخاطب موجود</Link>
       ) : null}
